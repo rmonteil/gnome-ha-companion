@@ -1,0 +1,10 @@
+{
+  "uuid": "ha-companion@rmonteil.github.io",
+  "name": "Home Assistant Companion",
+  "description": "Show Home Assistant entities in the top bar and control them from a menu.\n\nFeatures:\n- Real-time updates through the Home Assistant WebSocket API\n- Pick which entities appear in the top bar and which appear in the menu\n- Toggle lights and switches, run scenes and scripts, press buttons\n- Automatic switching between the internal and external URL depending on the Wi-Fi network you are connected to\n- Access token stored in the GNOME keyring",
+  "shell-version": ["45", "46", "47", "48", "49"],
+  "url": "https://github.com/rmonteil/gnome-ha-companion",
+  "settings-schema": "org.gnome.shell.extensions.ha-companion",
+  "gettext-domain": "ha-companion@rmonteil.github.io",
+  "version-name": "0.1.0"
+}

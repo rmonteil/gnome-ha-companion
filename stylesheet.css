@@ -1,0 +1,45 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+
+.ha-companion-box {
+    spacing: 8px;
+}
+
+.ha-companion-panel-entity {
+    spacing: 4px;
+}
+
+.ha-companion-panel-separator {
+    opacity: 0.6;
+}
+
+.ha-companion-offline .ha-companion-box {
+    opacity: 0.55;
+}
+
+.ha-companion-status-title {
+    font-weight: bold;
+}
+
+.ha-companion-status-subtitle,
+.ha-companion-entity-subtitle {
+    font-size: smaller;
+    opacity: 0.7;
+}
+
+.ha-companion-entity-item {
+    spacing: 12px;
+}
+
+.ha-companion-entity-name {
+    min-width: 10em;
+}
+
+.ha-companion-entity-value {
+    font-feature-settings: "tnum";
+    opacity: 0.85;
+}
+
+.ha-companion-unavailable .ha-companion-entity-value,
+.ha-companion-unavailable .ha-companion-entity-name {
+    opacity: 0.5;
+}
