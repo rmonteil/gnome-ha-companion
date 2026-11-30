@@ -17,6 +17,7 @@ import {
 } from './prefsEditors.js';
 import {forPlace} from './lib/conditions.js';
 import {exportConfig, importConfig} from './lib/configFile.js';
+import {notifyServiceName} from './lib/mobileApp.js';
 import {
     DEFAULT_EFFECT_COLOR, DEFAULT_EFFECT_DURATION, EFFECTS, EFFECT_PRESETS, MAX_EFFECT_DURATION,
 } from './lib/effects.js';
@@ -280,6 +281,39 @@ export default class HACompanionPreferences extends ExtensionPreferences {
         this._rebuildSsids();
 
         // --- Advanced -----------------------------------------------------
+        const device = new Adw.PreferencesGroup({
+            title: _('This Computer in Home Assistant'),
+            description: _('Registers this computer like the mobile app: Home Assistant can then send it notifications with buttons and receive its sensors. To remove it, delete the device in Home Assistant.'),
+        });
+        page.add(device);
+        const deviceRow = new Adw.SwitchRow({title: _('Register this computer')});
+        s.bind('mobile-app-enabled', deviceRow, 'active', Gio.SettingsBindFlags.DEFAULT);
+        device.add(deviceRow);
+        const deviceNameRow = new Adw.EntryRow({
+            title: fmt(_('Name in Home Assistant (empty: %s)'), GLib.get_host_name()),
+        });
+        bindEntry(s, 'mobile-app-device-name', deviceNameRow);
+        device.add(deviceNameRow);
+        const serviceRow = new Adw.ActionRow({
+            title: _('Notification action'),
+            subtitle_selectable: true,
+        });
+        const updateService = () => {
+            const name = s.get_string('mobile-app-device-name').trim() || GLib.get_host_name();
+            let registered = false;
+            try {
+                registered = Boolean(JSON.parse(s.get_string('mobile-app-registration') || '{}').webhook_id);
+            } catch {}
+            serviceRow.subtitle = s.get_boolean('mobile-app-enabled')
+                ? `${notifyServiceName(name)}${registered ? '' : ` (${_('not registered yet')})`}`
+                : _('Turn on the registration first');
+        };
+        updateService();
+        const serviceIds = ['mobile-app-enabled', 'mobile-app-device-name', 'mobile-app-registration']
+            .map(key => s.connect(`changed::${key}`, updateService));
+        page.connect('destroy', () => serviceIds.forEach(id => s.disconnect(id)));
+        device.add(serviceRow);
+
         const advanced = new Adw.PreferencesGroup({title: _('Advanced')});
         page.add(advanced);
         const delayRow = new Adw.SpinRow({
