@@ -1,0 +1,507 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+//
+// Editors of the preferences window: display conditions (with nested
+// and/or groups) and colors of an entity.
+
+import Adw from 'gi://Adw';
+import Gdk from 'gi://Gdk';
+import GLib from 'gi://GLib';
+import Gtk from 'gi://Gtk';
+import Pango from 'gi://Pango';
+
+import {gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
+
+import {MAX_DEPTH, OPERATORS, isGroup} from './lib/conditions.js';
+import {hasSameColors, isValidColor} from './lib/colors.js';
+import {fmt, getEntityName} from './lib/entities.js';
+
+const INDENT = 24;
+
+const escape = text => GLib.markup_escape_text(text ?? '', -1);
+
+function operatorLabels() {
+    return [_('is'), _('is not'), _('is above'), _('is below')];
+}
+
+function button(iconName, tooltip, callback) {
+    const b = new Gtk.Button({
+        icon_name: iconName,
+        tooltip_text: tooltip,
+        valign: Gtk.Align.CENTER,
+        css_classes: ['flat'],
+    });
+    b.connect('clicked', callback);
+    return b;
+}
+
+function dropDown(labels, selected) {
+    const d = Gtk.DropDown.new_from_strings(labels);
+    d.selected = Math.max(0, selected);
+    d.valign = Gtk.Align.CENTER;
+    return d;
+}
+
+function line(depth) {
+    return new Gtk.Box({
+        spacing: 6,
+        margin_start: 12 + depth * INDENT,
+        margin_end: 12,
+        margin_top: 6,
+        margin_bottom: 6,
+    });
+}
+
+/** Calls `callback` once typing has paused. */
+function debouncer(widget, callback, delay = 600) {
+    let id = 0;
+    widget.connect('destroy', () => {
+        if (id) {
+            GLib.source_remove(id);
+            id = 0;
+            callback();
+        }
+    });
+    return () => {
+        if (id)
+            GLib.source_remove(id);
+        id = GLib.timeout_add(GLib.PRIORITY_DEFAULT, delay, () => {
+            id = 0;
+            callback();
+            return GLib.SOURCE_REMOVE;
+        });
+    };
+}
+
+/** Clears a box. */
+function clear(box) {
+    let child;
+    while ((child = box.get_first_child()))
+        box.remove(child);
+}
+
+// =========================================================================
+// Display conditions
+// =========================================================================
+
+/** Copy of a tree, for editing. */
+function cloneGroup(group) {
+    return {
+        match: group.match === 'any' ? 'any' : 'all',
+        conditions: (Array.isArray(group.conditions) ? group.conditions : [])
+            .filter(Boolean)
+            .map(node => isGroup(node)
+                ? cloneGroup(node)
+                : {entity: node.entity ?? '', op: node.op ?? 'eq', value: node.value ?? ''}),
+    };
+}
+
+/** Tree as saved: without blank conditions and empty groups. */
+function cleanGroup(group) {
+    return {
+        match: group.match,
+        conditions: group.conditions
+            .map(node => isGroup(node)
+                ? cleanGroup(node)
+                : {entity: node.entity.trim(), op: node.op, value: node.value.trim()})
+            .filter(node => isGroup(node) ? node.conditions.length > 0 : node.entity !== ''),
+    };
+}
+
+function countConditions(group) {
+    return group.conditions.reduce((n, node) =>
+        n + (isGroup(node) ? countConditions(node) : 1), 0);
+}
+
+/**
+ * Rows editing the display conditions of an entity, inside its expander row.
+ *
+ * @param {object} ctx {getOverrides, setOverride, states}
+ * @param {Adw.ExpanderRow} expander
+ * @param {string} entityId
+ */
+export function addConditionRows(ctx, expander, entityId) {
+    const override = ctx.getOverrides()[entityId] ?? {};
+    const tree = cloneGroup({match: override.match, conditions: override.conditions});
+
+    const header = new Adw.ActionRow({
+        title: escape(_('Display conditions')),
+        subtitle: escape(_('Show this entity only while other entities are in a given state, e.g. a camera while motion is detected')),
+    });
+    expander.add_row(header);
+
+    const box = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, margin_bottom: 6});
+    const treeRow = new Gtk.ListBoxRow({activatable: false, child: box});
+    expander.add_row(treeRow);
+
+    const notifyRow = new Adw.SwitchRow({
+        title: _('Notify when it appears'),
+        active: Boolean(override.notify),
+    });
+    notifyRow.connect('notify::active', () =>
+        ctx.setOverride(entityId, 'notify', notifyRow.active));
+    expander.add_row(notifyRow);
+
+    const popupRow = new Adw.SwitchRow({
+        title: _('Open the menu when it appears'),
+        subtitle: _('Only for entities shown in the menu'),
+        active: Boolean(override.popup),
+    });
+    popupRow.connect('notify::active', () =>
+        ctx.setOverride(entityId, 'popup', popupRow.active));
+    expander.add_row(popupRow);
+
+    const saveNow = () => {
+        const clean = cleanGroup(tree);
+        ctx.setOverride(entityId, 'conditions', clean.conditions);
+        ctx.setOverride(entityId, 'match', clean.match === 'any' ? 'any' : '');
+    };
+    // Typing would otherwise resubscribe the extension on every key.
+    const save = debouncer(treeRow, saveNow);
+
+    let focusNext = null;
+    const rebuild = () => {
+        clear(box);
+        renderGroup(tree, 0, null);
+        treeRow.visible = tree.conditions.length > 0;
+        notifyRow.visible = popupRow.visible = countConditions(tree) > 0;
+    };
+    const change = (structural = false) => {
+        if (structural) {
+            rebuild();
+            saveNow();
+        } else {
+            save();
+        }
+    };
+
+    const addCondition = group => {
+        const condition = {entity: '', op: 'eq', value: 'on'};
+        group.conditions.push(condition);
+        focusNext = condition;
+        change(true);
+    };
+    const addGroup = group => {
+        const sub = {match: 'any', conditions: [{entity: '', op: 'eq', value: 'on'}]};
+        group.conditions.push(sub);
+        focusNext = sub.conditions[0];
+        change(true);
+    };
+
+    const addButtons = (target, group, depth) => {
+        target.append(button('list-add-symbolic', _('Add a condition'), () => addCondition(group)));
+        if (depth < MAX_DEPTH) {
+            target.append(button('view-list-bullet-symbolic', _('Add a group of conditions'),
+                () => addGroup(group)));
+        }
+    };
+    header.add_suffix(button('view-list-bullet-symbolic', _('Add a group of conditions'),
+        () => addGroup(tree)));
+    header.add_suffix(button('list-add-symbolic', _('Add a condition'), () => addCondition(tree)));
+
+    const matchDropDown = group => {
+        const d = dropDown([_('all of'), _('any of')], group.match === 'any' ? 1 : 0);
+        d.connect('notify::selected', () => {
+            group.match = d.selected === 1 ? 'any' : 'all';
+            change();
+        });
+        return d;
+    };
+
+    function renderGroup(group, depth, parent) {
+        // Header of the group: how its conditions combine.
+        if (parent || group.conditions.length > 1) {
+            const head = line(depth);
+            head.append(new Gtk.Label({
+                label: parent ? _('Group: when') : _('Show when'),
+                css_classes: parent ? ['heading'] : [],
+            }));
+            head.append(matchDropDown(group));
+            head.append(new Gtk.Label({
+                label: _('the following conditions are met'),
+                hexpand: true,
+                xalign: 0,
+                ellipsize: Pango.EllipsizeMode.END,
+            }));
+            if (parent) {
+                addButtons(head, group, depth + 1);
+                head.append(button('user-trash-symbolic', _('Remove the group'), () => {
+                    parent.conditions.splice(parent.conditions.indexOf(group), 1);
+                    change(true);
+                }));
+            }
+            box.append(head);
+        }
+        const childDepth = parent || group.conditions.length > 1 ? depth + 1 : depth;
+        for (const node of group.conditions) {
+            if (isGroup(node))
+                renderGroup(node, childDepth, group);
+            else
+                renderCondition(node, childDepth, group);
+        }
+    }
+
+    function renderCondition(condition, depth, group) {
+        const row = line(depth);
+        const entityEntry = new Gtk.Entry({
+            text: condition.entity,
+            placeholder_text: 'binary_sensor.motion',
+            hexpand: true,
+            tooltip_text: _('Entity id'),
+        });
+        const operator = dropDown(operatorLabels(), OPERATORS.indexOf(condition.op));
+        const valueEntry = new Gtk.Entry({
+            text: condition.value ?? '',
+            placeholder_text: 'on',
+            width_chars: 8,
+            max_width_chars: 10,
+            tooltip_text: _('State to compare with. Several values can be separated by commas.'),
+        });
+        const hint = new Gtk.Label({
+            xalign: 0,
+            css_classes: ['dim-label', 'caption'],
+            margin_start: 12 + depth * INDENT,
+            margin_bottom: 6,
+            ellipsize: Pango.EllipsizeMode.END,
+        });
+        const updateHint = () => {
+            const id = entityEntry.text.trim();
+            const state = ctx.states.get(id);
+            if (!id)
+                hint.label = '';
+            else if (state)
+                hint.label = fmt(_('%s, currently: %s'), getEntityName(id, state, {}), state.state);
+            else
+                hint.label = ctx.states.size ? _('Unknown entity') : '';
+            hint.visible = hint.label !== '';
+        };
+        updateHint();
+
+        entityEntry.connect('changed', () => {
+            condition.entity = entityEntry.text;
+            updateHint();
+            change();
+        });
+        operator.connect('notify::selected', () => {
+            condition.op = OPERATORS[operator.selected];
+            change();
+        });
+        valueEntry.connect('changed', () => {
+            condition.value = valueEntry.text;
+            change();
+        });
+
+        row.append(new Gtk.Label({label: _('If'), css_classes: ['dim-label']}));
+        row.append(entityEntry);
+        row.append(operator);
+        row.append(valueEntry);
+        row.append(button('user-trash-symbolic', _('Remove'), () => {
+            group.conditions.splice(group.conditions.indexOf(condition), 1);
+            change(true);
+        }));
+        box.append(row);
+        box.append(hint);
+        if (focusNext === condition) {
+            focusNext = null;
+            GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+                entityEntry.grab_focus();
+                return GLib.SOURCE_REMOVE;
+            });
+        }
+    }
+
+    rebuild();
+}
+
+// =========================================================================
+// Colors
+// =========================================================================
+
+function toHex(rgba) {
+    return `#${[rgba.red, rgba.green, rgba.blue]
+        .map(v => Math.round(v * 255).toString(16).padStart(2, '0')).join('')}`;
+}
+
+function toRgba(hex) {
+    const rgba = new Gdk.RGBA();
+    if (!isValidColor(hex) || !rgba.parse(hex))
+        rgba.parse('#3584e4');
+    return rgba;
+}
+
+/**
+ * A color button with a check box: unchecked means "theme color".
+ *
+ * @returns {Gtk.Box}
+ */
+function colorChooser(label, value, onChange) {
+    const box = new Gtk.Box({spacing: 4, valign: Gtk.Align.CENTER});
+    const check = new Gtk.CheckButton({
+        label,
+        active: isValidColor(value),
+        tooltip_text: _('Unchecked: color of the theme'),
+    });
+    const colorButton = new Gtk.ColorDialogButton({
+        dialog: new Gtk.ColorDialog({with_alpha: false, modal: true}),
+        rgba: toRgba(value),
+        sensitive: check.active,
+        valign: Gtk.Align.CENTER,
+    });
+    const emit = () => onChange(check.active ? toHex(colorButton.rgba) : '');
+    check.connect('toggled', () => {
+        colorButton.sensitive = check.active;
+        emit();
+    });
+    colorButton.connect('notify::rgba', emit);
+    box.append(check);
+    box.append(colorButton);
+    return box;
+}
+
+/**
+ * Rows editing the colors of an entity in the top bar ('panel') or in the
+ * menu ('menu'), inside its expander row.
+ *
+ * @param {object} ctx {getOverrides, setOverride, states}
+ * @param {Adw.ExpanderRow} expander
+ * @param {string} entityId
+ * @param {string} place 'panel' or 'menu'
+ */
+export function addColorRows(ctx, expander, entityId, place) {
+    const header = new Adw.ActionRow({
+        title: escape(_('Colors')),
+        subtitle: escape(_('Color of the icon and of the text, possibly depending on the state')),
+    });
+    expander.add_row(header);
+
+    const sameRow = new Adw.SwitchRow({
+        title: _('Same colors in the top bar and in the menu'),
+        active: hasSameColors(ctx.getOverrides()[entityId]),
+    });
+    expander.add_row(sameRow);
+
+    const box = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, margin_bottom: 6});
+    const colorsRow = new Gtk.ListBoxRow({activatable: false, child: box});
+    expander.add_row(colorsRow);
+
+    let spec;
+    const key = () => (place === 'menu' && !sameRow.active ? 'menuColors' : 'colors');
+    const load = () => {
+        const value = ctx.getOverrides()[entityId]?.[key()];
+        spec = {
+            icon: value?.icon ?? '',
+            text: value?.text ?? '',
+            rules: (Array.isArray(value?.rules) ? value.rules : []).map(r => ({
+                op: OPERATORS.includes(r?.op) ? r.op : 'eq',
+                value: r?.value ?? '',
+                icon: r?.icon ?? '',
+                text: r?.text ?? '',
+            })),
+        };
+    };
+    const saveNow = () => {
+        const out = {};
+        if (isValidColor(spec.icon))
+            out.icon = spec.icon;
+        if (isValidColor(spec.text))
+            out.text = spec.text;
+        const rules = spec.rules
+            .filter(r => isValidColor(r.icon) || isValidColor(r.text))
+            .map(r => {
+                const rule = {op: r.op, value: r.value.trim()};
+                if (isValidColor(r.icon))
+                    rule.icon = r.icon;
+                if (isValidColor(r.text))
+                    rule.text = r.text;
+                return rule;
+            });
+        if (rules.length)
+            out.rules = rules;
+        ctx.setOverride(entityId, key(), Object.keys(out).length ? out : null);
+    };
+    const save = debouncer(colorsRow, saveNow);
+
+    const rebuild = () => {
+        clear(box);
+
+        const base = line(0);
+        base.append(new Gtk.Label({
+            label: sameRow.active ? _('Colors')
+                : place === 'panel' ? _('Colors in the top bar') : _('Colors in the menu'),
+            hexpand: true,
+            xalign: 0,
+        }));
+        base.append(colorChooser(_('Icon'), spec.icon, value => {
+            spec.icon = value;
+            saveNow();
+        }));
+        base.append(colorChooser(_('Text'), spec.text, value => {
+            spec.text = value;
+            saveNow();
+        }));
+        box.append(base);
+
+        const rulesHead = line(0);
+        rulesHead.append(new Gtk.Label({
+            label: _('Depending on the state (first rule met)'),
+            css_classes: ['dim-label'],
+            hexpand: true,
+            xalign: 0,
+        }));
+        rulesHead.append(button('list-add-symbolic', _('Add a rule'), () => {
+            spec.rules.push({op: 'eq', value: 'on', icon: '#e01b24', text: ''});
+            rebuild();
+            saveNow();
+        }));
+        box.append(rulesHead);
+
+        for (const rule of spec.rules) {
+            const row = line(1);
+            row.append(new Gtk.Label({label: _('If the state'), css_classes: ['dim-label']}));
+            const operator = dropDown(operatorLabels(), OPERATORS.indexOf(rule.op));
+            operator.connect('notify::selected', () => {
+                rule.op = OPERATORS[operator.selected];
+                saveNow();
+            });
+            const valueEntry = new Gtk.Entry({
+                text: rule.value,
+                placeholder_text: 'on',
+                width_chars: 6,
+                hexpand: true,
+                tooltip_text: _('State to compare with. Several values can be separated by commas.'),
+            });
+            valueEntry.connect('changed', () => {
+                rule.value = valueEntry.text;
+                save();
+            });
+            row.append(operator);
+            row.append(valueEntry);
+            row.append(colorChooser(_('Icon'), rule.icon, value => {
+                rule.icon = value;
+                saveNow();
+            }));
+            row.append(colorChooser(_('Text'), rule.text, value => {
+                rule.text = value;
+                saveNow();
+            }));
+            row.append(button('user-trash-symbolic', _('Remove'), () => {
+                spec.rules.splice(spec.rules.indexOf(rule), 1);
+                rebuild();
+                saveNow();
+            }));
+            box.append(row);
+        }
+    };
+
+    sameRow.connect('notify::active', () => {
+        const override = ctx.getOverrides()[entityId] ?? {};
+        // Separate colors start as a copy of the shared ones.
+        if (!sameRow.active && !override.menuColors && override.colors)
+            ctx.setOverride(entityId, 'menuColors', override.colors);
+        ctx.setOverride(entityId, 'separateColors', !sameRow.active);
+        load();
+        rebuild();
+    });
+
+    load();
+    rebuild();
+}

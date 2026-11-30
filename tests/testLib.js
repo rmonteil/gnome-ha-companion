@@ -6,7 +6,8 @@ import System from 'system';
 import {FakeHomeAssistant, TOKEN} from './fakeHomeAssistant.js';
 import {HAClient, ConnectionState, toWebSocketUrl, applyEntitiesUpdate} from '../lib/haClient.js';
 import {resolveUrl} from '../lib/network.js';
-import {isEntityVisible, getConditionEntities, evaluateCondition} from '../lib/conditions.js';
+import {isEntityVisible, getConditionEntities, getConditions, evaluateCondition} from '../lib/conditions.js';
+import {getEntityColors} from '../lib/colors.js';
 import {formatEntityState, applyTemplate, getEntityAction, getEntityIcon, isEntityActive} from '../lib/entities.js';
 import {getMdiIcon, listMdiIcons, setMdiDir, unloadMdi} from '../lib/mdi.js';
 
@@ -156,6 +157,8 @@ async function clientTests() {
     eq('notification dismissed', client.notifications.has('welcome'), false);
 
     // Camera image through the HTTP API with the token
+    const snapshot = await client.fetchBinary('/api/image_proxy/image.entrance_snapshot');
+    check('image entity fetched', snapshot.bytes.get_size() > 100);
     const image = await client.fetchBinary('/api/camera_proxy/camera.entrance');
     eq('camera content type', image.contentType, 'image/jpeg');
     check('camera bytes', image.bytes.get_size() > 1000);
@@ -179,6 +182,54 @@ async function clientTests() {
     client.destroy();
     fake.stop();
     check('changes emitted', changes > 0);
+}
+
+function treeTests() {
+    const states = {
+        'binary_sensor.motion': {state: 'on'},
+        'binary_sensor.door': {state: 'off'},
+        'sun.sun': {state: 'below_horizon'},
+        'sensor.lux': {state: '12'},
+    };
+    const get = id => states[id];
+    const motion = {entity: 'binary_sensor.motion', op: 'eq', value: 'on'};
+    const door = {entity: 'binary_sensor.door', op: 'eq', value: 'on'};
+    const night = {entity: 'sun.sun', op: 'eq', value: 'below_horizon'};
+    const dark = {entity: 'sensor.lux', op: 'lt', value: '10'};
+    // motion AND (night OR dark)
+    const o1 = {conditions: [motion, {match: 'any', conditions: [night, dark]}]};
+    eq('tree and/or met', isEntityVisible(o1, get), true);
+    // (motion AND door) OR dark
+    const o2 = {match: 'any', conditions: [{match: 'all', conditions: [motion, door]}, dark]};
+    eq('tree or/and not met', isEntityVisible(o2, get), false);
+    states['binary_sensor.door'].state = 'on';
+    eq('tree or/and met', isEntityVisible(o2, get), true);
+    // nested 3 levels
+    const o3 = {conditions: [{match: 'any', conditions: [{conditions: [dark]}, {conditions: [night, door]}]}]};
+    eq('tree nested', isEntityVisible(o3, get), true);
+    eq('tree empty groups ignored', isEntityVisible({conditions: [{match: 'any', conditions: []}]}, get), true);
+    eq('tree flattened', getConditions(o2).length, 3);
+    eq('tree entities', getConditionEntities({a: o1}).sort(),
+        ['binary_sensor.motion', 'sensor.lux', 'sun.sun']);
+    eq('legacy flat list', isEntityVisible({match: 'any', conditions: [door, dark]}, get), true);
+
+    // Colors
+    const temp = {state: '27'};
+    const getT = id => (id === 'sensor.t' ? temp : undefined);
+    const colors = {colors: {icon: '#3584e4', rules: [
+        {op: 'gt', value: '25', icon: '#e01b24', text: '#e01b24'},
+        {op: 'gt', value: '20', text: '#ff7800'},
+    ]}};
+    eq('colors first rule', getEntityColors('sensor.t', colors, 'panel', getT), {icon: '#e01b24', text: '#e01b24'});
+    temp.state = '22';
+    eq('colors second rule keeps base icon', getEntityColors('sensor.t', colors, 'menu', getT), {icon: '#3584e4', text: '#ff7800'});
+    temp.state = '10';
+    eq('colors base', getEntityColors('sensor.t', colors, 'panel', getT), {icon: '#3584e4', text: null});
+    const separate = {...colors, separateColors: true, menuColors: {text: '#ffffff'}};
+    eq('colors separate menu', getEntityColors('sensor.t', separate, 'menu', getT), {icon: null, text: '#ffffff'});
+    eq('colors separate panel', getEntityColors('sensor.t', separate, 'panel', getT), {icon: '#3584e4', text: null});
+    eq('colors invalid ignored', getEntityColors('sensor.t', {colors: {icon: 'red;x'}}, 'panel', getT), {icon: null, text: null});
+    eq('colors none', getEntityColors('sensor.t', undefined, 'panel', getT), {icon: null, text: null});
 }
 
 function mdiTests() {
@@ -214,6 +265,7 @@ function mdiTests() {
 
 const loop = new GLib.MainLoop(null, false);
 pureTests();
+treeTests();
 mdiTests();
 clientTests().catch(e => {
     failures++;
