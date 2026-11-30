@@ -21,6 +21,7 @@ import {
 import {
     PcSensors, SENSORS, batteryStateName, registerSensorData, updateSensorData,
 } from '../lib/pcSensors.js';
+import {CONVERSATION_TIMEOUT_MS, Conversation} from '../lib/assist.js';
 import {historyCommand, isNumericEntity, paintSparkline, parseHistory} from '../lib/history.js';
 import {getEntityColors} from '../lib/colors.js';
 import {
@@ -216,6 +217,16 @@ async function clientTests() {
         cameraError = e.message;
     }
     eq('camera 404', cameraError, 'HTTP 404');
+
+    // Assist
+    const conversation = new Conversation(command => client.sendCommand(command));
+    const first = await conversation.ask('turn off the kitchen', 1000);
+    eq('assist answer', [first.speech, first.error], ['Turned off the kitchen', false]);
+    const second = await conversation.ask('blah', 2000);
+    eq('assist error', second.error, true);
+    eq('conversation continued', fake.conversations[1].conversation_id, 'conv-1');
+    await conversation.ask('kitchen', 2000 + CONVERSATION_TIMEOUT_MS + 1);
+    check('conversation restarted', fake.conversations[2].conversation_id === undefined);
 
     // History
     const history = await client.fetchHistory(['sensor.living_room_temperature', 'light.kitchen'], 24);

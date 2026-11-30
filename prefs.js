@@ -498,6 +498,12 @@ export default class HACompanionPreferences extends ExtensionPreferences {
         });
         s.bind('relay-notifications', notificationsRow, 'active', Gio.SettingsBindFlags.DEFAULT);
         options.add(notificationsRow);
+        const assistRow = new Adw.SwitchRow({
+            title: _('Assist in the menu'),
+            subtitle: _('Type a sentence for Home Assistant, e.g. “turn off the kitchen”'),
+        });
+        s.bind('show-assist', assistRow, 'active', Gio.SettingsBindFlags.DEFAULT);
+        options.add(assistRow);
 
         // --- Search (shown in the "Add Entities" window) -----------------
         this._searchGroup = new Adw.PreferencesGroup({
