@@ -19,7 +19,7 @@ import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js'
 import {ConnectionState} from './lib/haClient.js';
 import {UrlLocation} from './lib/network.js';
 import {
-    DisplayTimer, getConditionEntities, getConditions, getVisibleFor, isEntityVisible,
+    DisplayTimer, forPlace, getConditionEntities, getConditions, getVisibleFor, isEntityVisible,
 } from './lib/conditions.js';
 import {colorStyle, getEntityColors} from './lib/colors.js';
 import {MjpegParser} from './lib/mjpeg.js';
@@ -344,7 +344,7 @@ class CameraMenuItem extends PopupMenu.PopupBaseMenuItem {
 
     /** Live video for cameras, unless the stream failed since the menu opened. */
     _useStream() {
-        return this._indicator.cameraMode === 'stream' && !this._streamFailed &&
+        return this._indicator.cameraModeOf(this._entityId) === 'stream' && !this._streamFailed &&
             getDomain(this._entityId) === 'camera';
     }
 
@@ -886,6 +886,12 @@ class HAIndicator extends PanelMenu.Button {
         return this._client.isConnected;
     }
 
+    /** 'stream' or 'snapshot', for an entity or by default. */
+    cameraModeOf(entityId) {
+        const mode = this._overrides[entityId]?.cameraMode;
+        return mode === 'stream' || mode === 'snapshot' ? mode : this._cameraMode;
+    }
+
     get cameraMode() {
         return this._cameraMode;
     }
@@ -917,17 +923,23 @@ class HAIndicator extends PanelMenu.Button {
             : [...ids, entityId]);
     }
 
-    /** Whether the display conditions of the entity are met. */
-    isVisible(entityId) {
-        const override = this._overrides[entityId];
+    /**
+     * Whether the display conditions of the entity are met in a place.
+     *
+     * @param {string} entityId
+     * @param {string} place 'panel' or 'menu'
+     */
+    isVisible(entityId, place = 'panel') {
+        const override = forPlace(this._overrides[entityId], place);
         const met = isEntityVisible(override, id => this.getEntity(id));
-        const {visible, remaining} = this._displayTimer.check(entityId, met,
+        const key = `${place}:${entityId}`;
+        const {visible, remaining} = this._displayTimer.check(key, met,
             getVisibleFor(override), GLib.get_monotonic_time());
-        if (remaining > 0 && !this._expiryTimeouts.has(entityId)) {
+        if (remaining > 0 && !this._expiryTimeouts.has(key)) {
             // Hide it when its display time is over.
-            this._expiryTimeouts.set(entityId, GLib.timeout_add(GLib.PRIORITY_DEFAULT,
+            this._expiryTimeouts.set(key, GLib.timeout_add(GLib.PRIORITY_DEFAULT,
                 Math.ceil(remaining / 1000) + 10, () => {
-                    this._expiryTimeouts.delete(entityId);
+                    this._expiryTimeouts.delete(key);
                     this._applyVisibility();
                     return GLib.SOURCE_REMOVE;
                 }));
@@ -1261,9 +1273,9 @@ class HAIndicator extends PanelMenu.Button {
      * just appeared.
      */
     _applyVisibility() {
-        for (const map of [this._panelItems, this._menuItems]) {
+        for (const [place, map] of [['panel', this._panelItems], ['menu', this._menuItems]]) {
             for (const [id, items] of map) {
-                const visible = this.isVisible(id);
+                const visible = this.isVisible(id, place);
                 items.forEach(item => (item.visible = visible && (item.available ?? true)));
             }
         }
@@ -1292,14 +1304,19 @@ class HAIndicator extends PanelMenu.Button {
             const override = this._overrides[id];
             if (!override?.notify && !override?.popup)
                 continue;
-            if (getConditions(override).length === 0)
+            // Appears when it becomes visible in one of its places.
+            const places = ['panel', 'menu'].filter(place =>
+                (place === 'panel' ? this._panelItems : this._menuItems).has(id) &&
+                getConditions(forPlace(override, place)).length > 0);
+            if (places.length === 0)
                 continue;
 
-            const visible = this.isVisible(id);
+            const place = places.find(p => this.isVisible(id, p));
+            const visible = place !== undefined;
             const previous = this._lastVisible.get(id);
             this._lastVisible.set(id, visible);
             if (this._notifyReady && previous === false && visible)
-                this._onEntityAppeared(id, override);
+                this._onEntityAppeared(id, forPlace(override, place));
         }
         this._notifyReady = true;
     }

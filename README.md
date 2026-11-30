@@ -44,9 +44,13 @@ permet de piloter les entités depuis un menu.
   détection, fourni par Frigate, Reolink…) affichent leur image.
 - **Texte selon l’état** : par entité, remplacer l’état affiché (par exemple
   « on » → « Activé », ou « Chaud ({value}) » au-dessus de 25).
-- **Couleurs** : couleur de l’icône et du texte par entité, identique dans la
-  barre et le menu ou différente, et règles selon l’état (par exemple orange
-  au-dessus de 25 °C).
+- **Couleurs** : couleur de l’icône et du texte par entité, et règles selon
+  l’état (par exemple orange au-dessus de 25 °C).
+- **Une seule liste d’entités** dans les préférences : chaque entité se règle
+  une fois, sur sa propre page, avec une section « Barre supérieure » et une
+  section « Menu ». Par défaut, le menu reprend les couleurs et les conditions
+  de la barre ; il peut aussi avoir les siennes. Les caméras peuvent choisir
+  vidéo en direct ou image rafraîchie une par une.
 - **Contrôles avancés** sous les entités du menu : curseur de luminosité
   (lumières), de volume (lecteurs), de position (volets), de vitesse
   (ventilateurs) et de valeur (`input_number`, `number`), boutons − / + pour la
@@ -92,7 +96,8 @@ permet de piloter les entités depuis un menu.
 
 1. Onglet **Entités**, ajoutez la caméra au menu (et à la barre si vous voulez
    la voir apparaître dans la barre).
-2. Cliquez sur sa ligne dans l’onglet Entités pour ouvrir ses réglages, puis sur **+** dans « Conditions d’affichage » et
+2. Cliquez sur sa ligne dans l’onglet Entités pour ouvrir sa page, ouvrez
+   « Conditions d’affichage », cliquez sur **+** et
    saisissez `binary_sensor.mouvement_entree` **est** `on`.
 3. Activez « Envoyer une notification quand elle apparaît » et, si vous voulez
    que l’image s’affiche d’elle-même, « Ouvrir le menu quand elle apparaît ».
@@ -133,7 +138,7 @@ gnome-extensions enable ha-companion@rmonteil.github.io
    domicile » ajoute le réseau actuel).
 5. Onglet **Entités** : cliquez sur **Ajouter des entités**, cherchez vos
    entités et ajoutez-les à la barre ou au menu avec les boutons **Barre** et
-   **Menu**.
+   **Menu**. Cliquez ensuite sur une entité de la liste pour la régler.
 
 ## Développement
 
@@ -168,6 +173,7 @@ Pour tester dans une session imbriquée :
 | `lib/tokenStore.js` | Stockage du jeton dans le trousseau (libsecret) |
 | `lib/entities.js` | Noms, états traduits, icônes, actions |
 | `lib/conditions.js` | Conditions d’affichage |
+| `lib/entityList.js` | Liste des entités des préférences et migration |
 | `lib/mdi.js` | Icônes Material Design (`mdi:`) |
 | `lib/mjpeg.js` | Lecture du flux vidéo MJPEG des caméras |
 

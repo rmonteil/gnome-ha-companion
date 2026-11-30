@@ -7,8 +7,11 @@ import {FakeHomeAssistant, TOKEN} from './fakeHomeAssistant.js';
 import {HAClient, ConnectionState, toWebSocketUrl, applyEntitiesUpdate} from '../lib/haClient.js';
 import {resolveUrl} from '../lib/network.js';
 import {
-    DisplayTimer, isEntityVisible, getConditionEntities, getConditions, getVisibleFor, evaluateCondition,
+    DisplayTimer, forPlace, isEntityVisible, getConditionEntities, getConditions, getVisibleFor, evaluateCondition,
 } from '../lib/conditions.js';
+import {
+    foldMenuSettings, joinMenuSettings, migrateOverrides, reconcileOrder, sortByOrder,
+} from '../lib/entityList.js';
 import {getEntityColors} from '../lib/colors.js';
 import {MjpegParser} from '../lib/mjpeg.js';
 import {formatEntityState, applyTemplate, getEntityAction, getEntityIcon, isEntityActive} from '../lib/entities.js';
@@ -288,6 +291,38 @@ function displayTimeTests() {
     check('hidden when not met', !t.check('c', false, 30, 0).visible);
 }
 
+function entityListTests() {
+    eq('sort by order', sortByOrder(['c', 'a', 'x', 'b'], ['a', 'b', 'c']), ['a', 'b', 'c', 'x']);
+    eq('reconcile order', reconcileOrder(['b'], ['a', 'b'], ['c', 'a']), ['b', 'a', 'c']);
+    const cond = [{entity: 'binary_sensor.motion', op: 'eq', value: 'on'}];
+    const legacy = {
+        'sensor.a': {separateColors: true, colors: {icon: '#111111'}, menuColors: {icon: '#222222'},
+            conditions: cond, visibleFor: 10},
+        'sensor.b': {separateColors: true, colors: {icon: '#111111'}, menuColors: {icon: '#333333'}},
+        'sensor.c': {name: 'C'},
+    };
+    const {overrides, changed} = migrateOverrides(legacy, ['sensor.a']);
+    check('migration changed', changed);
+    eq('in both places: menu has its own settings', overrides['sensor.a'], {
+        colors: {icon: '#111111'}, menuColors: {icon: '#222222'}, conditions: cond, visibleFor: 10,
+        menuOwn: true, menuConditions: cond, menuVisibleFor: 10,
+    });
+    eq('menu only: menu colors kept', overrides['sensor.b'], {colors: {icon: '#333333'}});
+    eq('untouched', overrides['sensor.c'], {name: 'C'});
+    check('migration idempotent', !migrateOverrides(overrides, ['sensor.a']).changed);
+    const view = forPlace(overrides['sensor.a'], 'menu');
+    check('menu view uses menu conditions', getConditions(view).length === 1 && getVisibleFor(view) === 10);
+    const own = {...overrides['sensor.a'], menuConditions: [], menuVisibleFor: undefined};
+    check('menu without conditions', getConditions(forPlace(own, 'menu')).length === 0 &&
+        getConditions(forPlace(own, 'panel')).length === 1);
+    check('menu conditions watched', getConditionEntities({x: {menuOwn: true,
+        menuConditions: [{entity: 'sensor.z', op: 'eq', value: '1'}]}}).includes('sensor.z'));
+    eq('join', joinMenuSettings(overrides['sensor.a']), {colors: {icon: '#111111'}, conditions: cond, visibleFor: 10});
+    eq('fold keeps the menu settings', foldMenuSettings({colors: {icon: '#1'}, conditions: cond, menuOwn: true,
+        menuColors: {icon: '#2'}}), {colors: {icon: '#2'}});
+    check('menu colors when own', getEntityColors('sensor.a', overrides['sensor.a'], 'menu', () => undefined).icon === '#222222');
+}
+
 function mjpegTests() {
     const jpeg = n => [0xFF, 0xD8, n, 0xFF, 0x00, n, 0xFF, 0xD9];
     const enc = t => [...new TextEncoder().encode(t)];
@@ -348,6 +383,7 @@ pureTests();
 treeTests();
 mjpegTests();
 displayTimeTests();
+entityListTests();
 mdiTests();
 clientTests().catch(e => {
     failures++;
