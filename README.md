@@ -34,6 +34,8 @@ permet de piloter les entités depuis un menu.
   exemple : la caméra de l’entrée seulement quand un mouvement est détecté.
   Quand l’entité apparaît, l’extension peut envoyer une notification GNOME
   et ouvrir le menu.
+  L’entité reste affichée tant que les conditions sont remplies, ou pendant
+  une durée fixe (en secondes) à partir du moment où elles le deviennent.
 - **Caméras et images** : les entités `camera.*` du menu affichent la vidéo en
   direct (flux MJPEG de Home Assistant, jusqu’à 15 images par seconde) tant que
   le menu est ouvert, ou en option une image rafraîchie toutes les 2 secondes
