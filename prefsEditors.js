@@ -17,6 +17,9 @@ import {
 } from './lib/conditions.js';
 import {isValidColor} from './lib/colors.js';
 import {
+    applyEntryRow, completeActions, completeEntities, completeStates,
+} from './prefsCompletion.js';
+import {
     CLICK_FIELDS, CLICK_TARGETS, CLICK_TYPES, getClickAction, isValidClickUrl,
 } from './lib/clickActions.js';
 import {
@@ -291,6 +294,7 @@ export function addConditionRows(ctx, group, entityId, {menu = false} = {}) {
             hexpand: true,
             tooltip_text: _('Entity id'),
         });
+        completeEntities(entityEntry, ctx);
         const operator = dropDown(operatorLabels(), OPERATORS.indexOf(condition.op));
         const valueEntry = new Gtk.Entry({
             text: condition.value ?? '',
@@ -299,6 +303,7 @@ export function addConditionRows(ctx, group, entityId, {menu = false} = {}) {
             max_width_chars: 10,
             tooltip_text: _('State to compare with. Several values can be separated by commas.'),
         });
+        completeStates(valueEntry, ctx, () => condition.entity.trim());
         const hint = new Gtk.Label({
             xalign: 0,
             css_classes: ['dim-label', 'caption'],
@@ -501,6 +506,7 @@ export function addColorRows(ctx, group, entityId, field = 'colors') {
                 hexpand: true,
                 tooltip_text: _('State to compare with. Several values can be separated by commas.'),
             });
+            completeStates(valueEntry, ctx, () => entityId);
             valueEntry.connect('changed', () => {
                 rule.value = valueEntry.text;
                 save();
@@ -578,6 +584,7 @@ export function addStateLabelRows(ctx, group, entityId) {
                 width_chars: 8,
                 tooltip_text: _('State to compare with. Several values can be separated by commas.'),
             });
+            completeStates(valueEntry, ctx, () => entityId);
             valueEntry.connect('changed', () => {
                 label.value = valueEntry.text;
                 save();
@@ -730,6 +737,7 @@ export function addClickActionRows(ctx, group, entityId, place) {
         action.action = actionRow.text.trim();
         save();
     });
+    completeActions(actionRow, ctx, {onPick: () => applyEntryRow(actionRow)});
     group.add(actionRow);
 
     const targetRow = new Adw.ComboRow({
@@ -748,6 +756,7 @@ export function addClickActionRows(ctx, group, entityId, place) {
         action.entity = entityRow.text.trim();
         save();
     });
+    completeEntities(entityRow, ctx, {onPick: () => applyEntryRow(entityRow)});
     group.add(entityRow);
 
     const dataRow = new Adw.EntryRow({
@@ -874,6 +883,7 @@ export function addEffectRuleRows(ctx, group, entityId, preview) {
                 hexpand: true,
                 tooltip_text: _('Value to compare with. Several values can be separated by commas.'),
             });
+            completeStates(valueEntry, ctx, () => entityId);
             valueEntry.connect('changed', () => {
                 rule.value = valueEntry.text;
                 save();
