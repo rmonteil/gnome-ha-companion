@@ -16,6 +16,7 @@ import {setMdiDir, unloadMdi} from './lib/mdi.js';
 import {HAIndicator} from './indicator.js';
 import {Notifier} from './notifier.js';
 import {MobileApp} from './lib/mobileApp.js';
+import {PcSensors} from './lib/pcSensors.js';
 
 const CONNECTION_KEYS = [
     'internal-url', 'external-url', 'connection-mode', 'home-ssids',
@@ -65,6 +66,18 @@ export default class HACompanionExtension extends Extension {
             appVersion: this.metadata['version-name'] ?? String(this.metadata.version ?? ''),
         });
 
+        this._pcSensors = new PcSensors({
+            mobileApp: this._mobileApp,
+            client: this._client,
+            settings: this._settings,
+            screenShield: Main.screenShield ?? null,
+            idleMonitor: global.backend?.get_core_idle_monitor?.() ?? null,
+        });
+
+        // The extension keeps running on the lock screen to report it, with
+        // its indicator hidden there.
+        this._sessionModeId = Main.sessionMode.connect('updated', () => this._updateLocked());
+
         // Both are asynchronous; each one updates the connection when done.
         this._network.init().then(() => this._updateConnection()).catch(logError);
         this._loadToken();
@@ -76,6 +89,13 @@ export default class HACompanionExtension extends Extension {
 
         this._indicator?.destroy();
         this._indicator = null;
+
+        if (this._sessionModeId)
+            Main.sessionMode.disconnect(this._sessionModeId);
+        this._sessionModeId = 0;
+
+        this._pcSensors?.destroy();
+        this._pcSensors = null;
 
         this._mobileApp?.destroy();
         this._mobileApp = null;
@@ -95,6 +115,13 @@ export default class HACompanionExtension extends Extension {
         this._settings = null;
         this._token = '';
         unloadMdi();
+    }
+
+    _updateLocked() {
+        const locked = Main.sessionMode.isLocked;
+        if (this._indicator)
+            this._indicator.container.visible = !locked;
+        this._pcSensors?.setLocked(locked || Boolean(Main.screenShield?.locked));
     }
 
     /** Opens a URL, or a path of the Home Assistant frontend ("/lovelace/0"). */
@@ -124,6 +151,7 @@ export default class HACompanionExtension extends Extension {
         const position = this._settings.get_string('panel-position');
         Main.panel.addToStatusArea(this.uuid, this._indicator, 0, position);
         this._placeIndicator();
+        this._updateLocked();
     }
 
     /**
