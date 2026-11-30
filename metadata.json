@@ -1,7 +1,7 @@
 {
   "uuid": "ha-companion@rmonteil.github.io",
   "name": "Home Assistant Companion",
-  "description": "Show Home Assistant entities in the top bar and control them from a menu.\n\nFeatures:\n- Real-time updates through the Home Assistant WebSocket API\n- Pick which entities appear in the top bar and which appear in the menu\n- Toggle lights and switches, run scenes and scripts, press buttons\n- Automatic switching between the internal and external URL depending on the Wi-Fi network you are connected to\n- Access token stored in the GNOME keyring",
+  "description": "Show Home Assistant entities in the top bar and control them from a menu.\n\nFeatures:\n- Real-time updates through the Home Assistant WebSocket API\n- One list of entities, each shown in the top bar, in the menu or both, with conditions, colors, custom texts and animated effects when the value changes\n- Toggle lights and switches, sliders, thermostats, scenes, scripts, cameras with live video, history graphs\n- Assist conversations from the menu, and keyboard shortcuts to any action\n- Optional registration as a device of Home Assistant: notifications with buttons, and sensors of the computer (screen locked, user active, suspended, battery)\n- Automatic switching between the internal and external URL depending on the Wi-Fi network\n- Access token stored in the GNOME keyring\n\nThe extension only talks to the Home Assistant server you configure. It keeps running on the lock screen (with its indicator hidden) to report that the screen is locked to Home Assistant.",
   "shell-version": [
     "45",
     "46",
@@ -13,7 +13,7 @@
   "url": "https://github.com/rmonteil/gnome-ha-companion",
   "settings-schema": "org.gnome.shell.extensions.ha-companion",
   "gettext-domain": "ha-companion@rmonteil.github.io",
-  "version-name": "0.3.0",
+  "version-name": "0.4.0",
   "session-modes": [
     "user",
     "unlock-dialog"
