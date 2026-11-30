@@ -102,6 +102,7 @@
       <range min="0" max="20"/>
       <default>0</default>
       <summary>Index in the top bar box</summary>
+      <description>Counts only the visible indicators of the box.</description>
     </key>
     <key name="show-panel-icon" type="b">
       <default>true</default>
@@ -110,6 +111,10 @@
     <key name="show-entity-icons" type="b">
       <default>true</default>
       <summary>Show entity icons in the top bar</summary>
+    </key>
+    <key name="show-menu-entity-icons" type="b">
+      <default>true</default>
+      <summary>Show entity icons in the menu</summary>
     </key>
     <key name="panel-format" type="s">
       <default>'{value}'</default>
