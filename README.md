@@ -1,126 +1,119 @@
-# Home Assistant Companion pour GNOME
+# Home Assistant Companion for GNOME
 
-Extension GNOME Shell (45 à 50) qui affiche les données de
-[Home Assistant](https://www.home-assistant.io/) dans la barre supérieure et
-permet de piloter les entités depuis un menu.
+A GNOME Shell extension (45 to 50) that shows
+[Home Assistant](https://www.home-assistant.io/) data in the top bar and
+controls entities from a menu.
 
 <p>
-  <img src="docs/menu.png" alt="Menu de l’extension" width="320">
-  <img src="docs/prefs-connection.png" alt="Préférences : connexion" width="420">
+  <img src="docs/menu.png" alt="Menu of the extension" width="320">
+  <img src="docs/prefs-connection.png" alt="Preferences: connection" width="420">
 </p>
 
-## Fonctionnalités
+## Features
 
-- **Temps réel** : connexion à l’API WebSocket de Home Assistant
-  (`subscribe_entities`), sans interrogation périodique. Reconnexion
-  automatique avec délai progressif et détection des connexions mortes
-  (ping toutes les 30 s).
-- **Barre supérieure** : les entités de votre choix, avec icône et format
-  de texte personnalisable (`{value}`, `{state}`, `{unit}`, `{name}`).
-- **Menu** : les entités de votre choix, regroupées par domaine, avec leur
-  état traduit (« Ouvert », « Détecté », « Verrouillé »…) et, en option, la
-  date de dernière modification. Un sous-menu optionnel liste **toutes** les
-  entités de Home Assistant par domaine.
-- **Actions** : allumer ou éteindre lumières, interrupteurs, ventilateurs,
-  automatisations ; verrouiller ou déverrouiller ; ouvrir ou fermer les volets ;
-  lancer scènes et scripts ; appuyer sur les boutons. Un clic sur un capteur
-  ouvre son historique dans Home Assistant.
-- **Affichage conditionnel** : une entité de la barre ou du menu peut
-  n’apparaître que lorsque d’autres entités sont dans un état donné (« est »,
-  « n’est pas », « est supérieur à », « est inférieur à », plusieurs valeurs
-  séparées par des virgules). Les conditions se combinent en ET / OU, avec des
-  groupes imbriqués : par exemple « mouvement détecté ET (nuit OU luminosité
-  inférieure à 10) ». Par
-  exemple : la caméra de l’entrée seulement quand un mouvement est détecté.
-  Quand l’entité apparaît, l’extension peut envoyer une notification GNOME
-  et ouvrir le menu.
-  L’entité reste affichée tant que les conditions sont remplies, ou pendant
-  une durée fixe (en secondes) à partir du moment où elles le deviennent.
-- **Caméras et images** : les entités `camera.*` du menu affichent la vidéo en
-  direct (flux MJPEG de Home Assistant, jusqu’à 15 images par seconde) tant que
-  le menu est ouvert, ou en option une image rafraîchie toutes les 2 secondes
-  (réglable). Une caméra sans flux vidéo passe d’elle-même à l’image
-  rafraîchie. Les entités `image.*` (par exemple le dernier instantané d’une
-  détection, fourni par Frigate, Reolink…) affichent leur image.
-- **Texte selon l’état** : par entité, remplacer l’état affiché (par exemple
-  « on » → « Activé », ou « Chaud ({value}) » au-dessus de 25).
-- **Couleurs** : couleur de l’icône et du texte par entité, et règles selon
-  l’état (par exemple orange au-dessus de 25 °C).
-- **Effets quand la valeur change** : par entité de la barre, un fond animé
-  derrière l’entité quand sa valeur change (fixe, battement de cœur,
-  respiration, clignotement, comète, contour défilant, changement de teinte),
-  avec sa couleur et sa durée, ou jusqu’à l’ouverture du menu. Le bouton
-  « Essayer » le joue tout de suite. Quatre préréglages : Alerte, Mouvement,
-  Info et Discret.
-- **Sauvegarde** : export des réglages dans un fichier JSON et import, par
-  exemple sur un autre ordinateur (Apparence → Sauvegarde). Le jeton d’accès
-  n’est pas exporté.
-- **Une seule liste d’entités** dans les préférences, réordonnable par glisser-déposer : chaque entité se règle
-  une fois, sur sa propre page, avec une section « Barre supérieure » et une
-  section « Menu ». Par défaut, le menu reprend les couleurs et les conditions
-  de la barre ; il peut aussi avoir les siennes. Les caméras peuvent choisir
-  vidéo en direct ou image rafraîchie une par une.
-- **Contrôles avancés** sous les entités du menu : curseur de luminosité
-  (lumières), de volume (lecteurs), de position (volets), de vitesse
-  (ventilateurs) et de valeur (`input_number`, `number`), boutons − / + pour la
-  consigne des thermostats.
-- **Regroupement** du menu par domaine ou **par pièce** (zones définies dans
-  Home Assistant, directement ou via l’appareil).
-- **Favoris** : dans les sous-menus « Toutes les entités », l’étoile ajoute
-  ou retire une entité du menu.
-- **Notifications de Home Assistant** : les nouvelles notifications
-  persistantes s’affichent sur le bureau GNOME, sont listées dans le menu (avec
-  un compteur dans la barre) et peuvent être ignorées depuis le menu.
-- **Indicateur de connexion** : état dans le menu, icône atténuée et toujours
-  visible hors connexion, compte à rebours avant la prochaine tentative de
-  reconnexion.
-- **URL interne / externe selon le réseau**, comme l’application Android
-  officielle : l’URL interne est utilisée quand l’ordinateur est connecté à un
-  des réseaux Wi-Fi du domicile (détection par NetworkManager), l’URL externe
-  partout ailleurs. Option pour considérer les connexions filaires comme
-  « au domicile », ou pour forcer une URL.
-- **Jeton d’accès dans le trousseau GNOME** (libsecret). Repli sur les
-  paramètres de l’extension si le trousseau n’est pas disponible.
-- **Préférences libadwaita** : connexion (avec test), réseaux du domicile
-  (bouton « Ajouter comme réseau du domicile »), choix et ordre des entités,
-  nom et icône personnalisés par entité (avec un sélecteur d’icônes ou une
-  image), icône et texte, icône seule ou texte seul, par entité et séparément
-  pour la barre et le menu, position dans la barre, décimales…
-- **Icônes de Home Assistant** : les icônes Material Design (`mdi:…`) sont
-  incluses. L’icône définie pour une entité dans Home Assistant est utilisée
-  dans la barre et le menu, et le sélecteur d’icônes des préférences propose
-  toutes les icônes `mdi:` en plus de celles de GNOME.
-- Traduit en français.
+- **Real time**: connects to the Home Assistant WebSocket API
+  (`subscribe_entities`), without polling. Reconnects automatically with an
+  increasing delay and detects dead connections (ping every 30 s).
+- **Top bar**: the entities you choose, with their icon and a custom text
+  format (`{value}`, `{state}`, `{unit}`, `{name}`).
+- **Menu**: the entities you choose, grouped by domain, with their translated
+  state ("Open", "Detected", "Locked"…) and, optionally, when they last
+  changed. An optional submenu lists **all** the entities of Home Assistant by
+  domain.
+- **Actions**: turn lights, switches, fans and automations on or off; lock or
+  unlock; open or close covers; run scenes and scripts; press buttons.
+  Clicking a sensor opens its history in Home Assistant.
+- **Conditional display**: an entity of the top bar or of the menu can be
+  shown only while other entities are in a given state ("is", "is not",
+  "is above", "is below", several values separated by commas). Conditions
+  combine with AND / OR, in nested groups: for example "motion detected AND
+  (night OR brightness below 10)". For example: the entrance camera only
+  while motion is detected. When the entity appears, the extension can send
+  a GNOME notification and open the menu. The entity stays shown as long as
+  the conditions are met, or for a set time (in seconds) from when they
+  become met.
+- **Cameras and images**: the `camera.*` entities of the menu show live video
+  (MJPEG stream of Home Assistant, up to 15 images per second) while the menu
+  is open, or optionally an image refreshed every 2 seconds (adjustable). A
+  camera without a video stream falls back to refreshed images by itself. The
+  `image.*` entities (for example the last snapshot of a detection, from
+  Frigate, Reolink…) show their image.
+- **Text depending on the state**: per entity, replace the state shown (for
+  example "on" → "Enabled", or "Hot ({value})" above 25).
+- **Colors**: color of the icon and of the text per entity, with rules
+  depending on the state (for example orange above 25 °C).
+- **Effects when the value changes**: per entity of the top bar, an animated
+  background behind the entity when its value changes (static, heartbeat,
+  breathing, blink, comet, marching ants, hue shift), with its color and its
+  duration, or until the menu is opened. The **Try** button plays it right
+  away. Four presets: Alert, Motion, Info and Subtle.
+- **Backup**: export the settings to a JSON file and import them, for example
+  on another computer (Appearance → Backup). The access token is not exported.
+- **One list of entities** in the preferences, reordered by drag and drop:
+  each entity is set up once, on its own page, with a "Top Bar" section and a
+  "Menu" section. By default the menu uses the colors and conditions of the
+  top bar; it can also have its own. Each camera can use live video or
+  refreshed images.
+- **Rich controls** under the entities of the menu: sliders for brightness
+  (lights), volume (media players), position (covers), speed (fans) and value
+  (`input_number`, `number`), − / + buttons for the target temperature of
+  thermostats.
+- **Grouping** of the menu by domain or **by room** (areas defined in Home
+  Assistant, directly or through the device).
+- **Favorites**: in the "All entities" submenus, the star adds an entity to
+  the menu or removes it.
+- **Home Assistant notifications**: new persistent notifications show on the
+  GNOME desktop, are listed in the menu (with a counter in the top bar) and
+  can be dismissed from the menu.
+- **Connection indicator**: state in the menu, dimmed icon always shown while
+  offline, countdown to the next reconnection attempt.
+- **Internal / external URL depending on the network**, like the official
+  Android app: the internal URL is used while the computer is connected to
+  one of the home Wi-Fi networks (detected with NetworkManager), the external
+  URL everywhere else. Options to treat wired connections as "at home", or to
+  force a URL.
+- **Access token in the GNOME keyring** (libsecret), falling back to the
+  settings of the extension when the keyring is not available.
+- **libadwaita preferences**: connection (with a test), home networks ("Add
+  as a home network" button), choice and order of the entities, custom name
+  and icon per entity (with an icon picker or an image), icon and text, icon
+  only or text only, per entity and separately for the top bar and the menu,
+  position in the top bar, decimal places…
+- **Home Assistant icons**: the Material Design icons (`mdi:…`) are included.
+  The icon set for an entity in Home Assistant is used in the top bar and the
+  menu, and the icon picker of the preferences offers every `mdi:` icon as
+  well as the GNOME ones.
+- Translated into French.
 
 <p>
-  <img src="docs/menu-controls.png" alt="Contrôles avancés et notifications" width="320">
+  <img src="docs/menu-controls.png" alt="Rich controls and notifications" width="320">
 </p>
 
 <p>
-  <img src="docs/prefs-entities.png" alt="Préférences : entités" width="380">
-  <img src="docs/prefs-appearance.png" alt="Préférences : apparence" width="380">
+  <img src="docs/prefs-entities.png" alt="Preferences: entities" width="380">
+  <img src="docs/prefs-appearance.png" alt="Preferences: appearance" width="380">
 </p>
 
-### Exemple : caméra affichée lors d’une détection
+### Example: camera shown on detection
 
-1. Onglet **Entités**, ajoutez la caméra au menu (et à la barre si vous voulez
-   la voir apparaître dans la barre).
-2. Cliquez sur sa ligne dans l’onglet Entités pour ouvrir sa page, ouvrez
-   « Conditions d’affichage », cliquez sur **+** et
-   saisissez `binary_sensor.mouvement_entree` **est** `on`.
-3. Activez « Envoyer une notification quand elle apparaît » et, si vous voulez
-   que l’image s’affiche d’elle-même, « Ouvrir le menu quand elle apparaît ».
+1. In the **Entities** tab, add the camera to the menu (and to the top bar if
+   you want it to appear there).
+2. Click its row in the Entities tab to open its page, open "Display
+   conditions", click **+** and enter `binary_sensor.entrance_motion` **is**
+   `on`.
+3. Turn on "Notify when it appears" and, if you want the image to show by
+   itself, "Open the menu when it appears".
 
 <p>
-  <img src="docs/camera.png" alt="Caméra affichée après une détection" width="320">
-  <img src="docs/prefs-conditions.png" alt="Conditions d’affichage" width="420">
+  <img src="docs/camera.png" alt="Camera shown after a detection" width="320">
+  <img src="docs/prefs-conditions.png" alt="Display conditions" width="420">
 </p>
 
 ## Installation
 
-Dépendances : GNOME Shell 45 ou plus récent, `gettext` et `glib-compile-schemas`
-pour la construction. NetworkManager (libnm) et libsecret sont présents sur
-toutes les installations GNOME standard.
+Dependencies: GNOME Shell 45 or later, `gettext` and `glib-compile-schemas` to
+build. NetworkManager (libnm) and libsecret are part of every standard GNOME
+installation.
 
 ```sh
 git clone https://github.com/rmonteil/gnome-ha-companion.git
@@ -128,71 +121,76 @@ cd gnome-ha-companion
 make install
 ```
 
-Puis déconnectez-vous et reconnectez-vous (Wayland), et activez l’extension :
+Then log out and back in (Wayland), and enable the extension:
 
 ```sh
 gnome-extensions enable ha-companion@rmonteil.github.io
 ```
 
-## Configuration
+## Setup
 
-1. Dans Home Assistant, ouvrez votre profil, onglet **Sécurité**, et créez un
-   **jeton d’accès longue durée**.
-2. Ouvrez les préférences de l’extension (application Extensions, ou
+1. In Home Assistant, open your profile, **Security** tab, and create a
+   **long-lived access token**.
+2. Open the preferences of the extension (Extensions app, or
    `gnome-extensions prefs ha-companion@rmonteil.github.io`).
-3. Onglet **Connexion** : renseignez l’URL interne (par exemple
-   `http://192.168.1.10:8123`), l’URL externe (par exemple
-   `https://maison.example.org`) et le jeton, puis cliquez sur **Tester**.
-4. Ajoutez vos réseaux Wi-Fi du domicile (le bouton « Ajouter comme réseau du
-   domicile » ajoute le réseau actuel).
-5. Onglet **Entités** : cliquez sur **Ajouter des entités**, cherchez vos
-   entités et ajoutez-les à la barre ou au menu avec les boutons **Barre** et
-   **Menu**. Cliquez ensuite sur une entité de la liste pour la régler.
+3. **Connection** tab: enter the internal URL (for example
+   `http://192.168.1.10:8123`), the external URL (for example
+   `https://home.example.org`) and the token, then click **Test**.
+4. Add your home Wi-Fi networks (the "Add as a home network" button adds the
+   current one).
+5. **Entities** tab: click **Add Entities**, search your entities and add
+   them to the top bar or the menu with the **Top bar** and **Menu** buttons.
+   Then click an entity of the list to set it up.
 
-## Développement
-
-```sh
-make test   # tests des modules (client WebSocket contre un faux Home Assistant, choix d’URL, formatage)
-make pot    # met à jour po/*.pot et po/*.po
-make pack   # construit build/ha-companion@rmonteil.github.io.shell-extension.zip
-```
-
-Un faux serveur Home Assistant est fourni pour essayer l’extension sans
-installation réelle :
+## Development
 
 ```sh
-gjs -m tests/runFakeServer.js 8123   # URL http://127.0.0.1:8123, jeton « test-token »
+make test   # module tests (WebSocket client against a fake Home Assistant, URL choice, formatting)
+make pot    # updates po/*.pot and po/*.po
+make pack   # builds build/ha-companion@rmonteil.github.io.shell-extension.zip
 ```
 
-Pour tester dans une session imbriquée :
-`dbus-run-session -- gnome-shell --nested --wayland` (GNOME 45 à 48) ou
-`dbus-run-session -- gnome-shell --devkit --wayland` (GNOME 49 et plus).
+A fake Home Assistant server is included to try the extension without a real
+installation:
 
-### Organisation du code
+```sh
+gjs -m tests/runFakeServer.js 8123   # URL http://127.0.0.1:8123, token "test-token"
+```
 
-| Fichier | Rôle |
+To test in a nested session:
+`dbus-run-session -- gnome-shell --nested --wayland` (GNOME 45 to 48) or
+`dbus-run-session -- gnome-shell --devkit --wayland` (GNOME 49 and later).
+
+Code, comments, documentation, commits and pull requests are written in
+English. User-facing strings are English in the source, marked for gettext,
+and translated in `po/`.
+
+### Code layout
+
+| File | Role |
 | --- | --- |
-| `extension.js` | Point d’entrée : réglages, choix de l’URL, cycle de vie |
-| `indicator.js` | Indicateur de la barre et menu |
-| `notifier.js` | Notifications du bureau |
-| `prefs.js` | Fenêtre de préférences (libadwaita) |
-| `iconPicker.js` | Sélecteur d’icônes des préférences |
-| `lib/haClient.js` | Client WebSocket Home Assistant (Soup 3) |
-| `lib/network.js` | Détection du Wi-Fi (libnm) et choix URL interne/externe |
-| `lib/tokenStore.js` | Stockage du jeton dans le trousseau (libsecret) |
-| `lib/entities.js` | Noms, états traduits, icônes, actions |
-| `lib/conditions.js` | Conditions d’affichage |
-| `lib/configFile.js` | Export et import des réglages |
-| `lib/effects.js` | Effets de fond de la barre |
-| `lib/entityList.js` | Liste des entités des préférences et migration |
-| `lib/mdi.js` | Icônes Material Design (`mdi:`) |
-| `lib/mjpeg.js` | Lecture du flux vidéo MJPEG des caméras |
+| `extension.js` | Entry point: settings, URL choice, life cycle |
+| `indicator.js` | Top bar indicator and menu |
+| `notifier.js` | Desktop notifications |
+| `prefs.js` | Preferences window (libadwaita) |
+| `prefsEditors.js` | Editors of the preferences: conditions, colors, texts |
+| `iconPicker.js` | Icon picker of the preferences |
+| `lib/haClient.js` | Home Assistant WebSocket client (Soup 3) |
+| `lib/network.js` | Wi-Fi detection (libnm) and internal/external URL choice |
+| `lib/tokenStore.js` | Token storage in the keyring (libsecret) |
+| `lib/entities.js` | Names, translated states, icons, actions |
+| `lib/conditions.js` | Display conditions |
+| `lib/configFile.js` | Export and import of the settings |
+| `lib/effects.js` | Background effects of the top bar |
+| `lib/entityList.js` | List of entities of the preferences, and migration |
+| `lib/mdi.js` | Material Design icons (`mdi:`) |
+| `lib/mjpeg.js` | MJPEG video stream of the cameras |
 
-## Licence
+## License
 
 GPL-2.0-or-later
 
-Les icônes Material Design (`icons/mdi/`) viennent de
-[Pictogrammers](https://pictogrammers.com/) et sont distribuées sous licence
-Apache 2.0 (voir `icons/mdi/LICENSE`). Pour les mettre à jour :
+The Material Design icons (`icons/mdi/`) come from
+[Pictogrammers](https://pictogrammers.com/) and are distributed under the
+Apache 2.0 license (see `icons/mdi/LICENSE`). To update them:
 `npm pack @mdi/svg && tar xzf mdi-svg-*.tgz && tools/update-mdi.py package`.

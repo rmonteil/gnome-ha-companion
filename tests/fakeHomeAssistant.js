@@ -13,23 +13,23 @@ export function createStates() {
     const now = Date.now() / 1000;
     return {
         'sensor.living_room_temperature': {
-            s: '21.456', a: {friendly_name: 'Salon', unit_of_measurement: '°C', device_class: 'temperature'}, lc: now,
+            s: '21.456', a: {friendly_name: 'Living room', unit_of_measurement: '°C', device_class: 'temperature'}, lc: now,
         },
         'sensor.humidity': {
-            s: '48', a: {friendly_name: 'Humidité salon', unit_of_measurement: '%', device_class: 'humidity'}, lc: now,
+            s: '48', a: {friendly_name: 'Living room humidity', unit_of_measurement: '%', device_class: 'humidity'}, lc: now,
         },
-        'light.kitchen': {s: 'off', a: {friendly_name: 'Cuisine'}, lc: now},
-        'switch.coffee': {s: 'on', a: {friendly_name: 'Machine à café', icon: 'mdi:coffee-maker'}, lc: now},
-        'binary_sensor.front_door': {s: 'off', a: {friendly_name: 'Porte d’entrée', device_class: 'door'}, lc: now},
-        'scene.movie': {s: '2026-11-29T20:00:00+00:00', a: {friendly_name: 'Soirée film'}, lc: now},
-        'light.living_room': {s: 'on', a: {friendly_name: 'Lampe salon', brightness: 128, supported_color_modes: ['brightness']}, lc: now},
-        'media_player.living_room': {s: 'playing', a: {friendly_name: 'Enceinte salon', volume_level: 0.35, media_title: 'Radio'}, lc: now},
+        'light.kitchen': {s: 'off', a: {friendly_name: 'Kitchen'}, lc: now},
+        'switch.coffee': {s: 'on', a: {friendly_name: 'Coffee maker', icon: 'mdi:coffee-maker'}, lc: now},
+        'binary_sensor.front_door': {s: 'off', a: {friendly_name: 'Front door', device_class: 'door'}, lc: now},
+        'scene.movie': {s: '2026-11-29T20:00:00+00:00', a: {friendly_name: 'Movie night'}, lc: now},
+        'light.living_room': {s: 'on', a: {friendly_name: 'Living room lamp', brightness: 128, supported_color_modes: ['brightness']}, lc: now},
+        'media_player.living_room': {s: 'playing', a: {friendly_name: 'Living room speaker', volume_level: 0.35, media_title: 'Radio'}, lc: now},
         'climate.living_room': {s: 'heat', a: {friendly_name: 'Thermostat', current_temperature: 20.5, temperature: 21, min_temp: 7, max_temp: 30, target_temp_step: 0.5}, lc: now},
-        'lock.front': {s: 'locked', a: {friendly_name: 'Serrure entrée'}, lc: now},
-        'binary_sensor.entrance_motion': {s: 'off', a: {friendly_name: 'Mouvement entrée', device_class: 'motion'}, lc: now},
-        'camera.entrance': {s: 'idle', a: {friendly_name: 'Caméra entrée'}, lc: now},
-        'image.entrance_snapshot': {s: new Date().toISOString(), a: {friendly_name: 'Dernière détection entrée'}, lc: now},
-        'weather.home': {s: 'partlycloudy', a: {friendly_name: 'Maison', temperature: 8.2, temperature_unit: '°C'}, lc: now},
+        'lock.front': {s: 'locked', a: {friendly_name: 'Front lock'}, lc: now},
+        'binary_sensor.entrance_motion': {s: 'off', a: {friendly_name: 'Entrance motion', device_class: 'motion'}, lc: now},
+        'camera.entrance': {s: 'idle', a: {friendly_name: 'Entrance camera'}, lc: now},
+        'image.entrance_snapshot': {s: new Date().toISOString(), a: {friendly_name: 'Last entrance detection'}, lc: now},
+        'weather.home': {s: 'partlycloudy', a: {friendly_name: 'Home', temperature: 8.2, temperature_unit: '°C'}, lc: now},
     };
 }
 
@@ -71,7 +71,7 @@ export class FakeHomeAssistant {
             msg.set_response('text/plain', Soup.MemoryUse.COPY, new TextEncoder().encode('ok'));
         });
         this.notifications = {
-            welcome: {notification_id: 'welcome', title: 'Bienvenue', message: 'Configuration terminée', created_at: new Date().toISOString()},
+            welcome: {notification_id: 'welcome', title: 'Welcome', message: 'Setup complete', created_at: new Date().toISOString()},
         };
         this._notificationSubs = new Map(); // connection -> id
         this.server.listen_local(port, Soup.ServerListenOptions.IPV4_ONLY);
@@ -127,7 +127,7 @@ export class FakeHomeAssistant {
             this._send(connection, {id: m.id, type: 'pong'});
             break;
         case 'get_config':
-            ok({location_name: 'Maison', version: '2026.11.0', unit_system: {temperature: '°C'}});
+            ok({location_name: 'Home', version: '2026.11.0', unit_system: {temperature: '°C'}});
             break;
         case 'get_states':
             ok(Object.entries(this.states).map(([id, s]) => toFullState(id, s)));
@@ -145,17 +145,17 @@ export class FakeHomeAssistant {
             break;
         }
         case 'config/area_registry/list':
-            ok([{area_id: 'salon', name: 'Salon'}, {area_id: 'cuisine', name: 'Cuisine'}, {area_id: 'entree', name: 'Entrée'}]);
+            ok([{area_id: 'living_room', name: 'Living room'}, {area_id: 'kitchen', name: 'Kitchen'}, {area_id: 'entrance', name: 'Entrance'}]);
             break;
         case 'config/device_registry/list':
-            ok([{id: 'dev-camera', area_id: 'entree'}, {id: 'dev-motion', area_id: 'entree'}]);
+            ok([{id: 'dev-camera', area_id: 'entrance'}, {id: 'dev-motion', area_id: 'entrance'}]);
             break;
         case 'config/entity_registry/list_for_display':
             ok({entity_categories: {}, entities: [
-                {ei: 'sensor.living_room_temperature', ai: 'salon'},
-                {ei: 'sensor.humidity', ai: 'salon'},
-                {ei: 'light.kitchen', ai: 'cuisine'},
-                {ei: 'switch.coffee', ai: 'cuisine'},
+                {ei: 'sensor.living_room_temperature', ai: 'living_room'},
+                {ei: 'sensor.humidity', ai: 'living_room'},
+                {ei: 'light.kitchen', ai: 'kitchen'},
+                {ei: 'switch.coffee', ai: 'kitchen'},
                 {ei: 'camera.entrance', di: 'dev-camera'},
                 {ei: 'binary_sensor.entrance_motion', di: 'dev-motion'},
                 {ei: 'lock.front'},
