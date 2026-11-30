@@ -26,6 +26,7 @@ import {colorStyle, getEntityColors} from './lib/colors.js';
 import {MjpegParser} from './lib/mjpeg.js';
 import {getEffect, paintEffect} from './lib/effects.js';
 import {isNumericEntity, paintSparkline, parseHistory} from './lib/history.js';
+import {Conversation} from './lib/assist.js';
 import {
     applyTemplate, fmt, formatEntityState, formatRelativeTime, getDomain,
     getDomainName, getEntityAction, getEntityIcon, getEntityName,
@@ -37,7 +38,7 @@ const APPEARANCE_KEYS = [
     'enable-actions', 'show-panel-icon', 'show-entity-icons', 'show-menu-entity-icons',
     'panel-format',
     'panel-separator', 'decimal-places', 'menu-group-by', 'show-rich-controls',
-    'relay-notifications',
+    'relay-notifications', 'show-assist',
     'menu-show-last-changed', 'menu-history-hours', 'camera-refresh-interval', 'camera-width', 'camera-mode',
 ];
 
@@ -727,6 +728,72 @@ class ControlMenuItem extends PopupMenu.PopupBaseMenuItem {
     }
 });
 
+// Not a menu item, which would be drawn as insensitive: a box in a section.
+const AssistBox = GObject.registerClass(
+class AssistBox extends St.BoxLayout {
+    _init(indicator) {
+        super._init({style_class: 'ha-companion-assist-item', x_expand: true});
+        if ('orientation' in this)
+            this.orientation = Clutter.Orientation.VERTICAL;
+        else
+            this.vertical = true;
+        this._indicator = indicator;
+
+        this._entry = new St.Entry({
+            style_class: 'ha-companion-assist-entry',
+            hint_text: _('Ask Home Assistant…'),
+            can_focus: true,
+            x_expand: true,
+            primary_icon: new St.Icon({
+                icon_name: 'user-available-symbolic',
+                style_class: 'popup-menu-icon',
+            }),
+        });
+        this._entry.clutter_text.connect('activate', () => this._ask());
+        this.add_child(this._entry);
+
+        this._reply = new St.Label({
+            style_class: 'ha-companion-assist-reply',
+            visible: false,
+            x_expand: true,
+        });
+        this._reply.clutter_text.line_wrap = true;
+        this.add_child(this._reply);
+    }
+
+    async _ask() {
+        const text = this._entry.text.trim();
+        if (!text || this._busy)
+            return;
+        this._busy = true;
+        this._showReply(_('…'), false);
+        try {
+            const answer = await this._indicator.askAssist(text);
+            this._entry.text = '';
+            this._showReply(answer.speech || _('Done'), answer.error);
+        } catch (e) {
+            this._showReply(fmt(_('Assist is not available: %s'), e.message), true);
+        } finally {
+            this._busy = false;
+        }
+    }
+
+    _showReply(text, error) {
+        this._reply.text = text;
+        this._reply.visible = true;
+        if (error)
+            this._reply.add_style_class_name('ha-companion-assist-error');
+        else
+            this._reply.remove_style_class_name('ha-companion-assist-error');
+    }
+
+    /** Called when the menu closes. */
+    reset() {
+        this._entry.text = '';
+        this._reply.visible = false;
+    }
+});
+
 const PanelEntity = GObject.registerClass(
 class PanelEntity extends St.Widget {
     _init(entityId, indicator) {
@@ -941,6 +1008,8 @@ class HAIndicator extends PanelMenu.Button {
                 }
             }
             this._setCamerasActive(open);
+            if (!open)
+                this._assistItem.reset();
             this._setStatusTimer(open);
         });
 
@@ -1153,6 +1222,13 @@ class HAIndicator extends PanelMenu.Button {
         this._allSection = new PopupMenu.PopupMenuSection();
         this.menu.addMenuItem(this._allSection);
 
+        this._assistSeparator = new PopupMenu.PopupSeparatorMenuItem();
+        this.menu.addMenuItem(this._assistSeparator);
+        this._assistSection = new PopupMenu.PopupMenuSection();
+        this._assistItem = new AssistBox(this);
+        this._assistSection.box.add_child(this._assistItem);
+        this.menu.addMenuItem(this._assistSection);
+
         this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
 
         this._openItem = this.menu.addAction(_('Open Home Assistant'),
@@ -1163,7 +1239,19 @@ class HAIndicator extends PanelMenu.Button {
             () => this._extension.openPreferences(), 'preferences-system-symbolic');
     }
 
+    _updateAssist() {
+        const shown = this._settings.get_boolean('show-assist') && this._client.isConnected;
+        this._assistSection.actor.visible = this._assistSeparator.visible = shown;
+    }
+
+    /** Sends a sentence to Assist, continuing the recent conversation. */
+    askAssist(text) {
+        this._conversation ??= new Conversation(command => this._client.sendCommand(command));
+        return this._conversation.ask(text);
+    }
+
     _rebuild() {
+        this._updateAssist();
         this._rebuildPanel();
         this._rebuildNotifications();
         this._rebuildEntitiesSection();
@@ -1630,6 +1718,7 @@ class HAIndicator extends PanelMenu.Button {
     }
 
     _onStateChanged() {
+        this._updateAssist();
         this._refreshAll();
         if (this._settings.get_boolean('show-all-entities'))
             this._rebuildAllSection();

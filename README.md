@@ -62,6 +62,10 @@ controls entities from a menu.
   thermostats.
 - **Grouping** of the menu by domain or **by room** (areas defined in Home
   Assistant, directly or through the device).
+- **Assist**: type a sentence in the menu ("turn off the kitchen", "what is
+  the temperature in the living room?") and read the answer of the
+  conversation agent of Home Assistant. A conversation continues for 5
+  minutes.
 - **Favorites**: in the "All entities" submenus, the star adds an entity to
   the menu or removes it.
 - **Home Assistant notifications**: new persistent notifications show on the
@@ -213,6 +217,7 @@ and translated in `po/`.
 | `lib/tokenStore.js` | Token storage in the keyring (libsecret) |
 | `lib/entities.js` | Names, translated states, icons, actions |
 | `lib/conditions.js` | Display conditions |
+| `lib/assist.js` | Assist conversations |
 | `lib/configFile.js` | Export and import of the settings |
 | `lib/effects.js` | Background effects of the top bar |
 | `lib/entityList.js` | List of entities of the preferences, and migration |
