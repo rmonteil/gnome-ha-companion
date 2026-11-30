@@ -11,7 +11,7 @@ import Pango from 'gi://Pango';
 
 import {gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
-import {MAX_DEPTH, OPERATORS, isGroup} from './lib/conditions.js';
+import {MAX_DEPTH, MAX_VISIBLE_FOR, OPERATORS, isGroup} from './lib/conditions.js';
 import {hasSameColors, isValidColor} from './lib/colors.js';
 import {fmt, getEntityName} from './lib/entities.js';
 
@@ -139,6 +139,31 @@ export function addConditionRows(ctx, group, entityId) {
         ctx.setOverride(entityId, 'notify', notifyRow.active));
     group.add(notifyRow);
 
+    const durationRow = new Adw.ComboRow({
+        title: _('Display time'),
+        model: Gtk.StringList.new([
+            _('As long as the conditions are met'), _('A set time'),
+        ]),
+        selected: override.visibleFor > 0 ? 1 : 0,
+    });
+    group.add(durationRow);
+    const secondsRow = new Adw.SpinRow({
+        title: _('Seconds'),
+        subtitle: _('Counted from when the conditions become met. It shows again the next time they do.'),
+        adjustment: new Gtk.Adjustment({
+            lower: 1, upper: MAX_VISIBLE_FOR, step_increment: 5, page_increment: 60,
+            value: override.visibleFor > 0 ? override.visibleFor : 30,
+        }),
+    });
+    group.add(secondsRow);
+    const saveDuration = () => {
+        secondsRow.visible = durationRow.visible && durationRow.selected === 1;
+        ctx.setOverride(entityId, 'visibleFor',
+            durationRow.selected === 1 ? Math.round(secondsRow.value) : null);
+    };
+    durationRow.connect('notify::selected', saveDuration);
+    secondsRow.connect('notify::value', saveDuration);
+
     const popupRow = new Adw.SwitchRow({
         title: _('Open the menu when it appears'),
         subtitle: _('Only for entities shown in the menu'),
@@ -161,7 +186,9 @@ export function addConditionRows(ctx, group, entityId) {
         clear(box);
         renderGroup(tree, 0, null);
         treeRow.visible = tree.conditions.length > 0;
-        notifyRow.visible = popupRow.visible = countConditions(tree) > 0;
+        notifyRow.visible = popupRow.visible = durationRow.visible =
+            countConditions(tree) > 0;
+        secondsRow.visible = durationRow.visible && durationRow.selected === 1;
     };
     const change = (structural = false) => {
         if (structural) {

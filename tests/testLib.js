@@ -6,7 +6,9 @@ import System from 'system';
 import {FakeHomeAssistant, TOKEN} from './fakeHomeAssistant.js';
 import {HAClient, ConnectionState, toWebSocketUrl, applyEntitiesUpdate} from '../lib/haClient.js';
 import {resolveUrl} from '../lib/network.js';
-import {isEntityVisible, getConditionEntities, getConditions, evaluateCondition} from '../lib/conditions.js';
+import {
+    DisplayTimer, isEntityVisible, getConditionEntities, getConditions, getVisibleFor, evaluateCondition,
+} from '../lib/conditions.js';
 import {getEntityColors} from '../lib/colors.js';
 import {MjpegParser} from '../lib/mjpeg.js';
 import {formatEntityState, applyTemplate, getEntityAction, getEntityIcon, isEntityActive} from '../lib/entities.js';
@@ -268,6 +270,24 @@ function treeTests() {
     eq('colors none', getEntityColors('sensor.t', undefined, 'panel', getT), {icon: null, text: null});
 }
 
+function displayTimeTests() {
+    const cond = {conditions: [{entity: 'binary_sensor.motion', op: 'eq', value: 'on'}]};
+    check('visibleFor needs conditions', getVisibleFor({visibleFor: 30}) === 0);
+    check('visibleFor read', getVisibleFor({...cond, visibleFor: 30}) === 30);
+    check('visibleFor rejects junk', getVisibleFor({...cond, visibleFor: 'x'}) === 0 &&
+        getVisibleFor({...cond, visibleFor: -5}) === 0);
+    const t = new DisplayTimer();
+    const s = 1000000;
+    check('while met, no duration', t.check('a', true, 0, 0).visible && !t.check('a', false, 0, s).visible);
+    check('shown at start', t.check('b', true, 30, 0).visible);
+    check('still shown at 29 s', t.check('b', true, 30, 29 * s).remaining === s);
+    check('hidden at 30 s while met', !t.check('b', true, 30, 30 * s).visible);
+    check('hidden at 60 s while met', !t.check('b', true, 30, 60 * s).visible);
+    t.check('b', false, 30, 61 * s);
+    check('shown again when met again', t.check('b', true, 30, 62 * s).visible);
+    check('hidden when not met', !t.check('c', false, 30, 0).visible);
+}
+
 function mjpegTests() {
     const jpeg = n => [0xFF, 0xD8, n, 0xFF, 0x00, n, 0xFF, 0xD9];
     const enc = t => [...new TextEncoder().encode(t)];
@@ -327,6 +347,7 @@ const loop = new GLib.MainLoop(null, false);
 pureTests();
 treeTests();
 mjpegTests();
+displayTimeTests();
 mdiTests();
 clientTests().catch(e => {
     failures++;
