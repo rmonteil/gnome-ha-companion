@@ -15,6 +15,9 @@ import {
 } from '../lib/entityList.js';
 import Cairo from 'cairo';
 import {exportConfig, importConfig} from '../lib/configFile.js';
+import {
+    MobileApp, notificationActions, notifyServiceName, slugify,
+} from '../lib/mobileApp.js';
 import {historyCommand, isNumericEntity, paintSparkline, parseHistory} from '../lib/history.js';
 import {getEntityColors} from '../lib/colors.js';
 import {
@@ -362,6 +365,76 @@ function effectTests() {
         check(`preset valid: ${preset.id}`, getEffect(preset)?.duration === preset.effectDuration);
 }
 
+let _schema = null;
+/** Settings of the extension kept in memory, from a compiled copy of the schema. */
+function memorySettings() {
+    if (!_schema) {
+        const dir = GLib.dir_make_tmp('ha-schema-XXXXXX');
+        const repo = GLib.path_get_dirname(GLib.path_get_dirname(GLib.filename_from_uri(import.meta.url)[0]));
+        GLib.spawn_command_line_sync(`glib-compile-schemas --targetdir=${dir} ${repo}/schemas`);
+        const source = Gio.SettingsSchemaSource.new_from_directory(dir, null, false);
+        _schema = source.lookup('org.gnome.shell.extensions.ha-companion', false);
+    }
+    return new Gio.Settings({settings_schema: _schema, backend: Gio.memory_settings_backend_new()});
+}
+
+async function mobileAppTests() {
+    eq('slugify', slugify('Robin’s Laptop é'), 'robin_s_laptop_e');
+    eq('notify service', notifyServiceName('My-PC'), 'notify.mobile_app_my_pc');
+    eq('actions', notificationActions({data: {actions: [{action: 'OPEN', title: 'Open'}, {title: 'no id'},
+        {action: 'URL', title: 'Site', uri: '/lovelace/0'}]}}),
+    [{action: 'OPEN', title: 'Open', uri: null}, {action: 'URL', title: 'Site', uri: '/lovelace/0'}]);
+
+    const fake = new FakeHomeAssistant();
+    const client = new HAClient({autoReconnect: false});
+    client.configure({url: fake.url, token: TOKEN});
+    await client.waitForConnection();
+    const settings = memorySettings();
+    settings.set_string('mobile-app-device-name', 'Test PC');
+    const shown = [];
+    const removed = [];
+    const opened = [];
+    const notifier = {
+        notify: (title, body, onActivated, options) => shown.push({title, body, onActivated, ...options}),
+        remove: tag => removed.push(tag),
+    };
+    const app = new MobileApp({client, settings, notifier, openUrl: u => opened.push(u), appVersion: '1.0'});
+    settings.set_boolean('mobile-app-enabled', true);
+    await until(() => fake.pushChannelCount === 1);
+    eq('registered', [fake.registrations.length, fake.registrations[0].device_name,
+        fake.registrations[0].app_data.push_websocket_channel], [1, 'Test PC', true]);
+    check('registration saved', app.registration?.webhook_id === 'webhook-1');
+
+    fake.push({title: 'Gate', message: 'Someone is at the gate', data: {tag: 'gate',
+        actions: [{action: 'OPEN_GATE', title: 'Open'}, {action: 'URI', title: 'Camera', uri: '/lovelace/cams'}]}});
+    await until(() => shown.length === 1);
+    eq('push shown', [shown[0].title, shown[0].body, shown[0].tag, shown[0].actions.map(a => a.label)],
+        ['Gate', 'Someone is at the gate', 'gate', ['Open', 'Camera']]);
+    await until(() => fake.pushConfirms.length === 1);
+    check('push confirmed', fake.pushConfirms[0] === 'c1');
+
+    shown[0].actions[0].callback();
+    await until(() => fake.webhookCalls.length === 1);
+    eq('action event', fake.webhookCalls[0], {webhookId: 'webhook-1', type: 'fire_event',
+        data: {event_type: 'mobile_app_notification_action', event_data: {action: 'OPEN_GATE', tag: 'gate'}}});
+    shown[0].actions[1].callback();
+    eq('uri action opens', opened, ['/lovelace/cams']);
+
+    fake.push({message: 'clear_notification', data: {tag: 'gate'}});
+    await until(() => removed.length === 1);
+    eq('notification cleared', removed, ['gate']);
+
+    // Home Assistant forgot the webhook: registers again.
+    fake.goneWebhooks = new Set(['webhook-1']);
+    await app.webhook('update_registration', {app_version: '1.0'});
+    check('registered again', fake.registrations.length === 2 && app.registration.webhook_id === 'webhook-2');
+
+    settings.set_boolean('mobile-app-enabled', false);
+    app.destroy();
+    client.destroy();
+    fake.stop();
+}
+
 function configFileTests() {
     // Compiled copy of the schema, settings kept in memory.
     const dir = GLib.dir_make_tmp('ha-schema-XXXXXX');
@@ -487,7 +560,7 @@ effectTests();
 configFileTests();
 historyTests();
 mdiTests();
-clientTests().catch(e => {
+clientTests().then(() => mobileAppTests()).catch(e => {
     failures++;
     print(`FAIL exception ${e}\n${e.stack}`);
 }).finally(() => loop.quit());

@@ -14,6 +14,7 @@ export class Notifier {
     constructor(gicon) {
         this._gicon = gicon;
         this._source = null;
+        this._tagged = new Map();
     }
 
     _getSource() {
@@ -39,19 +40,44 @@ export class Notifier {
      * @param {string} title
      * @param {string} body
      * @param {Function} [onActivated] called when the notification is clicked
+     * @param {object} [options]
+     * @param {{label: string, callback: Function}[]} [options.actions] buttons
+     * @param {string} [options.tag] a new notification with the same tag
+     *   replaces this one, and remove(tag) closes it
+     * @returns {MessageTray.Notification}
      */
-    notify(title, body, onActivated) {
+    notify(title, body, onActivated, {actions = [], tag = null} = {}) {
+        if (tag)
+            this.remove(tag);
         const source = this._getSource();
         let notification;
-        if (source.addNotification) {
+        if (source.addNotification)
             notification = new MessageTray.Notification({source, title, body});
-            source.addNotification(notification);
-        } else {
+        else
             notification = new MessageTray.Notification(source, title, body);
-            source.showNotification(notification);
-        }
+        for (const {label, callback} of actions)
+            notification.addAction(label, callback);
         if (onActivated)
             notification.connect('activated', onActivated);
+        if (tag) {
+            this._tagged.set(tag, notification);
+            notification.connect('destroy', () => {
+                if (this._tagged.get(tag) === notification)
+                    this._tagged.delete(tag);
+            });
+        }
+        if (source.addNotification)
+            source.addNotification(notification);
+        else
+            source.showNotification(notification);
+        return notification;
+    }
+
+    /** Closes the notification shown with this tag. */
+    remove(tag) {
+        const notification = this._tagged.get(tag);
+        this._tagged.delete(tag);
+        notification?.destroy();
     }
 
     destroy() {

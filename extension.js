@@ -15,6 +15,7 @@ import {getConditionEntities} from './lib/conditions.js';
 import {setMdiDir, unloadMdi} from './lib/mdi.js';
 import {HAIndicator} from './indicator.js';
 import {Notifier} from './notifier.js';
+import {MobileApp} from './lib/mobileApp.js';
 
 const CONNECTION_KEYS = [
     'internal-url', 'external-url', 'connection-mode', 'home-ssids',
@@ -56,6 +57,14 @@ export default class HACompanionExtension extends Extension {
 
         this._createIndicator();
 
+        this._mobileApp = new MobileApp({
+            client: this._client,
+            settings: this._settings,
+            notifier: this._notifier,
+            openUrl: url => this._openUrl(url),
+            appVersion: this.metadata['version-name'] ?? String(this.metadata.version ?? ''),
+        });
+
         // Both are asynchronous; each one updates the connection when done.
         this._network.init().then(() => this._updateConnection()).catch(logError);
         this._loadToken();
@@ -67,6 +76,9 @@ export default class HACompanionExtension extends Extension {
 
         this._indicator?.destroy();
         this._indicator = null;
+
+        this._mobileApp?.destroy();
+        this._mobileApp = null;
 
         this._notifier?.destroy();
         this._notifier = null;
@@ -83,6 +95,21 @@ export default class HACompanionExtension extends Extension {
         this._settings = null;
         this._token = '';
         unloadMdi();
+    }
+
+    /** Opens a URL, or a path of the Home Assistant frontend ("/lovelace/0"). */
+    _openUrl(url) {
+        if (!/^[a-z][a-z0-9+.-]*:/i.test(url)) {
+            const base = this._client?.baseUrl || this._connectionInfo.url;
+            if (!base)
+                return;
+            url = `${base.replace(/\/+$/, '')}/${url.replace(/^\/+/, '')}`;
+        }
+        try {
+            Gio.AppInfo.launch_default_for_uri(url, global.create_app_launch_context(0, -1));
+        } catch (e) {
+            console.warn(`[ha-companion] Cannot open ${url}: ${e.message}`);
+        }
     }
 
     _createIndicator() {

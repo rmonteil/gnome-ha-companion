@@ -70,6 +70,53 @@ export class FakeHomeAssistant {
             msg.set_status(200, null);
             msg.set_response('text/plain', Soup.MemoryUse.COPY, new TextEncoder().encode('ok'));
         });
+        // Mobile app integration
+        this.registrations = [];
+        this.webhookCalls = [];
+        this.pushConfirms = [];
+        this._pushChannels = new Map(); // connection -> {id, webhook_id}
+        this.server.add_handler('/api/mobile_app/registrations', (_server, msg) => {
+            const auth = msg.get_request_headers().get_one('Authorization');
+            if (auth !== `Bearer ${TOKEN}`) {
+                msg.set_status(401, null);
+                return;
+            }
+            const body = JSON.parse(new TextDecoder().decode(msg.get_request_body().flatten().toArray()));
+            const webhookId = `webhook-${this.registrations.length + 1}`;
+            this.registrations.push({...body, webhook_id: webhookId});
+            msg.set_status(201, null);
+            msg.set_response('application/json', Soup.MemoryUse.COPY,
+                new TextEncoder().encode(JSON.stringify({webhook_id: webhookId, secret: null})));
+        });
+        this.server.add_handler('/api/webhook', (_server, msg, path) => {
+            const webhookId = path.split('/').pop();
+            if (!this.registrations.some(r => r.webhook_id === webhookId) || this.goneWebhooks?.has(webhookId)) {
+                msg.set_status(410, null);
+                return;
+            }
+            const body = JSON.parse(new TextDecoder().decode(msg.get_request_body().flatten().toArray()));
+            this.webhookCalls.push({webhookId, ...body});
+            msg.set_status(200, null);
+            msg.set_response('application/json', Soup.MemoryUse.COPY, new TextEncoder().encode('{}'));
+        });
+        // Test helper: what the devices sent
+        this.server.add_handler('/__test/mobile_app', (_server, msg) => {
+            msg.set_status(200, null);
+            msg.set_response('application/json', Soup.MemoryUse.COPY, new TextEncoder().encode(JSON.stringify({
+                registrations: this.registrations, webhookCalls: this.webhookCalls, confirms: this.pushConfirms,
+            })));
+        });
+        // Test helper: /__test/push?title=…&message=…&actions=<JSON>&tag=…
+        this.server.add_handler('/__test/push', (_server, msg, _path, query) => {
+            const data = {};
+            if (query.actions)
+                data.actions = JSON.parse(query.actions);
+            if (query.tag)
+                data.tag = query.tag;
+            this.push({title: query.title ?? '', message: query.message ?? '', data});
+            msg.set_status(200, null);
+            msg.set_response('text/plain', Soup.MemoryUse.COPY, new TextEncoder().encode('ok'));
+        });
         this.notifications = {
             welcome: {notification_id: 'welcome', title: 'Welcome', message: 'Setup complete', created_at: new Date().toISOString()},
         };
@@ -83,6 +130,19 @@ export class FakeHomeAssistant {
                 return GLib.SOURCE_CONTINUE;
             });
         }
+    }
+
+    /** Sends a notification to the registered devices (push channel). */
+    push(notification) {
+        this._pushCount = (this._pushCount ?? 0) + 1;
+        for (const [connection, channel] of this._pushChannels) {
+            this._send(connection, {id: channel.id, type: 'event',
+                event: {...notification, hash: `h${this._pushCount}`, confirm_id: `c${this._pushCount}`}});
+        }
+    }
+
+    get pushChannelCount() {
+        return this._pushChannels.size;
     }
 
     get url() {
@@ -101,6 +161,7 @@ export class FakeHomeAssistant {
         let authed = false;
         connection.connect('closed', () => {
             this._notificationSubs?.delete(connection);
+            this._pushChannels?.delete(connection);
             this.connections.delete(connection);
             this._subs.delete(connection);
         });
@@ -190,6 +251,14 @@ export class FakeHomeAssistant {
             ok(result);
             break;
         }
+        case 'mobile_app/push_notification_channel':
+            this._pushChannels.set(connection, {id: m.id, webhook_id: m.webhook_id});
+            ok(null);
+            break;
+        case 'mobile_app/push_notification_confirm':
+            this.pushConfirms.push(m.confirm_id);
+            ok(null);
+            break;
         case 'call_service': {
             this.calls.push(m);
             const ids = [].concat(m.target?.entity_id ?? []);
