@@ -13,8 +13,8 @@ import {ExtensionPreferences, gettext as _} from 'resource:///org/gnome/Shell/Ex
 import {pickIcon} from './iconPicker.js';
 import {ShortcutsPage} from './prefsShortcuts.js';
 import {
-    addColorRows, addConditionRows, addStateLabelRows, colorsSummary, conditionsSummary,
-    stateLabelsSummary,
+    addColorRows, addConditionRows, addEffectRuleRows, addStateLabelRows, colorsSummary,
+    conditionsSummary, effectLabels, effectRulesSummary, stateLabelsSummary,
 } from './prefsEditors.js';
 import {forPlace} from './lib/conditions.js';
 import {exportConfig, importConfig} from './lib/configFile.js';
@@ -896,11 +896,10 @@ export default class HACompanionPreferences extends ExtensionPreferences {
         const types = ['', ...EFFECTS];
         const effectRow = new Adw.ComboRow({
             title: _('Effect when the value changes'),
-            subtitle: _('Animated background behind the entity'),
-            model: Gtk.StringList.new([
-                _('No effect'), _('Static'), _('Heartbeat'), _('Breathing'), _('Blink'),
-                _('Comet'), _('Marching ants'), _('Hue shift'),
-            ]),
+            subtitle: entry.effectRules?.length
+                ? _('For the values that no rule meets')
+                : _('Animated background behind the entity'),
+            model: Gtk.StringList.new(effectLabels()),
             selected: Math.max(0, types.indexOf(entry.changeEffect ?? '')),
         });
         const tryButton = new Gtk.Button({
@@ -916,8 +915,17 @@ export default class HACompanionPreferences extends ExtensionPreferences {
             refill();
         });
         group.add(effectRow);
-        if (!entry.changeEffect)
+
+        // Effects by value, after the rows of the base effect.
+        const preview = () =>
+            this._settings.set_string('effect-preview', `${entityId}|${Date.now()}`);
+        const addRulesRow = () => group.add(this._editorRow(_('Effects by value'),
+            effectRulesSummary(entry.effectRules), _('Effects by value'),
+            g => addEffectRuleRows(this._editorContext(), g, entityId, preview)));
+        if (!entry.changeEffect) {
+            addRulesRow();
             return;
+        }
 
         const colorRow = new Adw.ActionRow({title: _('Effect color')});
         const rgba = new Gdk.RGBA();
@@ -948,6 +956,7 @@ export default class HACompanionPreferences extends ExtensionPreferences {
         durationRow.connect('notify::value', () =>
             this._setOverride(entityId, 'effectDuration', Math.round(durationRow.value)));
         group.add(durationRow);
+        addRulesRow();
     }
 
     /** Page with the settings of an entity, in the top bar and in the menu. */

@@ -48,7 +48,10 @@ controls entities from a menu.
   background behind the entity when its value changes (static, heartbeat,
   breathing, blink, comet, marching ants, hue shift), with its color and its
   duration, or until the menu is opened. The **Try** button plays it right
-  away. Four presets: Alert, Motion, Info and Subtle.
+  away. Four presets: Alert, Motion, Info and Subtle. **Effects by value**:
+  rules on the new value ("is above 25" → red blink, "is below 15" → blue,
+  "is unknown" → no effect) choose a different effect, color and duration;
+  the other values use the effect of the entity.
 - **Backup**: export the settings to a JSON file and import them, for example
   on another computer (Appearance → Backup). The access token is not exported.
 - **One list of entities** in the preferences, reordered by drag and drop:

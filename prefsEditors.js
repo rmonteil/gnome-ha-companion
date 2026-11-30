@@ -16,6 +16,9 @@ import {
     isGroup,
 } from './lib/conditions.js';
 import {isValidColor} from './lib/colors.js';
+import {
+    DEFAULT_EFFECT_COLOR, DEFAULT_EFFECT_DURATION, EFFECTS, MAX_EFFECT_DURATION,
+} from './lib/effects.js';
 import {fmt, getEntityName} from './lib/entities.js';
 
 const INDENT = 24;
@@ -617,6 +620,145 @@ export function addStateLabelRows(ctx, group, entityId) {
 }
 
 // =========================================================================
+// =========================================================================
+// Background effects depending on the new value
+// =========================================================================
+
+/** Labels of '' (no effect) and of EFFECTS, in that order. */
+export function effectLabels() {
+    return [
+        _('No effect'), _('Static'), _('Heartbeat'), _('Breathing'), _('Blink'),
+        _('Comet'), _('Marching ants'), _('Hue shift'),
+    ];
+}
+
+/**
+ * Rows editing the effects played depending on the new value of an entity
+ * (effectRules), in a preferences group.
+ *
+ * @param {object} ctx {getOverrides, setOverride, states}
+ * @param {Adw.PreferencesGroup} group
+ * @param {string} entityId
+ * @param {function(): void} preview plays the effect of the current value
+ */
+export function addEffectRuleRows(ctx, group, entityId, preview) {
+    group.title = _('Effects by value');
+    group.description = _('The first rule met by the new value chooses the effect. The other values use the effect of the entity page.');
+
+    const box = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, margin_bottom: 6});
+    group.add(new Gtk.ListBoxRow({activatable: false, child: box}));
+
+    const types = ['', ...EFFECTS];
+    const rules = (ctx.getOverrides()[entityId]?.effectRules ?? [])
+        .filter(r => r && OPERATORS.includes(r.op))
+        .map(r => ({
+            op: r.op,
+            value: r.value ?? '',
+            changeEffect: types.includes(r.changeEffect) ? r.changeEffect : '',
+            effectColor: isValidColor(r.effectColor) ? r.effectColor : DEFAULT_EFFECT_COLOR,
+            effectDuration: Number.isFinite(r.effectDuration) ? r.effectDuration : DEFAULT_EFFECT_DURATION,
+        }));
+    const saveNow = () => ctx.setOverride(entityId, 'effectRules', rules.length
+        ? rules.map(r => ({...r, value: String(r.value).trim()})) : null);
+    const save = debouncer(box, saveNow);
+
+    const rebuild = () => {
+        clear(box);
+        const head = line(0);
+        head.append(new Gtk.Label({
+            label: _('Depending on the new value (first rule met)'),
+            css_classes: ['dim-label'],
+            hexpand: true,
+            xalign: 0,
+        }));
+        head.append(button('media-playback-start-symbolic', _('Try with the current value'), preview));
+        head.append(button('list-add-symbolic', _('Add a rule'), () => {
+            rules.push({op: 'eq', value: 'on', changeEffect: 'blink', effectColor: '#e01b24',
+                effectDuration: DEFAULT_EFFECT_DURATION});
+            rebuild();
+            saveNow();
+        }));
+        box.append(head);
+
+        for (const rule of rules) {
+            const first = line(1);
+            first.append(new Gtk.Label({label: _('If the value'), css_classes: ['dim-label']}));
+            const operator = dropDown(operatorLabels(), OPERATORS.indexOf(rule.op));
+            operator.connect('notify::selected', () => {
+                rule.op = OPERATORS[operator.selected];
+                saveNow();
+            });
+            const valueEntry = new Gtk.Entry({
+                text: rule.value,
+                placeholder_text: 'on',
+                width_chars: 6,
+                hexpand: true,
+                tooltip_text: _('Value to compare with. Several values can be separated by commas.'),
+            });
+            valueEntry.connect('changed', () => {
+                rule.value = valueEntry.text;
+                save();
+            });
+            first.append(operator);
+            first.append(valueEntry);
+            first.append(button('user-trash-symbolic', _('Remove'), () => {
+                rules.splice(rules.indexOf(rule), 1);
+                rebuild();
+                saveNow();
+            }));
+            box.append(first);
+
+            const second = line(2);
+            const effect = dropDown(effectLabels(), types.indexOf(rule.changeEffect));
+            effect.hexpand = true;
+            const colorButton = new Gtk.ColorDialogButton({
+                dialog: new Gtk.ColorDialog({with_alpha: false, modal: true}),
+                rgba: toRgba(rule.effectColor),
+                valign: Gtk.Align.CENTER,
+                tooltip_text: _('Effect color'),
+            });
+            colorButton.connect('notify::rgba', () => {
+                rule.effectColor = toHex(colorButton.rgba);
+                saveNow();
+            });
+            const duration = new Gtk.SpinButton({
+                adjustment: new Gtk.Adjustment({
+                    lower: 0, upper: MAX_EFFECT_DURATION, step_increment: 1, page_increment: 10,
+                    value: rule.effectDuration,
+                }),
+                valign: Gtk.Align.CENTER,
+                tooltip_text: _('In seconds, 0 to keep it until the menu is opened'),
+            });
+            duration.connect('value-changed', () => {
+                rule.effectDuration = Math.round(duration.value);
+                save();
+            });
+            const seconds = new Gtk.Label({label: _('s'), css_classes: ['dim-label']});
+            const sync = () => {
+                colorButton.sensitive = duration.sensitive = rule.changeEffect !== '';
+            };
+            effect.connect('notify::selected', () => {
+                rule.changeEffect = types[effect.selected] ?? '';
+                sync();
+                saveNow();
+            });
+            sync();
+            second.append(effect);
+            second.append(colorButton);
+            second.append(duration);
+            second.append(seconds);
+            box.append(second);
+        }
+    };
+    rebuild();
+}
+
+/** One line describing the effects by value. */
+export function effectRulesSummary(rules) {
+    const count = Array.isArray(rules) ? rules.length : 0;
+    return count ? fmt(_('Rules: %d'), count) : _('Same effect for every value');
+}
+
 // Summaries, shown under the rows that open the editors
 // =========================================================================
 
