@@ -11,6 +11,8 @@ import Pango from 'gi://Pango';
 
 import {gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
+import {getMdiIcon, isMdiName, listMdiIcons} from './lib/mdi.js';
+
 let iconNames = null;
 
 /** Symbolic icon names of the current icon theme, sorted. */
@@ -23,9 +25,26 @@ export function getSymbolicIconNames() {
     return iconNames;
 }
 
+let mdiKeywords = null;
+
+/** Home Assistant icons, as "mdi:name", sorted. */
+function getMdiNames() {
+    if (!mdiKeywords) {
+        mdiKeywords = new Map(listMdiIcons().map(([name, keywords]) =>
+            [`mdi:${name}`, keywords]));
+    }
+    return [...mdiKeywords.keys()].sort();
+}
+
+/** Short name shown under an icon. */
+export function iconLabel(name) {
+    return name.replace(/^mdi:/, '').replace(/-symbolic$/, '').replace(/[-_]/g, ' ');
+}
+
 /** Text used to match an icon name against the search terms. */
 export function iconSearchText(name) {
-    return name.replace(/-symbolic$/, '').replace(/[-_]/g, ' ');
+    const keywords = mdiKeywords?.get(name);
+    return keywords ? `${iconLabel(name)} ${keywords}` : iconLabel(name);
 }
 
 /**
@@ -77,23 +96,48 @@ export function pickIcon(parent, current, onPicked) {
     header.pack_end(fileButton);
 
     const search = new Gtk.SearchEntry({
-        placeholder_text: _('Search icons (in English: light, lock, door…)'),
+        placeholder_text: _('Search icons (in English: lightbulb, lock, door…)'),
         hexpand: true,
     });
     const searchBox = new Gtk.Box({
+        orientation: Gtk.Orientation.VERTICAL,
+        spacing: 6,
         margin_top: 6, margin_bottom: 6, margin_start: 12, margin_end: 12,
     });
+    const sourceBox = new Gtk.Box({
+        css_classes: ['linked'],
+        halign: Gtk.Align.CENTER,
+    });
+    const mdiButton = new Gtk.ToggleButton({label: _('Home Assistant')});
+    const themeButton = new Gtk.ToggleButton({label: _('GNOME'), group: mdiButton});
+    sourceBox.append(mdiButton);
+    sourceBox.append(themeButton);
+    searchBox.append(sourceBox);
     searchBox.append(search);
 
-    const names = getSymbolicIconNames();
-    const list = Gtk.StringList.new(names);
+    const sources = {
+        mdi: getMdiNames(),
+        theme: getSymbolicIconNames(),
+    };
+    const list = new Gtk.StringList();
     const filter = Gtk.CustomFilter.new(null);
-    const filtered = new Gtk.FilterListModel({model: list, filter});
+    // Best matches first: names starting with the search, then the others.
+    let rankTerm = '';
+    const rank = name => {
+        const label = iconLabel(name);
+        if (!rankTerm)
+            return 0;
+        if (label === rankTerm)
+            return 0;
+        return label.startsWith(rankTerm) ? 1 : 2;
+    };
+    const sorter = Gtk.CustomSorter.new((a, b) =>
+        rank(a.string) - rank(b.string) || (a.string < b.string ? -1 : a.string > b.string ? 1 : 0));
+    const sorted = new Gtk.SortListModel({model: list, sorter});
+    const filtered = new Gtk.FilterListModel({model: sorted, filter});
     const selection = new Gtk.SingleSelection({
         model: filtered, autoselect: false, can_unselect: true,
     });
-    const currentIndex = names.indexOf(current);
-    selection.selected = currentIndex >= 0 ? currentIndex : Gtk.INVALID_LIST_POSITION;
 
     const factory = new Gtk.SignalListItemFactory();
     factory.connect('setup', (_f, item) => {
@@ -114,8 +158,11 @@ export function pickIcon(parent, current, onPicked) {
     factory.connect('bind', (_f, item) => {
         const name = item.item.string;
         const image = item.child.get_first_child();
-        image.icon_name = name;
-        image.get_next_sibling().label = iconSearchText(name);
+        if (isMdiName(name))
+            image.gicon = getMdiIcon(name);
+        else
+            image.icon_name = name;
+        image.get_next_sibling().label = iconLabel(name);
         item.child.tooltip_text = name;
     });
 
@@ -135,7 +182,7 @@ export function pickIcon(parent, current, onPicked) {
     const empty = new Adw.StatusPage({
         icon_name: 'edit-find-symbolic',
         title: _('No icon found'),
-        description: _('Icon names are in English. You can also use an image file.'),
+        description: _('Icon names are in English. Try the other icon set, or use an image file.'),
         vexpand: true,
         visible: false,
     });
@@ -146,22 +193,49 @@ export function pickIcon(parent, current, onPicked) {
         hscrollbar_policy: Gtk.PolicyType.NEVER,
     });
 
+    const applyFilter = () => {
+        const terms = search.text.toLowerCase().split(/\s+/).filter(t => t);
+        rankTerm = terms.join(' ');
+        sorter.changed(Gtk.SorterChange.DIFFERENT);
+        filter.set_filter_func(terms.length
+            ? item => {
+                const text = iconSearchText(item.string);
+                return terms.every(term => text.includes(term));
+            }
+            : null);
+        const none = filtered.get_n_items() === 0;
+        empty.visible = none;
+        scrolled.visible = !none;
+        if (!none && terms.length)
+            grid.scroll_to?.(0, Gtk.ListScrollFlags.NONE, null);
+    };
+
+    const showSource = source => {
+        const names = sources[source];
+        list.splice(0, list.get_n_items(), names);
+        applyFilter();
+        // Select the current icon when it is in this list.
+        let position = Gtk.INVALID_LIST_POSITION;
+        for (let i = 0; i < filtered.get_n_items(); i++) {
+            if (filtered.get_item(i).string === current) {
+                position = i;
+                break;
+            }
+        }
+        selection.selected = position;
+        if (position !== Gtk.INVALID_LIST_POSITION)
+            grid.scroll_to?.(position, Gtk.ListScrollFlags.NONE, null);
+    };
+    mdiButton.connect('toggled', () => mdiButton.active && showSource('mdi'));
+    themeButton.connect('toggled', () => themeButton.active && showSource('theme'));
+
     let searchId = 0;
     search.connect('search-changed', () => {
         if (searchId)
             GLib.source_remove(searchId);
         searchId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 150, () => {
             searchId = 0;
-            const terms = search.text.toLowerCase().split(/\s+/).filter(t => t);
-            filter.set_filter_func(terms.length
-                ? item => {
-                    const text = iconSearchText(item.string);
-                    return terms.every(term => text.includes(term));
-                }
-                : null);
-            const none = filtered.get_n_items() === 0;
-            empty.visible = none;
-            scrolled.visible = !none;
+            applyFilter();
             return GLib.SOURCE_REMOVE;
         });
     });
@@ -195,9 +269,11 @@ export function pickIcon(parent, current, onPicked) {
     });
     window.add_controller(keys);
 
+    // Home Assistant icons first, unless the current icon is a GNOME one.
+    const fromTheme = current && !isMdiName(current) && !current.startsWith('/');
+    (fromTheme ? themeButton : mdiButton).active = true;
+
     window.present();
     search.grab_focus();
-    if (currentIndex >= 0)
-        grid.scroll_to?.(currentIndex, Gtk.ListScrollFlags.FOCUS, null);
     return window;
 }

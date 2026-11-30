@@ -7,7 +7,8 @@ import {FakeHomeAssistant, TOKEN} from './fakeHomeAssistant.js';
 import {HAClient, ConnectionState, toWebSocketUrl, applyEntitiesUpdate} from '../lib/haClient.js';
 import {resolveUrl} from '../lib/network.js';
 import {isEntityVisible, getConditionEntities, evaluateCondition} from '../lib/conditions.js';
-import {formatEntityState, applyTemplate, getEntityAction, isEntityActive} from '../lib/entities.js';
+import {formatEntityState, applyTemplate, getEntityAction, getEntityIcon, isEntityActive} from '../lib/entities.js';
+import {getMdiIcon, listMdiIcons, setMdiDir, unloadMdi} from '../lib/mdi.js';
 
 let failures = 0;
 function check(name, cond, extra = '') {
@@ -180,8 +181,40 @@ async function clientTests() {
     check('changes emitted', changes > 0);
 }
 
+function mdiTests() {
+    const repo = GLib.path_get_dirname(GLib.path_get_dirname(
+        GLib.filename_from_uri(import.meta.url)[0]));
+    const cache = GLib.dir_make_tmp('ha-companion-test-XXXXXX');
+    setMdiDir(GLib.build_filenamev([repo, 'icons', 'mdi']), cache);
+
+    check('mdi list loaded', listMdiIcons().length > 5000);
+    const bulb = getMdiIcon('mdi:lightbulb');
+    const path = bulb?.get_file().get_path() ?? '';
+    check('mdi icon is a symbolic file', path.endsWith('/mdi-lightbulb-symbolic.svg'), path);
+    const svg = new TextDecoder().decode(GLib.file_get_contents(path)[1]);
+    check('mdi svg has the path', svg.includes('<path') && svg.includes('d="M12,2'), svg);
+    eq('mdi unknown icon', getMdiIcon('mdi:does-not-exist'), null);
+    eq('mdi invalid name', getMdiIcon('mdi:../../etc'), null);
+
+    const iconPath = icon => icon.get_file?.()?.get_path() ?? icon.get_names?.()[0];
+    const fromHa = getEntityIcon('light.kitchen', {state: 'on', attributes: {icon: 'mdi:ceiling-light'}});
+    check('entity icon from HA attribute', iconPath(fromHa).endsWith('mdi-ceiling-light-symbolic.svg'), iconPath(fromHa));
+    const custom = getEntityIcon('light.kitchen', {state: 'on', attributes: {icon: 'mdi:ceiling-light'}},
+        {'light.kitchen': {icon: 'mdi:lamp'}});
+    check('custom mdi icon wins', iconPath(custom).endsWith('mdi-lamp-symbolic.svg'), iconPath(custom));
+    const themed = getEntityIcon('light.kitchen', {state: 'on', attributes: {icon: 'mdi:ceiling-light'}},
+        {'light.kitchen': {icon: 'night-light-symbolic'}});
+    eq('custom theme icon wins over HA icon', iconPath(themed), 'night-light-symbolic');
+    const unknown = getEntityIcon('light.kitchen', {state: 'on', attributes: {icon: 'mdi:nope'}});
+    check('unknown mdi icon falls back', !unknown.get_file, String(unknown));
+
+    unloadMdi();
+    GLib.spawn_command_line_sync(`rm -rf ${GLib.shell_quote(cache)}`);
+}
+
 const loop = new GLib.MainLoop(null, false);
 pureTests();
+mdiTests();
 clientTests().catch(e => {
     failures++;
     print(`FAIL exception ${e}\n${e.stack}`);
