@@ -92,6 +92,12 @@ export default class HACompanionExtension extends Extension {
         this._loadToken();
     }
 
+    // The extension also runs in the unlock-dialog session mode: the sensors
+    // of the computer (lib/pcSensors.js) report to Home Assistant that the
+    // screen is locked and keep the connection while it is. On the lock
+    // screen the indicator is hidden and the shortcuts are not active
+    // (Shell.ActionMode.NORMAL | OVERVIEW only). disable() is called when the
+    // extension is turned off or the session ends, and frees everything.
     disable() {
         this._settingsIds?.forEach(id => this._settings.disconnect(id));
         this._settingsIds = null;
