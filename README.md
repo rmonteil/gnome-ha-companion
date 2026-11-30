@@ -51,6 +51,9 @@ permet de piloter les entités depuis un menu.
   respiration, clignotement, comète, contour défilant, changement de teinte),
   avec sa couleur et sa durée, ou jusqu’à l’ouverture du menu. Le bouton
   « Essayer » le joue tout de suite.
+- **Sauvegarde** : export des réglages dans un fichier JSON et import, par
+  exemple sur un autre ordinateur (Apparence → Sauvegarde). Le jeton d’accès
+  n’est pas exporté.
 - **Une seule liste d’entités** dans les préférences, réordonnable par glisser-déposer : chaque entité se règle
   une fois, sur sa propre page, avec une section « Barre supérieure » et une
   section « Menu ». Par défaut, le menu reprend les couleurs et les conditions
@@ -178,6 +181,7 @@ Pour tester dans une session imbriquée :
 | `lib/tokenStore.js` | Stockage du jeton dans le trousseau (libsecret) |
 | `lib/entities.js` | Noms, états traduits, icônes, actions |
 | `lib/conditions.js` | Conditions d’affichage |
+| `lib/configFile.js` | Export et import des réglages |
 | `lib/effects.js` | Effets de fond de la barre |
 | `lib/entityList.js` | Liste des entités des préférences et migration |
 | `lib/mdi.js` | Icônes Material Design (`mdi:`) |
