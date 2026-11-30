@@ -110,7 +110,7 @@ class EntityMenuItem extends PopupMenu.PopupBaseMenuItem {
         this._nameLabel.text = getEntityName(this._entityId, entity, overrides);
 
         const {value} = formatEntityState(entity, this._entityId,
-            {decimals: indicator.decimals});
+            {decimals: indicator.decimals, labels: overrides[this._entityId]?.stateLabels});
 
         this._action = indicator.actionsEnabled && indicator.connected
             ? getEntityAction(this._entityId, entity)
@@ -123,8 +123,11 @@ class EntityMenuItem extends PopupMenu.PopupBaseMenuItem {
         const showText = indicator.showEntityText(this._entityId, 'menu');
         // The box stays to keep the switch on the right.
         this._textBox.opacity = showText ? 255 : 0;
+        // A switch shows on/off by itself, unless a custom text is set.
+        const labelled = value !== formatEntityState(entity, this._entityId,
+            {decimals: indicator.decimals}).value;
         this._valueLabel.visible = showText &&
-            (!isToggle || !['on', 'off'].includes(entity?.state));
+            (!isToggle || labelled || !['on', 'off'].includes(entity?.state));
         applyColors(indicator, this._entityId, 'menu', this._icon,
             [this._nameLabel, this._valueLabel]);
 
@@ -263,7 +266,8 @@ class CameraMenuItem extends PopupMenu.PopupBaseMenuItem {
         this._valueLabel.text = getDomain(this._entityId) === 'image' && entity?.state &&
             !Number.isNaN(Date.parse(entity.state))
             ? formatRelativeTime(entity.state)
-            : formatEntityState(entity, this._entityId).value;
+            : formatEntityState(entity, this._entityId,
+                {labels: overrides[this._entityId]?.stateLabels}).value;
         applyColors(indicator, this._entityId, 'menu', this._icon,
             [this._nameLabel, this._valueLabel]);
         this.accessible_name = this._nameLabel.text;
@@ -615,7 +619,7 @@ class PanelEntity extends St.BoxLayout {
         this._icon.gicon = getEntityIcon(this._entityId, entity, overrides);
 
         const formatted = formatEntityState(entity, this._entityId,
-            {decimals: indicator.decimals});
+            {decimals: indicator.decimals, labels: overrides[this._entityId]?.stateLabels});
         this._label.text = applyTemplate(indicator.panelFormat, {
             ...formatted,
             name: getEntityName(this._entityId, entity, overrides),
@@ -1277,7 +1281,10 @@ class HAIndicator extends PanelMenu.Button {
                 const entity = this.getEntity(condition.entity);
                 return fmt(_('%s: %s'),
                     getEntityName(condition.entity, entity, this._overrides),
-                    formatEntityState(entity, condition.entity, {decimals: this._decimals}).value);
+                    formatEntityState(entity, condition.entity, {
+                        decimals: this._decimals,
+                        labels: this._overrides[condition.entity]?.stateLabels,
+                    }).value);
             });
             this._notify(name, reasons.join('\n'));
         }
