@@ -1,0 +1,143 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Usage: gjs -m tests/testLib.js
+import GLib from 'gi://GLib';
+import System from 'system';
+
+import {FakeHomeAssistant, TOKEN} from './fakeHomeAssistant.js';
+import {HAClient, ConnectionState, toWebSocketUrl, applyEntitiesUpdate} from '../lib/haClient.js';
+import {resolveUrl} from '../lib/network.js';
+import {formatEntityState, applyTemplate, getEntityAction, isEntityActive} from '../lib/entities.js';
+
+let failures = 0;
+function check(name, cond, extra = '') {
+    print(`${cond ? 'ok  ' : 'FAIL'} ${name}${cond ? '' : ` ${extra}`}`);
+    if (!cond)
+        failures++;
+}
+function eq(name, actual, expected) {
+    check(name, JSON.stringify(actual) === JSON.stringify(expected),
+        `got ${JSON.stringify(actual)}, expected ${JSON.stringify(expected)}`);
+}
+function wait(ms) {
+    return new Promise(r => GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => {
+        r();
+        return GLib.SOURCE_REMOVE;
+    }));
+}
+async function until(fn, ms = 3000) {
+    const end = Date.now() + ms;
+    while (Date.now() < end) {
+        if (fn())
+            return true;
+        await wait(20);
+    }
+    return false;
+}
+
+function pureTests() {
+    eq('ws url http', toWebSocketUrl('http://192.168.1.10:8123'), 'ws://192.168.1.10:8123/api/websocket');
+    eq('ws url https trailing slash', toWebSocketUrl('https://ha.example.org/'), 'wss://ha.example.org/api/websocket');
+    eq('ws url no scheme', toWebSocketUrl('homeassistant.local:8123'), 'ws://homeassistant.local:8123/api/websocket');
+    eq('ws url sub path', toWebSocketUrl('https://example.org/ha'), 'wss://example.org/ha/api/websocket');
+    eq('ws url invalid', toWebSocketUrl('ftp://x'), null);
+    eq('ws url empty', toWebSocketUrl(''), null);
+
+    const cfg = {mode: 'auto', internalUrl: 'http://in', externalUrl: 'https://out', homeSsids: ['Maison'], wiredIsHome: false};
+    eq('auto at home', resolveUrl(cfg, {available: true, ssids: ['Maison'], wired: false}).url, 'http://in');
+    eq('auto away', resolveUrl(cfg, {available: true, ssids: ['Café'], wired: false}).url, 'https://out');
+    eq('auto no NM', resolveUrl(cfg, {available: false, ssids: [], wired: false}).url, 'https://out');
+    eq('auto wired not home', resolveUrl(cfg, {available: true, ssids: [], wired: true}).url, 'https://out');
+    eq('auto wired home', resolveUrl({...cfg, wiredIsHome: true}, {available: true, ssids: [], wired: true}).url, 'http://in');
+    eq('auto no external', resolveUrl({...cfg, externalUrl: ''}, {available: true, ssids: [], wired: false}).url, 'http://in');
+    eq('force internal', resolveUrl({...cfg, mode: 'internal'}, {available: true, ssids: [], wired: false}).url, 'http://in');
+    eq('force external', resolveUrl({...cfg, mode: 'external'}, {available: true, ssids: ['Maison'], wired: false}).url, 'https://out');
+    eq('nothing', resolveUrl({...cfg, internalUrl: '', externalUrl: ''}, {available: true, ssids: [], wired: false}).location, 'none');
+
+    const m = new Map();
+    applyEntitiesUpdate(m, {a: {'light.a': {s: 'on', a: {friendly_name: 'A', brightness: 3}, lc: 1700000000}}});
+    eq('diff add', m.get('light.a').state, 'on');
+    applyEntitiesUpdate(m, {c: {'light.a': {'+': {s: 'off', lc: 1700000100}, '-': {a: ['brightness']}}}});
+    eq('diff change', [m.get('light.a').state, m.get('light.a').attributes], ['off', {friendly_name: 'A'}]);
+    applyEntitiesUpdate(m, {r: ['light.a']});
+    eq('diff remove', m.size, 0);
+
+    const t = formatEntityState({state: '21.456', attributes: {unit_of_measurement: '°C'}}, 'sensor.t', {decimals: 1});
+    check('format decimals', t.state === '21.5' || t.state === '21,5', t.state);
+    eq('format template', applyTemplate('{name}: {value}', {name: 'X', value: '1 W'}), 'X: 1 W');
+    eq('format binary door', formatEntityState({state: 'on', attributes: {device_class: 'door'}}, 'binary_sensor.d').state, 'Open');
+    eq('format missing', formatEntityState(undefined, 'sensor.x').value, '—');
+    eq('action light', getEntityAction('light.a', {state: 'on'})?.service, 'toggle');
+    eq('action lock', getEntityAction('lock.a', {state: 'locked'})?.service, 'unlock');
+    eq('action sensor', getEntityAction('sensor.a', {state: '1'}), null);
+    eq('active lock', isEntityActive('lock.a', {state: 'locked'}), true);
+}
+
+async function clientTests() {
+    const fake = new FakeHomeAssistant();
+
+    // Bad token
+    const bad = new HAClient();
+    bad.configure({url: fake.url, token: 'nope'});
+    await until(() => bad.state === ConnectionState.AUTH_FAILED);
+    eq('auth failed', bad.state, ConnectionState.AUTH_FAILED);
+    bad.destroy();
+
+    // Unreachable
+    const down = new HAClient({autoReconnect: false});
+    down.configure({url: 'http://127.0.0.1:1', token: TOKEN});
+    await until(() => down.state === ConnectionState.ERROR);
+    eq('unreachable', down.state, ConnectionState.ERROR);
+    down.destroy();
+
+    // Good
+    const client = new HAClient();
+    let changes = 0;
+    client.connect('entities-changed', () => changes++);
+    client.setEntityFilter(['sensor.living_room_temperature', 'light.kitchen']);
+    client.configure({url: fake.url, token: TOKEN});
+    await until(() => client.entities.size === 2);
+    eq('connected', client.state, ConnectionState.CONNECTED);
+    eq('config', client.config?.location_name, 'Maison');
+    eq('filtered entities', [...client.entities.keys()].sort(), ['light.kitchen', 'sensor.living_room_temperature']);
+
+    const states = await client.fetchStates();
+    eq('get_states', states.length, Object.keys(fake.states).length);
+
+    await client.callService('light', 'toggle', 'light.kitchen');
+    await until(() => client.entities.get('light.kitchen').state === 'on');
+    eq('toggle propagated', client.entities.get('light.kitchen').state, 'on');
+
+    client.setEntityFilter(null);
+    await until(() => client.entities.size === Object.keys(fake.states).length);
+    eq('unfiltered entities', client.entities.size, Object.keys(fake.states).length);
+
+    // Reconnect after server drop
+    fake.dropConnections();
+    await until(() => client.state !== ConnectionState.CONNECTED, 2000);
+    check('noticed drop', client.state !== ConnectionState.CONNECTED, client.state);
+    await until(() => client.state === ConnectionState.CONNECTED && client.entities.size > 0, 6000);
+    eq('reconnected', client.state, ConnectionState.CONNECTED);
+
+    // Waiting helper
+    const c2 = new HAClient({autoReconnect: false, subscribe: false});
+    c2.configure({url: fake.url, token: TOKEN});
+    await c2.waitForConnection();
+    eq('waitForConnection', c2.state, ConnectionState.CONNECTED);
+    c2.close();
+    eq('closed', c2.state, ConnectionState.DISCONNECTED);
+    c2.destroy();
+
+    client.destroy();
+    fake.stop();
+    check('changes emitted', changes > 0);
+}
+
+const loop = new GLib.MainLoop(null, false);
+pureTests();
+clientTests().catch(e => {
+    failures++;
+    print(`FAIL exception ${e}\n${e.stack}`);
+}).finally(() => loop.quit());
+loop.run();
+print(failures ? `${failures} failure(s)` : 'all tests passed');
+System.exit(failures ? 1 : 0);

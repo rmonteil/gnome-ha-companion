@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist gettext-domain="ha-companion@rmonteil.github.io">
+  <enum id="org.gnome.shell.extensions.ha-companion.ConnectionMode">
+    <value nick="auto" value="0"/>
+    <value nick="internal" value="1"/>
+    <value nick="external" value="2"/>
+  </enum>
+  <enum id="org.gnome.shell.extensions.ha-companion.PanelPosition">
+    <value nick="left" value="0"/>
+    <value nick="center" value="1"/>
+    <value nick="right" value="2"/>
+  </enum>
+
+  <schema id="org.gnome.shell.extensions.ha-companion"
+          path="/org/gnome/shell/extensions/ha-companion/">
+
+    <!-- Connection -->
+    <key name="internal-url" type="s">
+      <default>''</default>
+      <summary>Internal URL</summary>
+      <description>Home Assistant URL used on the home network, e.g. http://192.168.1.10:8123</description>
+    </key>
+    <key name="external-url" type="s">
+      <default>''</default>
+      <summary>External URL</summary>
+      <description>Home Assistant URL used outside the home network, e.g. https://example.duckdns.org</description>
+    </key>
+    <key name="access-token" type="s">
+      <default>''</default>
+      <summary>Long-lived access token (fallback storage)</summary>
+      <description>Only used when the GNOME keyring (libsecret) is not available. The token is normally stored in the keyring.</description>
+    </key>
+    <key name="token-serial" type="i">
+      <default>0</default>
+      <summary>Token change counter</summary>
+      <description>Incremented by the preferences window each time the token changes, so the extension reloads it.</description>
+    </key>
+    <key name="allow-insecure-tls" type="b">
+      <default>false</default>
+      <summary>Accept invalid TLS certificates</summary>
+      <description>Accept self-signed or otherwise invalid certificates.</description>
+    </key>
+    <key name="connection-mode" enum="org.gnome.shell.extensions.ha-companion.ConnectionMode">
+      <default>'auto'</default>
+      <summary>Which URL to use</summary>
+      <description>auto: internal URL on a home network, external URL elsewhere. internal/external: always use that URL.</description>
+    </key>
+    <key name="home-ssids" type="as">
+      <default>[]</default>
+      <summary>Home Wi-Fi networks</summary>
+      <description>SSIDs of the Wi-Fi networks on which the internal URL is used.</description>
+    </key>
+    <key name="wired-is-home" type="b">
+      <default>false</default>
+      <summary>Treat wired connections as home</summary>
+      <description>Use the internal URL whenever an Ethernet connection is active.</description>
+    </key>
+    <key name="reconnect-max-delay" type="i">
+      <range min="5" max="600"/>
+      <default>60</default>
+      <summary>Maximum reconnection delay</summary>
+      <description>Maximum delay in seconds between two reconnection attempts.</description>
+    </key>
+
+    <!-- Entities -->
+    <key name="panel-entities" type="as">
+      <default>[]</default>
+      <summary>Entities shown in the top bar</summary>
+    </key>
+    <key name="menu-entities" type="as">
+      <default>[]</default>
+      <summary>Entities shown in the menu</summary>
+    </key>
+    <key name="entity-overrides" type="s">
+      <default>'{}'</default>
+      <summary>Per-entity customisation</summary>
+      <description>JSON object mapping an entity id to {"name": "...", "icon": "..."}.</description>
+    </key>
+    <key name="show-all-entities" type="b">
+      <default>false</default>
+      <summary>Show all entities</summary>
+      <description>Add submenus listing every Home Assistant entity, grouped by domain.</description>
+    </key>
+    <key name="enable-actions" type="b">
+      <default>true</default>
+      <summary>Enable actions</summary>
+      <description>Allow toggling, pressing or activating entities from the menu.</description>
+    </key>
+
+    <!-- Appearance -->
+    <key name="panel-position" enum="org.gnome.shell.extensions.ha-companion.PanelPosition">
+      <default>'right'</default>
+      <summary>Position in the top bar</summary>
+    </key>
+    <key name="panel-index" type="i">
+      <range min="0" max="20"/>
+      <default>0</default>
+      <summary>Index in the top bar box</summary>
+    </key>
+    <key name="show-panel-icon" type="b">
+      <default>true</default>
+      <summary>Show the Home Assistant icon in the top bar</summary>
+    </key>
+    <key name="show-entity-icons" type="b">
+      <default>true</default>
+      <summary>Show entity icons in the top bar</summary>
+    </key>
+    <key name="panel-format" type="s">
+      <default>'{value}'</default>
+      <summary>Top bar text format</summary>
+      <description>Placeholders: {name}, {state}, {unit}, {value} (state followed by its unit).</description>
+    </key>
+    <key name="panel-separator" type="s">
+      <default>''</default>
+      <summary>Separator between top bar entities</summary>
+    </key>
+    <key name="decimal-places" type="i">
+      <range min="-1" max="6"/>
+      <default>-1</default>
+      <summary>Decimal places for numeric values</summary>
+      <description>-1 keeps the precision sent by Home Assistant.</description>
+    </key>
+    <key name="menu-group-by-domain" type="b">
+      <default>true</default>
+      <summary>Group menu entities by domain</summary>
+    </key>
+    <key name="menu-show-last-changed" type="b">
+      <default>false</default>
+      <summary>Show when each entity last changed</summary>
+    </key>
+  </schema>
+</schemalist>

@@ -1,0 +1,133 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+//
+// Home Assistant Companion for GNOME Shell.
+
+import {Extension, gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js';
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+
+import {HAClient} from './lib/haClient.js';
+import {NetworkMonitor, resolveUrl} from './lib/network.js';
+import {lookupToken} from './lib/tokenStore.js';
+import {setGettext} from './lib/entities.js';
+import {HAIndicator} from './indicator.js';
+
+const CONNECTION_KEYS = [
+    'internal-url', 'external-url', 'connection-mode', 'home-ssids',
+    'wired-is-home', 'allow-insecure-tls',
+];
+const FILTER_KEYS = ['panel-entities', 'menu-entities', 'show-all-entities'];
+const POSITION_KEYS = ['panel-position', 'panel-index'];
+
+export default class HACompanionExtension extends Extension {
+    enable() {
+        setGettext(_);
+        this._settings = this.getSettings();
+        this._token = '';
+        this._connectionInfo = {url: '', location: 'none', atHome: false};
+
+        this._client = new HAClient();
+        this._client.maxReconnectDelay = this._settings.get_int('reconnect-max-delay');
+        this._updateFilter();
+
+        this._network = new NetworkMonitor();
+        this._networkId = this._network.connect('changed',
+            () => this._updateConnection({networkChanged: true}));
+
+        this._settingsIds = [
+            ...CONNECTION_KEYS.map(key => this._settings.connect(`changed::${key}`,
+                () => this._updateConnection())),
+            ...FILTER_KEYS.map(key => this._settings.connect(`changed::${key}`,
+                () => this._updateFilter())),
+            ...POSITION_KEYS.map(key => this._settings.connect(`changed::${key}`,
+                () => this._createIndicator())),
+            this._settings.connect('changed::token-serial', () => this._loadToken()),
+            this._settings.connect('changed::reconnect-max-delay', () => {
+                this._client.maxReconnectDelay = this._settings.get_int('reconnect-max-delay');
+            }),
+        ];
+
+        this._createIndicator();
+
+        // Both are asynchronous; each one updates the connection when done.
+        this._network.init().then(() => this._updateConnection()).catch(logError);
+        this._loadToken();
+    }
+
+    disable() {
+        this._settingsIds?.forEach(id => this._settings.disconnect(id));
+        this._settingsIds = null;
+
+        this._indicator?.destroy();
+        this._indicator = null;
+
+        if (this._network) {
+            this._network.disconnect(this._networkId);
+            this._network.destroy();
+        }
+        this._network = null;
+
+        this._client?.destroy();
+        this._client = null;
+
+        this._settings = null;
+        this._token = '';
+    }
+
+    _createIndicator() {
+        this._indicator?.destroy();
+        this._indicator = new HAIndicator({
+            extension: this,
+            settings: this._settings,
+            client: this._client,
+            getConnectionInfo: () => this._connectionInfo,
+        });
+        Main.panel.addToStatusArea(this.uuid, this._indicator,
+            this._settings.get_int('panel-index'),
+            this._settings.get_string('panel-position'));
+    }
+
+    async _loadToken() {
+        const settings = this._settings;
+        const token = await lookupToken(settings);
+        // The extension may have been disabled in the meantime.
+        if (settings !== this._settings)
+            return;
+        this._token = token;
+        this._updateConnection();
+    }
+
+    _updateFilter() {
+        if (this._settings.get_boolean('show-all-entities')) {
+            this._client.setEntityFilter(null);
+            return;
+        }
+        this._client.setEntityFilter([
+            ...this._settings.get_strv('panel-entities'),
+            ...this._settings.get_strv('menu-entities'),
+        ]);
+    }
+
+    _updateConnection({networkChanged = false} = {}) {
+        if (!this._settings)
+            return;
+        const s = this._settings;
+        this._connectionInfo = resolveUrl({
+            mode: s.get_string('connection-mode'),
+            internalUrl: s.get_string('internal-url'),
+            externalUrl: s.get_string('external-url'),
+            homeSsids: s.get_strv('home-ssids'),
+            wiredIsHome: s.get_boolean('wired-is-home'),
+        }, this._network);
+
+        // The client reconnects by itself when the URL changes. After a
+        // network change, also retry right away instead of waiting for the
+        // next reconnection attempt.
+        this._client.configure({
+            url: this._connectionInfo.url,
+            token: this._token,
+            allowInsecure: s.get_boolean('allow-insecure-tls'),
+            force: networkChanged && !this._client.isConnected,
+        });
+        this._indicator?.updateConnectionInfo();
+    }
+}
