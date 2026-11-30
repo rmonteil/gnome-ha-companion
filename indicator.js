@@ -12,6 +12,7 @@ import GObject from 'gi://GObject';
 import Pango from 'gi://Pango';
 import St from 'gi://St';
 
+import * as BoxPointer from 'resource:///org/gnome/shell/ui/boxpointer.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
@@ -20,13 +21,15 @@ import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js'
 
 import {ConnectionState} from './lib/haClient.js';
 import {UrlLocation} from './lib/network.js';
-import {
-    DisplayTimer, forPlace, getConditionEntities, getConditions, getVisibleFor, isEntityVisible,
-} from './lib/conditions.js';
-import {colorStyle, getEntityColors} from './lib/colors.js';
+import {colorStyle} from './lib/colors.js';
 import {MjpegParser} from './lib/mjpeg.js';
-import {getEffect, hasEffect, paintEffect} from './lib/effects.js';
+import {paintEffect} from './lib/effects.js';
 import {isNumericEntity, paintSparkline, parseHistory} from './lib/history.js';
+import {cardEntities, getCard} from './lib/card.js';
+import {
+    effectOf, getRuleEntities, getRules, hasChangedCondition, isRuleMet, ruleColors, ruleEffect,
+    ruleEntities, ruleText, rulesHaveEffect, shownByRules,
+} from './lib/rules.js';
 import {getClickAction, resolveClick} from './lib/clickActions.js';
 import {AssistErrorCode, Conversation} from './lib/assist.js';
 import {
@@ -54,13 +57,13 @@ function applyColors(indicator, entityId, place, icon, labels) {
 
 const EntityMenuItem = GObject.registerClass(
 class EntityMenuItem extends PopupMenu.PopupBaseMenuItem {
-    _init(entityId, indicator, {favoriteButton = false} = {}) {
+    _init(entityId, indicator, {favoriteButton = false, inCard = false} = {}) {
         super._init({style_class: 'ha-companion-entity-item'});
         this._entityId = entityId;
         this._indicator = indicator;
         // The click action of the entity applies in the menu, not in the
-        // "All entities" lists.
-        this._customClick = !favoriteButton;
+        // "All entities" lists nor in the cards.
+        this._customClick = !favoriteButton && !inCard;
 
         this._icon = new St.Icon({style_class: 'popup-menu-icon'});
         this.add_child(this._icon);
@@ -156,8 +159,7 @@ class EntityMenuItem extends PopupMenu.PopupBaseMenuItem {
         this._icon.gicon = getEntityIcon(this._entityId, entity, overrides);
         this._nameLabel.text = getEntityName(this._entityId, entity, overrides);
 
-        const {value} = formatEntityState(entity, this._entityId,
-            {decimals: indicator.decimalsFor(this._entityId), labels: overrides[this._entityId]?.stateLabels});
+        const {value} = indicator.formatState(this._entityId, 'menu');
 
         this._action = indicator.actionsEnabled && indicator.connected
             ? getEntityAction(this._entityId, entity)
@@ -266,7 +268,7 @@ function readBytes(stream, count, cancellable) {
 
 const CameraMenuItem = GObject.registerClass(
 class CameraMenuItem extends PopupMenu.PopupBaseMenuItem {
-    _init(entityId, indicator) {
+    _init(entityId, indicator, {width = indicator.cameraWidth} = {}) {
         super._init({style_class: 'ha-companion-entity-item ha-companion-camera-item'});
         if ('orientation' in this)
             this.orientation = Clutter.Orientation.VERTICAL;
@@ -309,7 +311,7 @@ class CameraMenuItem extends PopupMenu.PopupBaseMenuItem {
         });
         this.add_child(this._image);
         this.add_child(this._placeholder);
-        this._setImageSize(indicator.cameraWidth, Math.round(indicator.cameraWidth * 9 / 16));
+        this._setImageSize(width, Math.round(width * 9 / 16));
 
         this.connect('destroy', () => this._stop());
         this.update();
@@ -333,8 +335,7 @@ class CameraMenuItem extends PopupMenu.PopupBaseMenuItem {
         this._valueLabel.text = getDomain(this._entityId) === 'image' && entity?.state &&
             !Number.isNaN(Date.parse(entity.state))
             ? formatRelativeTime(entity.state)
-            : formatEntityState(entity, this._entityId,
-                {labels: overrides[this._entityId]?.stateLabels}).value;
+            : indicator.formatState(this._entityId, 'menu').value;
         applyColors(indicator, this._entityId, 'menu', this._icon,
             [this._nameLabel, this._valueLabel]);
         this.accessible_name = this._nameLabel.text;
@@ -925,8 +926,7 @@ class PanelEntity extends St.Widget {
         this._icon.visible = indicator.showEntityIcon(this._entityId, 'panel');
         this._icon.gicon = getEntityIcon(this._entityId, entity, overrides);
 
-        const formatted = formatEntityState(entity, this._entityId,
-            {decimals: indicator.decimalsFor(this._entityId), labels: overrides[this._entityId]?.stateLabels});
+        const formatted = indicator.formatState(this._entityId, 'panel');
         this._label.text = applyTemplate(indicator.panelFormat, {
             ...formatted,
             name: getEntityName(this._entityId, entity, overrides),
@@ -936,7 +936,7 @@ class PanelEntity extends St.Widget {
         applyColors(indicator, this._entityId, 'panel', this._icon, [this._label]);
 
         // Room around the content for the background of the effect.
-        if (hasEffect(overrides[this._entityId]))
+        if (rulesHaveEffect(indicator.rulesOf(this._entityId)))
             this._box.add_style_class_name('ha-companion-panel-entity-effect');
         else
             this._box.remove_style_class_name('ha-companion-panel-entity-effect');
@@ -948,11 +948,12 @@ class PanelEntity extends St.Widget {
             this._lastState = state;
     }
 
-    /** Plays the background effect of the entity, if it has one. */
-    playEffect() {
-        // The rules depend on the new value.
-        const effect = getEffect(this._indicator.overrides[this._entityId], this._entityId,
-            id => this._indicator.getEntity(id));
+    /**
+     * Plays a background effect: by default the one of the rules met now
+     * that the value changed.
+     */
+    playEffect(effect = ruleEffect(this._indicator.rulesOf(this._entityId),
+        id => this._indicator.getEntity(id), new Set([this._entityId]))) {
         if (!effect)
             return;
         this.stopEffect();
@@ -998,6 +999,147 @@ class PanelEntity extends St.Widget {
     }
 });
 
+// =========================================================================
+// Card of an entity
+// =========================================================================
+
+/** Top of a card: the entity, its state and a close button. */
+const CardHeaderItem = GObject.registerClass(
+class CardHeaderItem extends PopupMenu.PopupBaseMenuItem {
+    _init(entityId, indicator, onClose) {
+        super._init({activate: false, hover: false, can_focus: false, style_class: 'ha-companion-card-header'});
+        this._entityId = entityId;
+        this._indicator = indicator;
+        this._icon = new St.Icon({style_class: 'popup-menu-icon'});
+        this.add_child(this._icon);
+        const box = new St.BoxLayout({vertical: true, x_expand: true, y_align: Clutter.ActorAlign.CENTER});
+        this._nameLabel = new St.Label({style_class: 'ha-companion-card-title'});
+        this._stateLabel = new St.Label({style_class: 'ha-companion-entity-subtitle'});
+        box.add_child(this._nameLabel);
+        box.add_child(this._stateLabel);
+        this.add_child(box);
+        const close = new St.Button({
+            style_class: 'icon-button',
+            child: new St.Icon({icon_name: 'window-close-symbolic', icon_size: 16}),
+            accessible_name: _('Close'),
+            y_align: Clutter.ActorAlign.CENTER,
+            can_focus: true,
+        });
+        close.connect('clicked', onClose);
+        this.add_child(close);
+        this.update();
+    }
+
+    update() {
+        const indicator = this._indicator;
+        const entity = indicator.getEntity(this._entityId);
+        this._icon.gicon = getEntityIcon(this._entityId, entity, indicator.overrides);
+        this._nameLabel.text = getEntityName(this._entityId, entity, indicator.overrides);
+        const value = indicator.formatState(this._entityId, 'menu').value;
+        this._stateLabel.text = entity?.last_changed
+            ? `${value} · ${formatRelativeTime(entity.last_changed)}` : value;
+        applyColors(indicator, this._entityId, 'menu', this._icon, [this._nameLabel]);
+    }
+});
+
+/** History graph of an entity, in a card. */
+const CardGraphItem = GObject.registerClass(
+class CardGraphItem extends PopupMenu.PopupBaseMenuItem {
+    _init(entityId, hours, indicator) {
+        super._init({activate: false, hover: false, can_focus: false, style_class: 'ha-companion-card-graph-item'});
+        if ('orientation' in this)
+            this.orientation = Clutter.Orientation.VERTICAL;
+        else
+            this.vertical = true;
+        this._ornamentIcon?.hide();
+        this._entityId = entityId;
+        this._hours = hours;
+        this._indicator = indicator;
+        this._history = null;
+        this._label = new St.Label({style_class: 'ha-companion-entity-subtitle', x_expand: true});
+        this.add_child(this._label);
+        this._area = new St.DrawingArea({style_class: 'ha-companion-card-graph', x_expand: true});
+        this._area.connect('repaint', area => this._paint(area));
+        this.add_child(this._area);
+        this.update();
+        this._load();
+    }
+
+    update() {
+        const entity = this._indicator.getEntity(this._entityId);
+        this._label.text = fmt(_('%s · last %d h'),
+            getEntityName(this._entityId, entity, this._indicator.overrides), this._hours);
+    }
+
+    async _load() {
+        try {
+            const {result, start} = await this._indicator.loadHistory(this._entityId, this._hours);
+            const end = Date.now() / 1000;
+            const binary = !isNumericEntity(this._entityId, this._indicator.getEntity(this._entityId));
+            const points = parseHistory(result, this._entityId, {binary});
+            if (points.length)
+                points.push({t: end, v: points[points.length - 1].v});
+            this._history = points.length >= 2 ? {points, start, end} : null;
+            if (!this._history)
+                this._label.text = `${this._label.text} · ${_('no history')}`;
+            this._area.queue_repaint();
+        } catch (e) {
+            console.warn(`[ha-companion] Could not load the history: ${e.message}`);
+        }
+    }
+
+    _paint(area) {
+        if (!this._history)
+            return;
+        const cr = area.get_context();
+        const [width, height] = area.get_surface_size();
+        const color = area.get_theme_node().get_foreground_color();
+        const {points, start, end} = this._history;
+        paintSparkline(cr, width, height, points, start, end,
+            [color.red / 255, color.green / 255, color.blue / 255]);
+        cr.$dispose();
+    }
+});
+
+/** State and attributes of an entity, in a card. */
+const CardAttributesItem = GObject.registerClass(
+class CardAttributesItem extends PopupMenu.PopupBaseMenuItem {
+    _init(entityId, indicator) {
+        super._init({activate: false, hover: false, can_focus: false});
+        if ('orientation' in this)
+            this.orientation = Clutter.Orientation.VERTICAL;
+        else
+            this.vertical = true;
+        this._ornamentIcon?.hide();
+        this._entityId = entityId;
+        this._indicator = indicator;
+        this._box = new St.BoxLayout({vertical: true, x_expand: true});
+        this.add_child(this._box);
+        this.update();
+    }
+
+    update() {
+        this._box.destroy_all_children();
+        const entity = this._indicator.getEntity(this._entityId);
+        const hidden = new Set(['friendly_name', 'icon', 'entity_picture', 'supported_features',
+            'attribution', 'access_token', 'unit_of_measurement', 'device_class', 'state_class']);
+        const rows = [[_('State'), this._indicator.formatState(this._entityId, 'menu').value]];
+        for (const [key, value] of Object.entries(entity?.attributes ?? {})) {
+            if (hidden.has(key) || value === null || typeof value === 'object')
+                continue;
+            rows.push([key.replace(/_/g, ' '), String(value)]);
+            if (rows.length >= 10)
+                break;
+        }
+        for (const [key, value] of rows) {
+            const line = new St.BoxLayout({style_class: 'ha-companion-card-attribute'});
+            line.add_child(new St.Label({text: key, x_expand: true, style_class: 'ha-companion-entity-subtitle'}));
+            line.add_child(new St.Label({text: value, style_class: 'ha-companion-entity-value'}));
+            this._box.add_child(line);
+        }
+    }
+});
+
 export const HAIndicator = GObject.registerClass(
 class HAIndicator extends PanelMenu.Button {
     /**
@@ -1025,10 +1167,15 @@ class HAIndicator extends PanelMenu.Button {
         this._updateIdleId = 0;
         this._panelSeparators = [];
         this._groupHeaders = [];
-        this._lastVisible = new Map();
-        this._displayTimer = new DisplayTimer();
+        // State of each rule ("<entity>#<index>"), and the end of the
+        // display time of the rules that show their entity for a while.
+        this._ruleMet = new Map();
+        this._showUntil = new Map();
         this._expiryTimeouts = new Map();
-        this._notifyReady = false;
+        this._rulesReady = false;
+        this._card = null;
+        this._cardItems = new Map();
+        this._cardManager = new PopupMenu.PopupMenuManager(this);
         this._statusTimerId = 0;
         this._showPanelIcon = true;
 
@@ -1065,10 +1212,19 @@ class HAIndicator extends PanelMenu.Button {
                 }
             }));
 
-        // "Try" button of the preferences: "<entity id>|<time>".
+        // "Try" button of the preferences: "<entity id>|<time>[|<rule index>]".
         this._settingsIds.push(settings.connect('changed::effect-preview', () => {
-            const [id] = settings.get_string('effect-preview').split('|');
-            this._panelItems.get(id)?.forEach(item => item.playEffect());
+            const [id, , index] = settings.get_string('effect-preview').split('|');
+            const rule = index !== undefined ? this.rulesOf(id)[Number(index)] : null;
+            if (!rule) {
+                this._panelItems.get(id)?.forEach(item => item.playEffect());
+                return;
+            }
+            const effect = effectOf(rule);
+            if (effect && rule.places.includes('panel'))
+                this._panelItems.get(id)?.forEach(item => item.playEffect(effect));
+            if (rule.card !== undefined)
+                this.openCard(id, {auto: true, seconds: rule.card || 10});
         }));
 
         this._clientIds = [
@@ -1085,6 +1241,7 @@ class HAIndicator extends PanelMenu.Button {
 
         this.menu.connect('open-state-changed', (_m, open) => {
             if (open) {
+                this.closeCard();
                 this._refreshAll();
                 this._loadHistory();
                 // Effects shown until the menu is opened.
@@ -1154,10 +1311,38 @@ class HAIndicator extends PanelMenu.Button {
      * Whether the icon of an entity is shown in the top bar ('panel') or in
      * the menu ('menu'): its own setting, else the global one.
      */
+    /** The rules of an entity. */
+    rulesOf(entityId) {
+        let rules = this._rules.get(entityId);
+        if (!rules) {
+            rules = getRules(this._overrides[entityId], entityId);
+            this._rules.set(entityId, rules);
+        }
+        return rules;
+    }
+
     /** Colors of an entity in the top bar ('panel') or the menu ('menu'). */
     entityColors(entityId, place) {
-        return getEntityColors(entityId, this._overrides[entityId], place,
-            id => this.getEntity(id));
+        return ruleColors(this.rulesOf(entityId), place, id => this.getEntity(id));
+    }
+
+    /**
+     * The state of an entity as displayed in a place, with the text of its
+     * rules.
+     *
+     * @returns {{state: string, unit: string, value: string}}
+     */
+    formatState(entityId, place) {
+        const entity = this.getEntity(entityId);
+        const formatted = formatEntityState(entity, entityId,
+            {decimals: this.decimalsFor(entityId)});
+        if (!entity)
+            return formatted;
+        const text = ruleText(this.rulesOf(entityId), place, id => this.getEntity(id));
+        if (text === null)
+            return formatted;
+        const value = applyTemplate(text, formatted);
+        return {state: value, unit: '', value};
     }
 
     /**
@@ -1240,27 +1425,37 @@ class HAIndicator extends PanelMenu.Button {
     }
 
     /**
-     * Whether the display conditions of the entity are met in a place.
+     * Whether an entity is shown in a place: always, or while one of its
+     * rules shows it.
      *
      * @param {string} entityId
      * @param {string} place 'panel' or 'menu'
      */
     isVisible(entityId, place = 'panel') {
-        const override = forPlace(this._overrides[entityId], place);
-        const met = isEntityVisible(override, id => this.getEntity(id));
-        const key = `${place}:${entityId}`;
-        const {visible, remaining} = this._displayTimer.check(key, met,
-            getVisibleFor(override), GLib.get_monotonic_time());
-        if (remaining > 0 && !this._expiryTimeouts.has(key)) {
-            // Hide it when its display time is over.
-            this._expiryTimeouts.set(key, GLib.timeout_add(GLib.PRIORITY_DEFAULT,
-                Math.ceil(remaining / 1000) + 10, () => {
-                    this._expiryTimeouts.delete(key);
-                    this._applyVisibility();
-                    return GLib.SOURCE_REMOVE;
-                }));
-        }
-        return visible;
+        if (!shownByRules(this._overrides[entityId], entityId))
+            return true;
+        const now = GLib.get_monotonic_time();
+        return this.rulesOf(entityId).some((rule, index) => {
+            if (rule.show === undefined || !rule.places.includes(place))
+                return false;
+            if (rule.show > 0)
+                return (this._showUntil.get(`${entityId}#${index}`) ?? 0) > now;
+            return !hasChangedCondition(rule) && isRuleMet(rule, id => this.getEntity(id));
+        });
+    }
+
+    /** Shows an entity for the display time of one of its rules. */
+    _startShowing(key, seconds) {
+        this._showUntil.set(key, GLib.get_monotonic_time() + seconds * 1000000);
+        if (this._expiryTimeouts.has(key))
+            GLib.source_remove(this._expiryTimeouts.get(key));
+        // Hide it when its display time is over.
+        this._expiryTimeouts.set(key, GLib.timeout_add(GLib.PRIORITY_DEFAULT,
+            seconds * 1000 + 10, () => {
+                this._expiryTimeouts.delete(key);
+                this._applyVisibility();
+                return GLib.SOURCE_REMOVE;
+            }));
     }
 
     _clearExpiryTimeouts() {
@@ -1291,6 +1486,15 @@ class HAIndicator extends PanelMenu.Button {
         const click = resolveClick(getClickAction(this._overrides[entityId], place), entityId);
         switch (click.kind) {
         case 'none':
+            return true;
+        case 'card':
+            if (this._card?.entityId === entityId) {
+                this.closeCard();
+                return true;
+            }
+            if (place === 'menu')
+                this.menu.close();
+            this.openCard(entityId);
             return true;
         case 'open':
             this._openUrl(click.url);
@@ -1331,7 +1535,10 @@ class HAIndicator extends PanelMenu.Button {
         this._cameraRefreshInterval = s.get_int('camera-refresh-interval');
         this._cameraMode = s.get_string('camera-mode');
         this._cameraWidth = s.get_int('camera-width');
-        this._conditionEntities = new Set(getConditionEntities(this._overrides));
+        this._rules = new Map();
+        this._ruleEntities = new Set(getRuleEntities(this._overrides, cardEntities));
+        this._ruleMet.clear();
+        this._showUntil.clear();
     }
 
     _buildMenu() {
@@ -1631,26 +1838,28 @@ class HAIndicator extends PanelMenu.Button {
             this._rebuildAllSection();
 
         if (full) {
-            this._lastVisible.clear();
-            this._notifyReady = false;
+            // No notification for what changed while disconnected.
+            this._rulesReady = false;
             this._refreshAll();
             return;
         }
         for (const id of ids) {
-            for (const map of [this._panelItems, this._menuItems, this._allItems])
+            for (const map of [this._panelItems, this._menuItems, this._allItems, this._cardItems])
                 map.get(id)?.forEach(item => item.update());
         }
-        if ([...ids].some(id => this._conditionEntities.has(id) ||
+        if ([...ids].some(id => this._ruleEntities.has(id) ||
             this._panelItems.has(id) || this._menuItems.has(id)))
-            this._applyVisibility();
+            this._applyVisibility(ids);
     }
 
     /**
-     * Shows or hides the conditional entities, the domain headers and the
-     * separators that depend on them, and notifies about entities that
-     * just appeared.
+     * Runs the rules, then shows or hides the entities shown by rules, the
+     * domain headers and the separators that depend on them.
+     *
+     * @param {Set<string>} [changed] entities whose value just changed
      */
-    _applyVisibility() {
+    _applyVisibility(changed = null) {
+        this._checkRules(changed);
         for (const [place, map] of [['panel', this._panelItems], ['menu', this._menuItems]]) {
             for (const [id, items] of map) {
                 const visible = this.isVisible(id, place);
@@ -1669,34 +1878,45 @@ class HAIndicator extends PanelMenu.Button {
                 separator.visible = item.visible && anyBefore;
             anyBefore ||= item.visible;
         }
-
-        this._checkNotifications();
     }
 
-    _checkNotifications() {
+    /**
+     * Runs the actions of the rules that just became met: display time,
+     * notification, card, effect. A rule with a "changed" condition runs
+     * them on each change.
+     *
+     * @param {Set<string>} [changed] entities whose value just changed
+     */
+    _checkRules(changed) {
         if (!this._client.isConnected || this._client.entities.size === 0)
             return;
-
-        const shown = new Set([...this._panelItems.keys(), ...this._menuItems.keys()]);
-        for (const id of shown) {
-            const override = this._overrides[id];
-            if (!override?.notify && !override?.popup)
-                continue;
-            // Appears when it becomes visible in one of its places.
-            const places = ['panel', 'menu'].filter(place =>
-                (place === 'panel' ? this._panelItems : this._menuItems).has(id) &&
-                getConditions(forPlace(override, place)).length > 0);
-            if (places.length === 0)
-                continue;
-
-            const place = places.find(p => this.isVisible(id, p));
-            const visible = place !== undefined;
-            const previous = this._lastVisible.get(id);
-            this._lastVisible.set(id, visible);
-            if (this._notifyReady && previous === false && visible)
-                this._onEntityAppeared(id, forPlace(override, place));
+        const get = id => this.getEntity(id);
+        const ids = new Set([...this._panelItems.keys(), ...this._menuItems.keys()]);
+        for (const id of ids) {
+            this.rulesOf(id).forEach((rule, index) => {
+                const key = `${id}#${index}`;
+                const onChange = hasChangedCondition(rule);
+                const met = isRuleMet(rule, get, changed);
+                const previous = this._ruleMet.get(key);
+                if (!onChange)
+                    this._ruleMet.set(key, met);
+                const fired = onChange ? met : met && previous === false;
+                // The display time also starts when first met.
+                if (rule.show > 0 && (fired || (met && previous === undefined && !onChange)))
+                    this._startShowing(key, rule.show);
+                if (!fired || !this._rulesReady)
+                    return;
+                if (rule.notify)
+                    this._notifyRule(id, rule);
+                if (rule.card !== undefined)
+                    this.openCard(id, {auto: true, seconds: rule.card});
+                // A change of the entity itself plays its effect already.
+                const effect = effectOf(rule);
+                if (effect && rule.places.includes('panel') && !changed?.has(id))
+                    this._panelItems.get(id)?.forEach(item => item.playEffect(effect));
+            });
         }
-        this._notifyReady = true;
+        this._rulesReady = true;
     }
 
     // --- Home Assistant notifications -------------------------------------
@@ -1799,23 +2019,130 @@ class HAIndicator extends PanelMenu.Button {
         });
     }
 
-    _onEntityAppeared(entityId, override) {
+    /** Notification of a rule: the states of the entities of its conditions. */
+    _notifyRule(entityId, rule) {
         const name = getEntityName(entityId, this.getEntity(entityId), this._overrides);
-        if (override.notify) {
-            const reasons = getConditions(override).map(condition => {
-                const entity = this.getEntity(condition.entity);
-                return fmt(_('%s: %s'),
-                    getEntityName(condition.entity, entity, this._overrides),
-                    formatEntityState(entity, condition.entity, {
-                        decimals: this.decimalsFor(condition.entity),
-                        labels: this._overrides[condition.entity]?.stateLabels,
-                    }).value);
-            });
-            this._notify(name, reasons.join('\n'));
+        const ids = ruleEntities(rule);
+        const reasons = (ids.length ? ids : [entityId]).map(id => fmt(_('%s: %s'),
+            getEntityName(id, this.getEntity(id), this._overrides),
+            this.formatState(id, 'menu').value));
+        this._notify(name, reasons.join('\n'));
+    }
+
+    // --- Card ------------------------------------------------------------------
+
+    /**
+     * Opens the card of an entity under the entity in the top bar, or
+     * under the indicator.
+     *
+     * @param {string} entityId
+     * @param {object} [options]
+     * @param {boolean} [options.auto] opened by a rule: no keyboard grab, it
+     *   closes by itself or with its close button
+     * @param {number} [options.seconds] closes after that time, 0 never
+     */
+    openCard(entityId, {auto = false, seconds = 0} = {}) {
+        if (Main.sessionMode.isLocked || this.menu.isOpen)
+            return;
+        // Opened by a rule while open: only the time is updated.
+        if (auto && this._card?.entityId === entityId) {
+            this._setCardTimeout(seconds);
+            return;
         }
-        if (override.popup && !this.menu.isOpen &&
-            this._menuItems.has(entityId) && !Main.sessionMode.isLocked)
-            this.menu.open();
+        this.closeCard();
+
+        const source = this._panelItems.get(entityId)?.find(item => item.visible && item.mapped) ??
+            this;
+        const menu = new PopupMenu.PopupMenu(source, 0.5, St.Side.TOP);
+        menu.actor.add_style_class_name('ha-companion-card');
+        Main.uiGroup.add_child(menu.actor);
+        menu.actor.hide();
+
+        const card = getCard(this._overrides[entityId], entityId, this.getEntity(entityId));
+        menu.box.style = `width: ${card.width}px;`;
+        this._cardItems = new Map();
+        const register = (id, item) => {
+            this._cardItems.set(id, [...this._cardItems.get(id) ?? [], item]);
+            menu.addMenuItem(item);
+            return item;
+        };
+
+        register(entityId, new CardHeaderItem(entityId, this, () => this.closeCard()));
+        const cameras = [];
+        const richControls = this._settings.get_boolean('show-rich-controls');
+        for (const block of card.blocks) {
+            menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+            switch (block.type) {
+            case 'camera':
+                cameras.push(register(block.entity,
+                    new CameraMenuItem(block.entity, this, {width: card.width - 32})));
+                break;
+            case 'graph':
+                register(block.entity, new CardGraphItem(block.entity, block.hours, this));
+                break;
+            case 'attributes':
+                register(block.entity, new CardAttributesItem(block.entity, this));
+                break;
+            case 'entities':
+                for (const id of block.entities) {
+                    register(id, new EntityMenuItem(id, this, {inCard: true}));
+                    if (richControls && ControlMenuItem.supports(id))
+                        register(id, new ControlMenuItem(id, this));
+                }
+                break;
+            }
+        }
+
+        this._card = {entityId, menu, auto, timeoutId: 0};
+        if (!auto)
+            this._cardManager.addMenu(menu);
+        menu.connect('open-state-changed', (_m, open) => {
+            if (!open && this._card?.menu === menu) {
+                // After the closing animation.
+                GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+                    if (this._card?.menu === menu)
+                        this.closeCard();
+                    return GLib.SOURCE_REMOVE;
+                });
+            }
+        });
+        menu.open(BoxPointer.PopupAnimation.FULL);
+        cameras.forEach(item => item.setActive(true));
+        this._setCardTimeout(seconds);
+    }
+
+    _setCardTimeout(seconds) {
+        if (!this._card)
+            return;
+        if (this._card.timeoutId)
+            GLib.source_remove(this._card.timeoutId);
+        this._card.timeoutId = 0;
+        if (seconds > 0) {
+            this._card.timeoutId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, seconds, () => {
+                this._card.timeoutId = 0;
+                this.closeCard();
+                return GLib.SOURCE_REMOVE;
+            });
+        }
+    }
+
+    closeCard() {
+        const card = this._card;
+        if (!card)
+            return;
+        this._card = null;
+        this._cardItems = new Map();
+        if (card.timeoutId)
+            GLib.source_remove(card.timeoutId);
+        if (!card.auto)
+            this._cardManager.removeMenu(card.menu);
+        card.menu.destroy();
+    }
+
+    /** The history of an entity for the graph of a card. */
+    async loadHistory(entityId, hours) {
+        const result = await this._client.fetchHistory([entityId], hours);
+        return {result, start: Date.now() / 1000 - hours * 3600};
     }
 
     _setCamerasActive(active) {
@@ -1985,6 +2312,7 @@ class HAIndicator extends PanelMenu.Button {
         this._updateIdleId = 0;
         this._setStatusTimer(false);
         this._clearExpiryTimeouts();
+        this.closeCard();
         this._settingsIds.forEach(id => this._settings.disconnect(id));
         this._settingsIds = [];
         this._clientIds.forEach(id => this._client.disconnect(id));

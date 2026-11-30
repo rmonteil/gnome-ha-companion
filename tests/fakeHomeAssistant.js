@@ -285,12 +285,20 @@ export class FakeHomeAssistant {
             break;
         }
         case 'history/history_during_period': {
-            // A smooth curve over the period for the numeric entities.
+            // A smooth curve over the period for the numeric entities, a few
+            // changes for the binary sensors.
             const start = Date.parse(m.start_time) / 1000;
             const end = Date.now() / 1000;
             const result = {};
             for (const id of m.entity_ids ?? []) {
                 const base = Number(this.states[id]?.s);
+                if (id.startsWith('binary_sensor.')) {
+                    result[id] = Array.from({length: 12}, (_x, i) => ({
+                        s: i % 2 ? 'on' : 'off',
+                        lu: start + (end - start) * (i + (i % 3) / 4) / 12,
+                    }));
+                    continue;
+                }
                 if (!Number.isFinite(base))
                     continue;
                 result[id] = Array.from({length: 48}, (_x, i) => ({

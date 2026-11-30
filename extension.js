@@ -14,7 +14,8 @@ import {HAClient} from './lib/haClient.js';
 import {NetworkMonitor, UrlLocation, resolveUrl} from './lib/network.js';
 import {lookupToken} from './lib/tokenStore.js';
 import {fmt, parseOverrides, setGettext} from './lib/entities.js';
-import {getConditionEntities} from './lib/conditions.js';
+import {cardEntities} from './lib/card.js';
+import {getRuleEntities} from './lib/rules.js';
 import {setMdiDir, unloadMdi} from './lib/mdi.js';
 import {HAIndicator} from './indicator.js';
 import {Notifier} from './notifier.js';
@@ -318,12 +319,12 @@ export default class HACompanionExtension extends Extension {
     _updateFilter() {
         // With "show all entities", every entity is followed only while
         // the menu is open (HAIndicator sets client.fullSubscription).
-        // Entities used by display conditions must be followed too.
+        // Entities used by the rules and the cards must be followed too.
         const overrides = parseOverrides(this._settings.get_string('entity-overrides'));
         this._client.setEntityFilter([
             ...this._settings.get_strv('panel-entities'),
             ...this._settings.get_strv('menu-entities'),
-            ...getConditionEntities(overrides),
+            ...getRuleEntities(overrides, cardEntities),
         ]);
     }
 
