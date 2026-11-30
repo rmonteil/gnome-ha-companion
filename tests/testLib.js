@@ -21,7 +21,7 @@ import {
 import {
     PcSensors, SENSORS, batteryStateName, registerSensorData, updateSensorData,
 } from '../lib/pcSensors.js';
-import {CONVERSATION_TIMEOUT_MS, Conversation} from '../lib/assist.js';
+import {CONVERSATION_TIMEOUT_MS, Conversation, preferredAgent} from '../lib/assist.js';
 import {historyCommand, isNumericEntity, paintSparkline, parseHistory} from '../lib/history.js';
 import {getEntityColors} from '../lib/colors.js';
 import {
@@ -230,6 +230,8 @@ async function clientTests() {
     const second = await conversation.ask('blah', 2000);
     eq('assist error', second.error, true);
     eq('conversation continued', fake.conversations[1].conversation_id, 'conv-1');
+    eq('preferred pipeline used', [fake.conversations[0].agent_id, fake.conversations[0].language],
+        ['conversation.maison', 'fr']);
     await conversation.ask('kitchen', 2000 + CONVERSATION_TIMEOUT_MS + 1);
     check('conversation restarted', fake.conversations[2].conversation_id === undefined);
 
@@ -305,6 +307,15 @@ function treeTests() {
     eq('colors separate panel', getEntityColors('sensor.t', separate, 'panel', getT), {icon: '#3584e4', text: null});
     eq('colors invalid ignored', getEntityColors('sensor.t', {colors: {icon: 'red;x'}}, 'panel', getT), {icon: null, text: null});
     eq('colors none', getEntityColors('sensor.t', undefined, 'panel', getT), {icon: null, text: null});
+}
+
+function assistTests() {
+    eq('agent of the preferred pipeline', preferredAgent({
+        pipelines: [{id: 'a', conversation_engine: 'conversation.x', conversation_language: 'en'},
+            {id: 'b', conversation_engine: 'conversation.openai', conversation_language: '*'}],
+        preferred_pipeline: 'b',
+    }), {agentId: 'conversation.openai', language: null});
+    eq('no pipeline', preferredAgent(null), {agentId: null, language: null});
 }
 
 function shortcutTests() {
@@ -644,6 +655,7 @@ treeTests();
 mjpegTests();
 displayTimeTests();
 shortcutTests();
+assistTests();
 entityListTests();
 effectTests();
 configFileTests();
