@@ -11,8 +11,11 @@ import Pango from 'gi://Pango';
 
 import {gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
-import {MAX_DEPTH, MAX_VISIBLE_FOR, OPERATORS, isGroup} from './lib/conditions.js';
-import {hasSameColors, isValidColor} from './lib/colors.js';
+import {
+    MAX_DEPTH, MAX_VISIBLE_FOR, MENU_CONDITION_FIELDS, OPERATORS, getConditionTree, getVisibleFor,
+    isGroup,
+} from './lib/conditions.js';
+import {isValidColor} from './lib/colors.js';
 import {fmt, getEntityName} from './lib/entities.js';
 
 const INDENT = 24;
@@ -118,8 +121,16 @@ function countConditions(group) {
  * @param {Adw.PreferencesGroup} group
  * @param {string} entityId
  */
-export function addConditionRows(ctx, group, entityId) {
-    const override = ctx.getOverrides()[entityId] ?? {};
+export function addConditionRows(ctx, group, entityId, {menu = false} = {}) {
+    const fields = menu ? MENU_CONDITION_FIELDS
+        : {match: 'match', conditions: 'conditions', visibleFor: 'visibleFor'};
+    const stored = ctx.getOverrides()[entityId] ?? {};
+    const override = {
+        ...stored,
+        match: stored[fields.match],
+        conditions: stored[fields.conditions],
+        visibleFor: stored[fields.visibleFor],
+    };
     const tree = cloneGroup({match: override.match, conditions: override.conditions});
 
     group.title = _('Display conditions');
@@ -158,7 +169,7 @@ export function addConditionRows(ctx, group, entityId) {
     group.add(secondsRow);
     const saveDuration = () => {
         secondsRow.visible = durationRow.visible && durationRow.selected === 1;
-        ctx.setOverride(entityId, 'visibleFor',
+        ctx.setOverride(entityId, fields.visibleFor,
             durationRow.selected === 1 ? Math.round(secondsRow.value) : null);
     };
     durationRow.connect('notify::selected', saveDuration);
@@ -175,8 +186,8 @@ export function addConditionRows(ctx, group, entityId) {
 
     const saveNow = () => {
         const clean = cleanGroup(tree);
-        ctx.setOverride(entityId, 'conditions', clean.conditions);
-        ctx.setOverride(entityId, 'match', clean.match === 'any' ? 'any' : '');
+        ctx.setOverride(entityId, fields.conditions, clean.conditions);
+        ctx.setOverride(entityId, fields.match, clean.match === 'any' ? 'any' : '');
     };
     // Typing would otherwise resubscribe the extension on every key.
     const save = debouncer(treeRow, saveNow);
@@ -186,8 +197,9 @@ export function addConditionRows(ctx, group, entityId) {
         clear(box);
         renderGroup(tree, 0, null);
         treeRow.visible = tree.conditions.length > 0;
-        notifyRow.visible = popupRow.visible = durationRow.visible =
-            countConditions(tree) > 0;
+        durationRow.visible = countConditions(tree) > 0;
+        // Notifications are set once, with the shared conditions.
+        notifyRow.visible = popupRow.visible = durationRow.visible && !menu;
         secondsRow.visible = durationRow.visible && durationRow.selected === 1;
     };
     const change = (structural = false) => {
@@ -383,30 +395,23 @@ function colorChooser(label, value, onChange) {
 }
 
 /**
- * Rows editing the colors of an entity in the top bar ('panel') or in the
- * menu ('menu'), in a preferences group.
+ * Rows editing the colors of an entity, in a preferences group.
  *
  * @param {object} ctx {getOverrides, setOverride, states}
  * @param {Adw.PreferencesGroup} group
  * @param {string} entityId
- * @param {string} place 'panel' or 'menu'
+ * @param {string} field 'colors', or 'menuColors' for a menu with its own
  */
-export function addColorRows(ctx, group, entityId, place) {
+export function addColorRows(ctx, group, entityId, field = 'colors') {
     group.title = _('Colors');
     group.description = _('Color of the icon and of the text, possibly depending on the state');
-
-    const sameRow = new Adw.SwitchRow({
-        title: _('Same colors in the top bar and in the menu'),
-        active: hasSameColors(ctx.getOverrides()[entityId]),
-    });
-    group.add(sameRow);
 
     const box = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, margin_bottom: 6});
     const colorsRow = new Gtk.ListBoxRow({activatable: false, child: box});
     group.add(colorsRow);
 
     let spec;
-    const key = () => (place === 'menu' && !sameRow.active ? 'menuColors' : 'colors');
+    const key = () => field;
     const load = () => {
         const value = ctx.getOverrides()[entityId]?.[key()];
         spec = {
@@ -447,8 +452,7 @@ export function addColorRows(ctx, group, entityId, place) {
 
         const base = line(0);
         base.append(new Gtk.Label({
-            label: sameRow.active ? _('Colors')
-                : place === 'panel' ? _('Colors in the top bar') : _('Colors in the menu'),
+            label: _('Colors'),
             hexpand: true,
             xalign: 0,
         }));
@@ -513,16 +517,6 @@ export function addColorRows(ctx, group, entityId, place) {
             box.append(row);
         }
     };
-
-    sameRow.connect('notify::active', () => {
-        const override = ctx.getOverrides()[entityId] ?? {};
-        // Separate colors start as a copy of the shared ones.
-        if (!sameRow.active && !override.menuColors && override.colors)
-            ctx.setOverride(entityId, 'menuColors', override.colors);
-        ctx.setOverride(entityId, 'separateColors', !sameRow.active);
-        load();
-        rebuild();
-    });
 
     load();
     rebuild();
@@ -620,4 +614,37 @@ export function addStateLabelRows(ctx, group, entityId) {
         rebuild();
     }));
     rebuild();
+}
+
+// =========================================================================
+// Summaries, shown under the rows that open the editors
+// =========================================================================
+
+/** One line describing the colors of an entity. */
+export function colorsSummary(spec) {
+    const parts = [];
+    if (isValidColor(spec?.icon) || isValidColor(spec?.text))
+        parts.push(_('Custom colors'));
+    const rules = Array.isArray(spec?.rules) ? spec.rules.length : 0;
+    if (rules)
+        parts.push(fmt(_('state rules: %d'), rules));
+    return parts.length ? parts.join(', ') : _('Theme colors');
+}
+
+/** One line describing the display conditions of an override. */
+export function conditionsSummary(override) {
+    const count = countConditions(getConditionTree(override));
+    if (count === 0)
+        return _('Always shown');
+    const parts = [fmt(_('Conditions: %d'), count)];
+    const seconds = getVisibleFor(override);
+    if (seconds)
+        parts.push(fmt(_('shown for %d s'), seconds));
+    return parts.join(', ');
+}
+
+/** One line describing the texts depending on the state. */
+export function stateLabelsSummary(labels) {
+    const count = (labels ?? []).filter(Boolean).length;
+    return count ? fmt(_('Rules: %d'), count) : _('State from Home Assistant');
 }

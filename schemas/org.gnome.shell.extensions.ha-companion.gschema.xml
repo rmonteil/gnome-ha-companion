@@ -81,6 +81,11 @@
       <default>[]</default>
       <summary>Entities shown in the menu</summary>
     </key>
+    <key name="entity-order" type="as">
+      <default>[]</default>
+      <summary>Entities set up in the preferences, in order</summary>
+      <description>The preferences keep panel-entities and menu-entities in this order.</description>
+    </key>
     <key name="entity-overrides" type="s">
       <default>'{}'</default>
       <summary>Per-entity customisation</summary>
