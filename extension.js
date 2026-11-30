@@ -8,14 +8,15 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {HAClient} from './lib/haClient.js';
 import {NetworkMonitor, resolveUrl} from './lib/network.js';
 import {lookupToken} from './lib/tokenStore.js';
-import {setGettext} from './lib/entities.js';
+import {parseOverrides, setGettext} from './lib/entities.js';
+import {getConditionEntities} from './lib/conditions.js';
 import {HAIndicator} from './indicator.js';
 
 const CONNECTION_KEYS = [
     'internal-url', 'external-url', 'connection-mode', 'home-ssids',
     'wired-is-home', 'allow-insecure-tls',
 ];
-const FILTER_KEYS = ['panel-entities', 'menu-entities', 'show-all-entities'];
+const FILTER_KEYS = ['panel-entities', 'menu-entities', 'show-all-entities', 'entity-overrides'];
 const POSITION_KEYS = ['panel-position', 'panel-index'];
 
 export default class HACompanionExtension extends Extension {
@@ -101,9 +102,12 @@ export default class HACompanionExtension extends Extension {
             this._client.setEntityFilter(null);
             return;
         }
+        // Entities used by display conditions must be followed too.
+        const overrides = parseOverrides(this._settings.get_string('entity-overrides'));
         this._client.setEntityFilter([
             ...this._settings.get_strv('panel-entities'),
             ...this._settings.get_strv('menu-entities'),
+            ...getConditionEntities(overrides),
         ]);
     }
 

@@ -6,6 +6,7 @@ import System from 'system';
 import {FakeHomeAssistant, TOKEN} from './fakeHomeAssistant.js';
 import {HAClient, ConnectionState, toWebSocketUrl, applyEntitiesUpdate} from '../lib/haClient.js';
 import {resolveUrl} from '../lib/network.js';
+import {isEntityVisible, getConditionEntities, evaluateCondition} from '../lib/conditions.js';
 import {formatEntityState, applyTemplate, getEntityAction, isEntityActive} from '../lib/entities.js';
 
 let failures = 0;
@@ -70,6 +71,23 @@ function pureTests() {
     eq('action lock', getEntityAction('lock.a', {state: 'locked'})?.service, 'unlock');
     eq('action sensor', getEntityAction('sensor.a', {state: '1'}), null);
     eq('active lock', isEntityActive('lock.a', {state: 'locked'}), true);
+
+    const states = {'binary_sensor.m': {state: 'on'}, 'sensor.t': {state: '21.5'}, 'person.r': {state: 'home'}};
+    const get = id => states[id];
+    eq('cond none', isEntityVisible(undefined, get), true);
+    eq('cond eq', evaluateCondition({entity: 'binary_sensor.m', op: 'eq', value: 'on'}, get), true);
+    eq('cond eq case', evaluateCondition({entity: 'person.r', op: 'eq', value: 'Home'}, get), true);
+    eq('cond eq list', evaluateCondition({entity: 'person.r', op: 'eq', value: 'work, home'}, get), true);
+    eq('cond ne', evaluateCondition({entity: 'binary_sensor.m', op: 'ne', value: 'on'}, get), false);
+    eq('cond gt', evaluateCondition({entity: 'sensor.t', op: 'gt', value: '20'}, get), true);
+    eq('cond lt', evaluateCondition({entity: 'sensor.t', op: 'lt', value: '20'}, get), false);
+    eq('cond lt non numeric', evaluateCondition({entity: 'person.r', op: 'lt', value: '20'}, get), false);
+    eq('cond missing entity', evaluateCondition({entity: 'sensor.x', op: 'ne', value: 'on'}, get), false);
+    const two = {conditions: [{entity: 'binary_sensor.m', op: 'eq', value: 'on'}, {entity: 'sensor.t', op: 'gt', value: '30'}]};
+    eq('cond all', isEntityVisible(two, get), false);
+    eq('cond any', isEntityVisible({...two, match: 'any'}, get), true);
+    eq('cond invalid ignored', isEntityVisible({conditions: [{entity: 'x', op: 'eq'}]}, get), true);
+    eq('cond entities', getConditionEntities({a: two, b: {name: 'x'}}).sort(), ['binary_sensor.m', 'sensor.t']);
 }
 
 async function clientTests() {
@@ -117,6 +135,18 @@ async function clientTests() {
     check('noticed drop', client.state !== ConnectionState.CONNECTED, client.state);
     await until(() => client.state === ConnectionState.CONNECTED && client.entities.size > 0, 6000);
     eq('reconnected', client.state, ConnectionState.CONNECTED);
+
+    // Camera image through the HTTP API with the token
+    const image = await client.fetchBinary('/api/camera_proxy/camera.entrance');
+    eq('camera content type', image.contentType, 'image/jpeg');
+    check('camera bytes', image.bytes.get_size() > 1000);
+    let cameraError = null;
+    try {
+        await client.fetchBinary('/api/camera_proxy/camera.unknown');
+    } catch (e) {
+        cameraError = e.message;
+    }
+    eq('camera 404', cameraError, 'HTTP 404');
 
     // Waiting helper
     const c2 = new HAClient({autoReconnect: false, subscribe: false});

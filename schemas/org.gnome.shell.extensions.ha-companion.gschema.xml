@@ -74,7 +74,7 @@
     <key name="entity-overrides" type="s">
       <default>'{}'</default>
       <summary>Per-entity customisation</summary>
-      <description>JSON object mapping an entity id to {"name": "...", "icon": "..."}.</description>
+      <description>JSON object mapping an entity id to {"name": "...", "icon": "...", "conditions": [{"entity": "binary_sensor.motion", "op": "eq|ne|gt|lt", "value": "on"}], "match": "all|any", "notify": true, "popup": false}.</description>
     </key>
     <key name="show-all-entities" type="b">
       <default>false</default>
@@ -123,6 +123,18 @@
     <key name="menu-group-by-domain" type="b">
       <default>true</default>
       <summary>Group menu entities by domain</summary>
+    </key>
+    <key name="camera-refresh-interval" type="i">
+      <range min="1" max="60"/>
+      <default>2</default>
+      <summary>Camera refresh interval</summary>
+      <description>Seconds between two camera images while the menu is open.</description>
+    </key>
+    <key name="camera-width" type="i">
+      <range min="160" max="960"/>
+      <default>360</default>
+      <summary>Camera image width</summary>
+      <description>Width of the camera images in the menu, in pixels.</description>
     </key>
     <key name="menu-show-last-changed" type="b">
       <default>false</default>
