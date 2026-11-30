@@ -122,8 +122,16 @@
 
 .ha-companion-assist-reply {
     padding: 0 4px;
+    max-width: 340px;
 }
 
 .ha-companion-assist-error {
     color: #ff7b63;
+}
+
+.ha-companion-assist-hint {
+    padding: 0 4px;
+    font-size: 0.85em;
+    opacity: 0.7;
+    max-width: 340px;
 }

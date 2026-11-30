@@ -104,6 +104,11 @@
       <default>true</default>
       <summary>Show the Assist entry in the menu</summary>
     </key>
+    <key name="assist-pipeline" type="s">
+      <default>''</default>
+      <summary>Assist pipeline (assistant) used by the menu and the shortcuts</summary>
+      <description>The id of an Assist pipeline of Home Assistant; empty uses the preferred one.</description>
+    </key>
     <!-- Keyboard shortcuts: accelerators of each slot, and what they do -->
     <key name="shortcut-1" type="as">
       <default>[]</default>

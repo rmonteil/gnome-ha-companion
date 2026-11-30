@@ -209,11 +209,12 @@ export class FakeHomeAssistant {
             ok([{area_id: 'living_room', name: 'Living room'}, {area_id: 'kitchen', name: 'Kitchen'}, {area_id: 'entrance', name: 'Entrance'}]);
             break;
         case 'config/device_registry/list':
-            ok([{id: 'dev-camera', area_id: 'entrance'}, {id: 'dev-motion', area_id: 'entrance'}]);
+            ok([{id: 'dev-camera', area_id: 'entrance'}, {id: 'dev-motion', area_id: 'entrance'},
+                {id: 'dev-computer', area_id: 'office', identifiers: [['mobile_app', 'app-device-1']]}]);
             break;
         case 'config/entity_registry/list_for_display':
             ok({entity_categories: {}, entities: [
-                {ei: 'sensor.living_room_temperature', ai: 'living_room'},
+                {ei: 'sensor.living_room_temperature', ai: 'living_room', dp: 1},
                 {ei: 'sensor.humidity', ai: 'living_room'},
                 {ei: 'light.kitchen', ai: 'kitchen'},
                 {ei: 'switch.coffee', ai: 'kitchen'},
@@ -268,6 +269,38 @@ export class FakeHomeAssistant {
                 preferred_pipeline: this.preferredPipeline ?? 'p2',
             });
             break;
+        case 'assist_pipeline/run': {
+            if (this.noPipelineRun) {
+                this._send(connection, {id: m.id, type: 'result', success: false,
+                    error: {code: 'unknown_command', message: 'Unknown command.'}});
+                break;
+            }
+            if (m.pipeline && !['p1', 'p2'].includes(m.pipeline)) {
+                this._send(connection, {id: m.id, type: 'result', success: false,
+                    error: {code: 'pipeline-not-found', message: `Pipeline not found: id=${m.pipeline}`}});
+                break;
+            }
+            this.pipelineRuns = [...this.pipelineRuns ?? [], m];
+            ok(null);
+            const event = (type, data = {}) =>
+                this._send(connection, {id: m.id, type: 'event', event: {type, data}});
+            event('run-start', {pipeline: m.pipeline ?? 'p2'});
+            event('intent-start', {engine: 'conversation.maison'});
+            // "light" without an area works only from a device in an area.
+            const text = m.input?.text ?? '';
+            const kitchen = /kitchen/i.test(text) || (/light/i.test(text) && m.device_id === 'dev-computer');
+            const code = /light/i.test(text) ? 'no_valid_targets' : 'no_intent_match';
+            event('intent-end', {intent_output: {
+                conversation_id: m.conversation_id ?? `run-${this.pipelineRuns.length}`,
+                response: {
+                    response_type: kitchen ? 'action_done' : 'error',
+                    speech: {plain: {speech: kitchen ? 'Turned off the kitchen' : 'Sorry, I couldn\'t understand that'}},
+                    data: kitchen ? {} : {code},
+                },
+            }});
+            event('run-end');
+            break;
+        }
         case 'conversation/process': {
             this.conversations = [...this.conversations ?? [], m];
             const kitchen = /kitchen/i.test(m.text);
