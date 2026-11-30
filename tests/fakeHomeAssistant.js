@@ -19,7 +19,7 @@ export function createStates() {
             s: '48', a: {friendly_name: 'Humidité salon', unit_of_measurement: '%', device_class: 'humidity'}, lc: now,
         },
         'light.kitchen': {s: 'off', a: {friendly_name: 'Cuisine'}, lc: now},
-        'switch.coffee': {s: 'on', a: {friendly_name: 'Machine à café'}, lc: now},
+        'switch.coffee': {s: 'on', a: {friendly_name: 'Machine à café', icon: 'mdi:coffee-maker'}, lc: now},
         'binary_sensor.front_door': {s: 'off', a: {friendly_name: 'Porte d’entrée', device_class: 'door'}, lc: now},
         'scene.movie': {s: '2026-11-29T20:00:00+00:00', a: {friendly_name: 'Soirée film'}, lc: now},
         'light.living_room': {s: 'on', a: {friendly_name: 'Lampe salon', brightness: 128, supported_color_modes: ['brightness']}, lc: now},

@@ -60,6 +60,10 @@ permet de piloter les entités depuis un menu.
   nom et icône personnalisés par entité (avec un sélecteur d’icônes ou une
   image), affichage de l’icône réglable par entité et séparément pour la barre
   et le menu, position dans la barre, décimales…
+- **Icônes de Home Assistant** : les icônes Material Design (`mdi:…`) sont
+  incluses. L’icône définie pour une entité dans Home Assistant est utilisée
+  dans la barre et le menu, et le sélecteur d’icônes des préférences propose
+  toutes les icônes `mdi:` en plus de celles de GNOME.
 - Traduit en français.
 
 <p>
@@ -151,7 +155,13 @@ Pour tester dans une session imbriquée :
 | `lib/tokenStore.js` | Stockage du jeton dans le trousseau (libsecret) |
 | `lib/entities.js` | Noms, états traduits, icônes, actions |
 | `lib/conditions.js` | Conditions d’affichage |
+| `lib/mdi.js` | Icônes Material Design (`mdi:`) |
 
 ## Licence
 
 GPL-2.0-or-later
+
+Les icônes Material Design (`icons/mdi/`) viennent de
+[Pictogrammers](https://pictogrammers.com/) et sont distribuées sous licence
+Apache 2.0 (voir `icons/mdi/LICENSE`). Pour les mettre à jour :
+`npm pack @mdi/svg && tar xzf mdi-svg-*.tgz && tools/update-mdi.py package`.

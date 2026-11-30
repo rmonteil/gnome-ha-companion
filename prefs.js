@@ -11,6 +11,7 @@ import {ExtensionPreferences, gettext as _} from 'resource:///org/gnome/Shell/Ex
 
 import {pickIcon} from './iconPicker.js';
 import {HAClient} from './lib/haClient.js';
+import {setKeepLoaded, setMdiDir} from './lib/mdi.js';
 import {NetworkMonitor, UrlLocation, resolveUrl} from './lib/network.js';
 import {keyringAvailable, lookupToken, storeToken} from './lib/tokenStore.js';
 import {
@@ -59,6 +60,8 @@ function bindEntry(settings, key, row) {
 export default class HACompanionPreferences extends ExtensionPreferences {
     fillPreferencesWindow(window) {
         setGettext(_);
+        setMdiDir(this.dir.get_child('icons').get_child('mdi').get_path());
+        setKeepLoaded(true);
         this._window = window;
         this._settings = this.getSettings();
         this._token = '';
@@ -643,7 +646,7 @@ export default class HACompanionPreferences extends ExtensionPreferences {
             row.add_row(nameRow);
 
             const iconRow = new Adw.EntryRow({
-                title: _('Custom icon (icon name or absolute path)'),
+                title: _('Custom icon (mdi:name, icon name or image path)'),
                 text: overrides[entityId]?.icon ?? '',
                 show_apply_button: true,
             });
