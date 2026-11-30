@@ -1192,21 +1192,11 @@ class HAIndicator extends PanelMenu.Button {
     }
 
     _buildMenu() {
-        // Status
-        this._statusItem = new PopupMenu.PopupBaseMenuItem({
-            reactive: false,
-            can_focus: false,
-            style_class: 'ha-companion-status-item',
-        });
-        this._statusIcon = new St.Icon({style_class: 'popup-menu-icon'});
-        this._statusItem.add_child(this._statusIcon);
-        const statusBox = new St.BoxLayout({vertical: true, x_expand: true});
-        this._statusLabel = new St.Label({style_class: 'ha-companion-status-title'});
-        this._statusSubtitle = new St.Label({style_class: 'ha-companion-status-subtitle'});
-        statusBox.add_child(this._statusLabel);
-        statusBox.add_child(this._statusSubtitle);
-        this._statusItem.add_child(statusBox);
-        this.menu.addMenuItem(this._statusItem);
+        // Assist first, to type right away.
+        this._assistSection = new PopupMenu.PopupMenuSection();
+        this._assistItem = new AssistBox(this);
+        this._assistSection.box.add_child(this._assistItem);
+        this.menu.addMenuItem(this._assistSection);
 
         this._notificationsSection = new PopupMenu.PopupMenuSection();
         this.menu.addMenuItem(this._notificationsSection);
@@ -1222,14 +1212,23 @@ class HAIndicator extends PanelMenu.Button {
         this._allSection = new PopupMenu.PopupMenuSection();
         this.menu.addMenuItem(this._allSection);
 
-        this._assistSeparator = new PopupMenu.PopupSeparatorMenuItem();
-        this.menu.addMenuItem(this._assistSeparator);
-        this._assistSection = new PopupMenu.PopupMenuSection();
-        this._assistItem = new AssistBox(this);
-        this._assistSection.box.add_child(this._assistItem);
-        this.menu.addMenuItem(this._assistSection);
-
         this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+
+        // Connection status, at the bottom with the other actions.
+        this._statusItem = new PopupMenu.PopupBaseMenuItem({
+            reactive: false,
+            can_focus: false,
+            style_class: 'ha-companion-status-item',
+        });
+        this._statusIcon = new St.Icon({style_class: 'popup-menu-icon'});
+        this._statusItem.add_child(this._statusIcon);
+        const statusBox = new St.BoxLayout({vertical: true, x_expand: true});
+        this._statusLabel = new St.Label({style_class: 'ha-companion-status-title'});
+        this._statusSubtitle = new St.Label({style_class: 'ha-companion-status-subtitle'});
+        statusBox.add_child(this._statusLabel);
+        statusBox.add_child(this._statusSubtitle);
+        this._statusItem.add_child(statusBox);
+        this.menu.addMenuItem(this._statusItem);
 
         this._openItem = this.menu.addAction(_('Open Home Assistant'),
             () => this._openUrl('/'), 'web-browser-symbolic');
@@ -1241,7 +1240,7 @@ class HAIndicator extends PanelMenu.Button {
 
     _updateAssist() {
         const shown = this._settings.get_boolean('show-assist') && this._client.isConnected;
-        this._assistSection.actor.visible = this._assistSeparator.visible = shown;
+        this._assistSection.actor.visible = shown;
     }
 
     /** Sends a sentence to Assist, continuing the recent conversation. */
