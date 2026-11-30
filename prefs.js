@@ -83,6 +83,7 @@ export default class HACompanionPreferences extends ExtensionPreferences {
         this._settings = this.getSettings();
         this._token = '';
         this._states = new Map();
+        this._services = {};
         this._network = new NetworkMonitor();
 
         window.set_default_size(760, 820);
@@ -113,6 +114,9 @@ export default class HACompanionPreferences extends ExtensionPreferences {
             window,
             get states() {
                 return prefs._states;
+            },
+            get services() {
+                return prefs._services;
             },
             getOverrides: () => this._getOverrides(),
             pushPage: (title, groups) => this._pushPage(title, groups),
@@ -639,6 +643,9 @@ export default class HACompanionPreferences extends ExtensionPreferences {
                 // eslint-disable-next-line no-await-in-loop
                 const states = await result.client.fetchStates();
                 this._states = new Map(states.map(state => [state.entity_id, state]));
+                // For the suggestions of the action fields.
+                // eslint-disable-next-line no-await-in-loop
+                this._services = await result.client.fetchServices().catch(() => ({}));
                 // eslint-disable-next-line no-await-in-loop
                 this._setPipelines(await result.client.sendCommand(
                     {type: 'assist_pipeline/pipeline/list'}).catch(() => null));
@@ -889,6 +896,9 @@ export default class HACompanionPreferences extends ExtensionPreferences {
             setOverride: (...args) => prefs._setOverride(...args),
             get states() {
                 return prefs._states;
+            },
+            get services() {
+                return prefs._services;
             },
         };
     }

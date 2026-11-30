@@ -10,6 +10,7 @@ import Gtk from 'gi://Gtk';
 import {gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
 import {fmt, getEntityName} from './lib/entities.js';
+import {applyEntryRow, completeActions, completeEntities} from './prefsCompletion.js';
 import {
     SHORTCUT_TYPES, firstFreeSlot, parseActionData, parseShortcutActions, slotKey,
 } from './lib/shortcuts.js';
@@ -260,6 +261,7 @@ export class ShortcutsPage {
             action.entity = entityRow.text.trim();
             save();
         });
+        completeEntities(entityRow, this._prefs, {onPick: () => applyEntryRow(entityRow)});
         what.add(entityRow);
 
         const actionRow = new Adw.EntryRow({
@@ -271,6 +273,7 @@ export class ShortcutsPage {
             action.action = actionRow.text.trim();
             save();
         });
+        completeActions(actionRow, this._prefs, {onPick: () => applyEntryRow(actionRow)});
         what.add(actionRow);
 
         const dataRow = new Adw.EntryRow({

@@ -227,6 +227,13 @@ export class FakeHomeAssistant {
         case 'get_config':
             ok({location_name: 'Home', version: '2026.11.0', unit_system: {temperature: '°C'}});
             break;
+        case 'get_services':
+            ok({
+                light: {turn_on: {name: 'Turn on', description: 'Turns on lights.'}, toggle: {name: 'Toggle'}},
+                input_number: {set_value: {name: 'Set', description: 'Sets the value.'}},
+                script: {leave: {}},
+            });
+            break;
         case 'get_states':
             ok(Object.entries(this.states).map(([id, s]) => toFullState(id, s)));
             break;
