@@ -666,18 +666,23 @@ export default class HACompanionPreferences extends ExtensionPreferences {
             row.add_row(iconRow);
 
             const inPanel = key === 'panel-entities';
-            const field = inPanel ? 'panelIcon' : 'menuIcon';
-            const showValues = ['', 'show', 'hide'];
-            const showIconRow = new Adw.ComboRow({
-                title: inPanel ? _('Icon in the top bar') : _('Icon in the menu'),
+            const field = inPanel ? 'panelDisplay' : 'menuDisplay';
+            const legacyField = inPanel ? 'panelIcon' : 'menuIcon';
+            const displayValues = ['', 'both', 'icon', 'text'];
+            const current = overrides[entityId]?.[field] ??
+                {show: 'both', hide: 'text'}[overrides[entityId]?.[legacyField]] ?? '';
+            const displayRow = new Adw.ComboRow({
+                title: inPanel ? _('Show in the top bar') : _('Show in the menu'),
                 model: Gtk.StringList.new([
-                    _('Default (Appearance tab)'), _('Show'), _('Hide'),
+                    _('Default (Appearance tab)'), _('Icon and text'), _('Icon only'), _('Text only'),
                 ]),
-                selected: Math.max(0, showValues.indexOf(overrides[entityId]?.[field] ?? '')),
+                selected: Math.max(0, displayValues.indexOf(current)),
             });
-            showIconRow.connect('notify::selected', () =>
-                this._setOverride(entityId, field, showValues[showIconRow.selected] ?? ''));
-            row.add_row(showIconRow);
+            displayRow.connect('notify::selected', () => {
+                this._setOverride(entityId, legacyField, '');
+                this._setOverride(entityId, field, displayValues[displayRow.selected] ?? '');
+            });
+            row.add_row(displayRow);
 
             const prefs = this;
             const ctx = {

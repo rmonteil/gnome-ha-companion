@@ -65,8 +65,8 @@ permet de piloter les entités depuis un menu.
 - **Préférences libadwaita** : connexion (avec test), réseaux du domicile
   (bouton « Ajouter comme réseau du domicile »), choix et ordre des entités,
   nom et icône personnalisés par entité (avec un sélecteur d’icônes ou une
-  image), affichage de l’icône réglable par entité et séparément pour la barre
-  et le menu, position dans la barre, décimales…
+  image), icône et texte, icône seule ou texte seul, par entité et séparément
+  pour la barre et le menu, position dans la barre, décimales…
 - **Icônes de Home Assistant** : les icônes Material Design (`mdi:…`) sont
   incluses. L’icône définie pour une entité dans Home Assistant est utilisée
   dans la barre et le menu, et le sélecteur d’icônes des préférences propose
