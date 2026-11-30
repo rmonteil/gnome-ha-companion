@@ -100,6 +100,10 @@
       <default>''</default>
       <summary>Registration returned by Home Assistant (JSON)</summary>
     </key>
+    <key name="show-assist" type="b">
+      <default>true</default>
+      <summary>Show the Assist entry in the menu</summary>
+    </key>
     <key name="effect-preview" type="s">
       <default>''</default>
       <summary>Plays the effect of an entity (set by the preferences)</summary>
