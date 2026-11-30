@@ -17,6 +17,9 @@ import {
 } from './lib/conditions.js';
 import {isValidColor} from './lib/colors.js';
 import {
+    CLICK_FIELDS, CLICK_TARGETS, CLICK_TYPES, getClickAction, isValidClickUrl,
+} from './lib/clickActions.js';
+import {
     DEFAULT_EFFECT_COLOR, DEFAULT_EFFECT_DURATION, EFFECTS, MAX_EFFECT_DURATION,
 } from './lib/effects.js';
 import {fmt, getEntityName} from './lib/entities.js';
@@ -620,6 +623,182 @@ export function addStateLabelRows(ctx, group, entityId) {
 }
 
 // =========================================================================
+// =========================================================================
+// Action on click
+// =========================================================================
+
+function clickTypeLabels(place) {
+    return {
+        default: place === 'panel' ? _('Open the menu (default)')
+            : _('Default (toggle, run or show the history)'),
+        none: _('Nothing'),
+        toggle: _('Toggle the entity'),
+        history: _('Show its history in Home Assistant'),
+        url: _('Open a page'),
+        action: _('Run an action'),
+    };
+}
+
+/** One line describing the click action of an entity in a place. */
+export function clickActionSummary(override, place) {
+    const action = getClickAction(override, place);
+    if (!action)
+        return clickTypeLabels(place).default;
+    if (action.type === 'url' && action.url)
+        return fmt(_('Open %s'), action.url);
+    if (action.type === 'action' && action.action)
+        return action.action;
+    return clickTypeLabels(place)[action.type];
+}
+
+/**
+ * Rows editing what a click on an entity does in the top bar ('panel') or
+ * the menu ('menu'), in a preferences group.
+ *
+ * @param {object} ctx {getOverrides, setOverride, states}
+ * @param {Adw.PreferencesGroup} group
+ * @param {string} entityId
+ * @param {string} place 'panel' or 'menu'
+ */
+export function addClickActionRows(ctx, group, entityId, place) {
+    group.title = place === 'panel' ? _('Click in the top bar') : _('Click in the menu');
+    group.description = place === 'panel'
+        ? _('What a click on the entity in the top bar does. Other clicks open the menu.')
+        : _('What a click on the entity in the menu does.');
+
+    const field = CLICK_FIELDS[place];
+    const stored = getClickAction(ctx.getOverrides()[entityId], place);
+    const action = {
+        type: stored?.type ?? 'default',
+        url: stored?.url ?? '',
+        action: stored?.action ?? '',
+        target: stored?.target ?? 'self',
+        entity: stored?.entity ?? '',
+        data: stored?.data ?? {},
+    };
+    const save = () => {
+        if (action.type === 'default') {
+            ctx.setOverride(entityId, field, null);
+            return;
+        }
+        const out = {type: action.type};
+        if (action.type === 'url')
+            out.url = action.url;
+        if (action.type === 'action') {
+            Object.assign(out, {action: action.action, target: action.target});
+            if (action.target === 'other')
+                out.entity = action.entity;
+            if (Object.keys(action.data).length)
+                out.data = action.data;
+        }
+        ctx.setOverride(entityId, field, out);
+    };
+
+    const labels = clickTypeLabels(place);
+    const typeRow = new Adw.ComboRow({
+        title: _('On click'),
+        model: Gtk.StringList.new(CLICK_TYPES.map(t => labels[t])),
+        selected: Math.max(0, CLICK_TYPES.indexOf(action.type)),
+    });
+    group.add(typeRow);
+
+    const urlRow = new Adw.EntryRow({
+        title: _('Page (for example /lovelace/energy) or URL'),
+        text: action.url,
+        show_apply_button: true,
+    });
+    const checkUrl = () => {
+        if (!urlRow.text.trim() || isValidClickUrl(urlRow.text.trim()))
+            urlRow.remove_css_class('error');
+        else
+            urlRow.add_css_class('error');
+    };
+    urlRow.connect('changed', checkUrl);
+    urlRow.connect('apply', () => {
+        action.url = urlRow.text.trim();
+        save();
+    });
+    checkUrl();
+    group.add(urlRow);
+
+    const actionRow = new Adw.EntryRow({
+        title: _('Action (for example input_number.set_value or light.turn_on)'),
+        text: action.action,
+        show_apply_button: true,
+    });
+    actionRow.connect('apply', () => {
+        action.action = actionRow.text.trim();
+        save();
+    });
+    group.add(actionRow);
+
+    const targetRow = new Adw.ComboRow({
+        title: _('Applies to'),
+        model: Gtk.StringList.new([_('This entity'), _('Another entity'), _('No entity')]),
+        selected: Math.max(0, CLICK_TARGETS.indexOf(action.target)),
+    });
+    group.add(targetRow);
+
+    const entityRow = new Adw.EntryRow({
+        title: _('Entity'),
+        text: action.entity,
+        show_apply_button: true,
+    });
+    entityRow.connect('apply', () => {
+        action.entity = entityRow.text.trim();
+        save();
+    });
+    group.add(entityRow);
+
+    const dataRow = new Adw.EntryRow({
+        title: _('Data (JSON, for example {"value": 20})'),
+        text: Object.keys(action.data).length ? JSON.stringify(action.data) : '',
+        show_apply_button: true,
+    });
+    const parseData = () => {
+        const text = dataRow.text.trim();
+        if (!text)
+            return {};
+        try {
+            const value = JSON.parse(text);
+            return value && typeof value === 'object' && !Array.isArray(value) ? value : null;
+        } catch {
+            return null;
+        }
+    };
+    dataRow.connect('changed', () => {
+        if (parseData())
+            dataRow.remove_css_class('error');
+        else
+            dataRow.add_css_class('error');
+    });
+    dataRow.connect('apply', () => {
+        const data = parseData();
+        if (!data)
+            return;
+        action.data = data;
+        save();
+    });
+    group.add(dataRow);
+
+    const update = () => {
+        urlRow.visible = action.type === 'url';
+        actionRow.visible = targetRow.visible = dataRow.visible = action.type === 'action';
+        entityRow.visible = action.type === 'action' && action.target === 'other';
+    };
+    typeRow.connect('notify::selected', () => {
+        action.type = CLICK_TYPES[typeRow.selected] ?? 'default';
+        update();
+        save();
+    });
+    targetRow.connect('notify::selected', () => {
+        action.target = CLICK_TARGETS[targetRow.selected] ?? 'self';
+        update();
+        save();
+    });
+    update();
+}
+
 // =========================================================================
 // Background effects depending on the new value
 // =========================================================================

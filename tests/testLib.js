@@ -33,6 +33,7 @@ import {
     DEFAULT_EFFECT_DURATION, EFFECTS, EFFECT_PRESETS, effectAlpha, getEffect, getEffectRules, hasEffect, paintEffect, rotateHue,
 } from '../lib/effects.js';
 import {MjpegParser} from '../lib/mjpeg.js';
+import {getClickAction, isValidClickUrl, resolveClick} from '../lib/clickActions.js';
 import {
     SHORTCUT_SLOTS, firstFreeSlot, isActionComplete, parseActionData, parseShortcutActions,
     serviceCall, slotKey,
@@ -407,6 +408,28 @@ function assistTests() {
         pipelineError = [e.code, e.message];
     }
     eq('pipeline error', pipelineError, ['intent-failed', 'Boom']);
+}
+
+function clickTests() {
+    const o = {
+        panelClick: {type: 'url', url: '/lovelace/energy'},
+        menuClick: {type: 'action', action: 'input_number.set_value', data: {value: 20}},
+    };
+    eq('default click', getClickAction({}, 'panel'), null);
+    eq('default type', getClickAction({panelClick: {type: 'default'}}, 'panel'), null);
+    eq('unknown type', getClickAction({panelClick: {type: 'x'}}, 'panel'), null);
+    eq('open a page', resolveClick(getClickAction(o, 'panel'), 'sensor.p'), {kind: 'open', url: '/lovelace/energy'});
+    eq('action on this entity', resolveClick(getClickAction(o, 'menu'), 'input_number.t'),
+        {kind: 'call', domain: 'input_number', service: 'set_value', entityId: 'input_number.t', data: {value: 20}});
+    eq('action on another entity', resolveClick({type: 'action', action: 'light.turn_on', target: 'other', entity: 'light.a'}, 'sensor.p').entityId, 'light.a');
+    eq('action on no entity', resolveClick({type: 'action', action: 'script.leave', target: 'none'}, 'sensor.p').entityId, null);
+    eq('incomplete action does nothing', resolveClick({type: 'action', action: 'script'}, 'sensor.p'), {kind: 'none'});
+    eq('bad url does nothing', resolveClick({type: 'url', url: 'energy'}, 'sensor.p'), {kind: 'none'});
+    eq('toggle', resolveClick({type: 'toggle'}, 'light.a').service, 'toggle');
+    eq('history', resolveClick({type: 'history'}, 'sensor.a b').url, '/history?entity_id=sensor.a%20b');
+    eq('none', resolveClick({type: 'none'}, 'x'), {kind: 'none'});
+    eq('default', resolveClick(null, 'x'), {kind: 'default'});
+    check('urls', isValidClickUrl('/a') && isValidClickUrl('https://x.org/y') && !isValidClickUrl('a') && !isValidClickUrl('javascript:x'));
 }
 
 function shortcutTests() {
@@ -882,6 +905,7 @@ treeTests();
 mjpegTests();
 displayTimeTests();
 shortcutTests();
+clickTests();
 assistTests();
 entityListTests();
 effectTests();
