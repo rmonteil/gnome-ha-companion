@@ -25,7 +25,7 @@ import {
 } from './lib/conditions.js';
 import {colorStyle, getEntityColors} from './lib/colors.js';
 import {MjpegParser} from './lib/mjpeg.js';
-import {getEffect, paintEffect} from './lib/effects.js';
+import {getEffect, hasEffect, paintEffect} from './lib/effects.js';
 import {isNumericEntity, paintSparkline, parseHistory} from './lib/history.js';
 import {AssistErrorCode, Conversation} from './lib/assist.js';
 import {
@@ -910,7 +910,7 @@ class PanelEntity extends St.Widget {
         applyColors(indicator, this._entityId, 'panel', this._icon, [this._label]);
 
         // Room around the content for the background of the effect.
-        if (getEffect(overrides[this._entityId]))
+        if (hasEffect(overrides[this._entityId]))
             this._box.add_style_class_name('ha-companion-panel-entity-effect');
         else
             this._box.remove_style_class_name('ha-companion-panel-entity-effect');
@@ -924,7 +924,9 @@ class PanelEntity extends St.Widget {
 
     /** Plays the background effect of the entity, if it has one. */
     playEffect() {
-        const effect = getEffect(this._indicator.overrides[this._entityId]);
+        // The rules depend on the new value.
+        const effect = getEffect(this._indicator.overrides[this._entityId], this._entityId,
+            id => this._indicator.getEntity(id));
         if (!effect)
             return;
         this.stopEffect();

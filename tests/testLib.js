@@ -28,7 +28,7 @@ import {
 import {historyCommand, isNumericEntity, paintSparkline, parseHistory} from '../lib/history.js';
 import {getEntityColors} from '../lib/colors.js';
 import {
-    DEFAULT_EFFECT_DURATION, EFFECTS, EFFECT_PRESETS, effectAlpha, getEffect, paintEffect, rotateHue,
+    DEFAULT_EFFECT_DURATION, EFFECTS, EFFECT_PRESETS, effectAlpha, getEffect, getEffectRules, hasEffect, paintEffect, rotateHue,
 } from '../lib/effects.js';
 import {MjpegParser} from '../lib/mjpeg.js';
 import {
@@ -462,6 +462,24 @@ function effectTests() {
     eq('effect color and duration', getEffect({changeEffect: 'comet', effectColor: '#ff0000', effectDuration: 0}),
         {type: 'comet', rgb: [1, 0, 0], duration: 0});
     check('bad duration', getEffect({changeEffect: 'hue', effectDuration: -3}).duration === DEFAULT_EFFECT_DURATION);
+    // Effects by value: first rule met, else the base effect.
+    const byValue = {
+        changeEffect: 'static',
+        effectRules: [
+            {op: 'gt', value: '25', changeEffect: 'blink', effectColor: '#ff0000', effectDuration: 0},
+            {op: 'eq', value: 'unavailable,unknown', changeEffect: ''},
+            {op: 'eq', value: '20', changeEffect: 'bogus'},
+        ],
+    };
+    const temp = value => id => (id === 'sensor.t' ? {state: value} : undefined);
+    eq('rule met', getEffect(byValue, 'sensor.t', temp('30')), {type: 'blink', rgb: [1, 0, 0], duration: 0});
+    eq('rule with no effect', getEffect(byValue, 'sensor.t', temp('unknown')), null);
+    eq('no rule met: base effect', getEffect(byValue, 'sensor.t', temp('20'))?.type, 'static');
+    eq('without entity: base effect', getEffect(byValue)?.type, 'static');
+    eq('invalid rules dropped', getEffectRules(byValue).length, 2);
+    check('has effect', hasEffect(byValue) && hasEffect({effectRules: [{op: 'eq', value: 'on', changeEffect: 'comet'}]}) &&
+        !hasEffect({effectRules: [{op: 'eq', value: 'on', changeEffect: ''}]}) && !hasEffect({}));
+    eq('rules only, no rule met', getEffect({effectRules: byValue.effectRules}, 'sensor.t', temp('10')), null);
     for (const type of EFFECTS) {
         const values = [0, 0.1, 0.3, 0.6, 1.1, 2.0].map(t => effectAlpha(type, t));
         check(`alpha in range: ${type}`, values.every(a => a >= 0 && a <= 1), values.join(' '));
