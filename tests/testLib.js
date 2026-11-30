@@ -15,6 +15,7 @@ import {
 } from '../lib/entityList.js';
 import Cairo from 'cairo';
 import {exportConfig, importConfig} from '../lib/configFile.js';
+import {historyCommand, isNumericEntity, paintSparkline, parseHistory} from '../lib/history.js';
 import {getEntityColors} from '../lib/colors.js';
 import {
     DEFAULT_EFFECT_DURATION, EFFECTS, EFFECT_PRESETS, effectAlpha, getEffect, paintEffect, rotateHue,
@@ -210,6 +211,11 @@ async function clientTests() {
     }
     eq('camera 404', cameraError, 'HTTP 404');
 
+    // History
+    const history = await client.fetchHistory(['sensor.living_room_temperature', 'light.kitchen'], 24);
+    check('history fetched', parseHistory(history, 'sensor.living_room_temperature').length === 48);
+    check('no history for a light', parseHistory(history, 'light.kitchen').length === 0);
+
     // Waiting helper
     const c2 = new HAClient({autoReconnect: false, subscribe: false});
     c2.configure({url: fake.url, token: TOKEN});
@@ -396,6 +402,26 @@ function configFileTests() {
     check('foreign file refused', failed);
 }
 
+function historyTests() {
+    check('numeric sensor', isNumericEntity('sensor.t', {state: '21.5'}));
+    check('text sensor', !isNumericEntity('sensor.t', {state: 'abc'}) && !isNumericEntity('sensor.t', {state: ''}));
+    check('light not numeric', !isNumericEntity('light.x', {state: '1'}));
+    eq('parse compressed', parseHistory({'sensor.t': [{s: '2', lu: 20}, {s: '1', lu: 10, lc: 10},
+        {s: 'unavailable', lu: 30}]}, 'sensor.t'), [{t: 10, v: 1}, {t: 20, v: 2}]);
+    eq('parse long form', parseHistory({'sensor.t': [{state: '3', last_updated: '1970-01-01T00:00:05Z'}]}, 'sensor.t'),
+        [{t: 5, v: 3}]);
+    eq('parse missing', parseHistory({}, 'sensor.t'), []);
+    const command = historyCommand(['sensor.t'], 24, Date.parse('2026-11-30T12:00:00Z'));
+    eq('history command', [command.type, command.start_time, command.minimal_response],
+        ['history/history_during_period', '2026-11-29T12:00:00.000Z', true]);
+    const surface = new Cairo.ImageSurface(Cairo.Format.ARGB32, 72, 22);
+    const cr = new Cairo.Context(surface);
+    paintSparkline(cr, 72, 22, [{t: 0, v: 1}, {t: 50, v: 3}, {t: 80, v: 3}], 0, 100, [1, 1, 1]);
+    paintSparkline(cr, 72, 22, [{t: 0, v: 1}, {t: 50, v: 1}], 0, 100, [1, 1, 1]);
+    cr.$dispose();
+    check('sparkline painted', true);
+}
+
 function mjpegTests() {
     const jpeg = n => [0xFF, 0xD8, n, 0xFF, 0x00, n, 0xFF, 0xD9];
     const enc = t => [...new TextEncoder().encode(t)];
@@ -459,6 +485,7 @@ displayTimeTests();
 entityListTests();
 effectTests();
 configFileTests();
+historyTests();
 mdiTests();
 clientTests().catch(e => {
     failures++;

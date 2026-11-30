@@ -20,6 +20,8 @@ controls entities from a menu.
   state ("Open", "Detected", "Locked"…) and, optionally, when they last
   changed. An optional submenu lists **all** the entities of Home Assistant by
   domain.
+- **History graphs**: next to the numeric sensors of the menu, a small graph
+  of the last 24 hours (adjustable, from the history of Home Assistant).
 - **Actions**: turn lights, switches, fans and automations on or off; lock or
   unlock; open or close covers; run scenes and scripts; press buttons.
   Clicking a sensor opens its history in Home Assistant.
@@ -183,6 +185,7 @@ and translated in `po/`.
 | `lib/configFile.js` | Export and import of the settings |
 | `lib/effects.js` | Background effects of the top bar |
 | `lib/entityList.js` | List of entities of the preferences, and migration |
+| `lib/history.js` | History graphs of the menu |
 | `lib/mdi.js` | Material Design icons (`mdi:`) |
 | `lib/mjpeg.js` | MJPEG video stream of the cameras |
 
