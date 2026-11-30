@@ -91,9 +91,33 @@ export default class HACompanionExtension extends Extension {
             notifier: this._notifier,
             getConnectionInfo: () => this._connectionInfo,
         });
-        Main.panel.addToStatusArea(this.uuid, this._indicator,
-            this._settings.get_int('panel-index'),
-            this._settings.get_string('panel-position'));
+        const position = this._settings.get_string('panel-position');
+        Main.panel.addToStatusArea(this.uuid, this._indicator, 0, position);
+        this._placeIndicator();
+    }
+
+    /**
+     * Moves the indicator to its place among the visible indicators of its
+     * box. Many indicators of the top bar are hidden most of the time (screen
+     * sharing, accessibility…), so a raw index would often change nothing.
+     */
+    _placeIndicator() {
+        const box = {
+            left: Main.panel._leftBox,
+            center: Main.panel._centerBox,
+            right: Main.panel._rightBox,
+        }[this._settings.get_string('panel-position')];
+        const container = this._indicator?.container;
+        if (!box || container?.get_parent() !== box)
+            return;
+        // The containers stay visible when their indicator hides itself.
+        const others = box.get_children().filter(c => c !== container &&
+            c.visible && c.get_children().some(child => child.visible));
+        const target = others[this._settings.get_int('panel-index')];
+        if (target)
+            box.set_child_below_sibling(container, target);
+        else
+            box.set_child_above_sibling(container, others.at(-1) ?? null);
     }
 
     async _loadToken() {

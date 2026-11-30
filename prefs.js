@@ -9,6 +9,7 @@ import Gtk from 'gi://Gtk';
 
 import {ExtensionPreferences, gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
+import {pickIcon} from './iconPicker.js';
 import {HAClient} from './lib/haClient.js';
 import {NetworkMonitor, UrlLocation, resolveUrl} from './lib/network.js';
 import {keyringAvailable, lookupToken, storeToken} from './lib/tokenStore.js';
@@ -395,6 +396,7 @@ export default class HACompanionPreferences extends ExtensionPreferences {
         });
         page.add(this._panelGroup);
         this._panelRows = [];
+        this._panelGroup.set_header_suffix(this._makeAddButton());
 
         this._menuGroup = new Adw.PreferencesGroup({
             title: _('Menu'),
@@ -402,6 +404,7 @@ export default class HACompanionPreferences extends ExtensionPreferences {
         });
         page.add(this._menuGroup);
         this._menuRows = [];
+        this._menuGroup.set_header_suffix(this._makeAddButton());
 
         const options = new Adw.PreferencesGroup({title: _('Options')});
         page.add(options);
@@ -430,15 +433,13 @@ export default class HACompanionPreferences extends ExtensionPreferences {
         s.bind('relay-notifications', notificationsRow, 'active', Gio.SettingsBindFlags.DEFAULT);
         options.add(notificationsRow);
 
-        // --- Search -----------------------------------------------------
+        // --- Search (shown in the "Add Entities" window) -----------------
         this._searchGroup = new Adw.PreferencesGroup({
-            title: _('Add Entities'),
-            description: _('Entities are loaded from Home Assistant'),
+            description: _('Entities are loaded from Home Assistant. Use the Top Bar and Menu buttons to show or hide an entity.'),
         });
         const reloadButton = makeButton('view-refresh-symbolic', _('Reload entities'),
             () => this._loadEntities());
         this._searchGroup.set_header_suffix(reloadButton);
-        page.add(this._searchGroup);
 
         this._searchEntry = new Gtk.SearchEntry({
             placeholder_text: _('Search by name or entity id'),
@@ -473,6 +474,45 @@ export default class HACompanionPreferences extends ExtensionPreferences {
         page.connect('destroy', () => ids.forEach(id => s.disconnect(id)));
 
         return page;
+    }
+
+    _makeAddButton() {
+        const content = new Adw.ButtonContent({
+            icon_name: 'list-add-symbolic',
+            label: _('Add Entities'),
+        });
+        const button = new Gtk.Button({
+            child: content,
+            valign: Gtk.Align.CENTER,
+            css_classes: ['flat'],
+        });
+        button.connect('clicked', () => this._showAddWindow());
+        return button;
+    }
+
+    /** Window to search the entities and add them to the top bar or menu. */
+    _showAddWindow() {
+        if (!this._addWindow) {
+            const page = new Adw.PreferencesPage();
+            page.add(this._searchGroup);
+            const view = new Adw.ToolbarView({content: page});
+            view.add_top_bar(new Adw.HeaderBar());
+            this._addWindow = new Adw.Window({
+                title: _('Add Entities'),
+                modal: true,
+                transient_for: this._window,
+                hide_on_close: true,
+                default_width: 640,
+                default_height: 720,
+                content: view,
+            });
+            this._window.connect('close-request', () => {
+                this._addWindow.destroy();
+                return false;
+            });
+        }
+        this._addWindow.present();
+        this._searchEntry.grab_focus();
     }
 
     async _loadEntities({silent = false} = {}) {
@@ -550,9 +590,12 @@ export default class HACompanionPreferences extends ExtensionPreferences {
 
         if (ids.length === 0) {
             const row = new Adw.ActionRow({
-                title: escape(_('No entities yet, add some below')),
-                css_classes: ['dim-label'],
+                title: escape(_('No entities yet')),
+                subtitle: escape(_('Click “Add Entities” to choose some')),
+                activatable: true,
             });
+            row.add_suffix(new Gtk.Image({icon_name: 'list-add-symbolic'}));
+            row.connect('activated', () => this._showAddWindow());
             group.add(row);
             this[rowsField].push(row);
             return;
@@ -572,7 +615,8 @@ export default class HACompanionPreferences extends ExtensionPreferences {
                 title: escape(name),
                 subtitle: name === entityId ? '' : escape(entityId),
             });
-            row.add_prefix(new Gtk.Image({gicon: getEntityIcon(entityId, state, overrides)}));
+            const preview = new Gtk.Image({gicon: getEntityIcon(entityId, state, overrides)});
+            row.add_prefix(preview);
 
             const up = makeButton('go-up-symbolic', _('Move up'), () => move(index, index - 1));
             up.sensitive = index > 0;
@@ -603,8 +647,33 @@ export default class HACompanionPreferences extends ExtensionPreferences {
                 text: overrides[entityId]?.icon ?? '',
                 show_apply_button: true,
             });
-            iconRow.connect('apply', () => this._setOverride(entityId, 'icon', iconRow.text));
+            const applyIcon = value => {
+                iconRow.text = value;
+                this._setOverride(entityId, 'icon', value);
+                preview.gicon = getEntityIcon(entityId, state, this._getOverrides());
+            };
+            iconRow.connect('apply', () => applyIcon(iconRow.text));
+            const resetIcon = makeButton('edit-clear-symbolic', _('Default icon'),
+                () => applyIcon(''));
+            const chooseIcon = makeButton('view-app-grid-symbolic', _('Choose an icon'),
+                () => pickIcon(this._window, iconRow.text.trim(), applyIcon));
+            iconRow.add_suffix(resetIcon);
+            iconRow.add_suffix(chooseIcon);
             row.add_row(iconRow);
+
+            const inPanel = key === 'panel-entities';
+            const field = inPanel ? 'panelIcon' : 'menuIcon';
+            const showValues = ['', 'show', 'hide'];
+            const showIconRow = new Adw.ComboRow({
+                title: inPanel ? _('Icon in the top bar') : _('Icon in the menu'),
+                model: Gtk.StringList.new([
+                    _('Default (Appearance tab)'), _('Show'), _('Hide'),
+                ]),
+                selected: Math.max(0, showValues.indexOf(overrides[entityId]?.[field] ?? '')),
+            });
+            showIconRow.connect('notify::selected', () =>
+                this._setOverride(entityId, field, showValues[showIconRow.selected] ?? ''));
+            row.add_row(showIconRow);
 
             this._addConditionRows(row, entityId);
 
@@ -878,7 +947,7 @@ export default class HACompanionPreferences extends ExtensionPreferences {
 
         const indexRow = new Adw.SpinRow({
             title: _('Order'),
-            subtitle: _('0 places the indicator first in its area'),
+            subtitle: _('Place among the visible indicators of the area, 0 is the first one'),
             adjustment: new Gtk.Adjustment({lower: 0, upper: 20, step_increment: 1}),
         });
         s.bind('panel-index', indexRow, 'value', Gio.SettingsBindFlags.DEFAULT);
@@ -891,7 +960,10 @@ export default class HACompanionPreferences extends ExtensionPreferences {
         s.bind('show-panel-icon', iconRow, 'active', Gio.SettingsBindFlags.DEFAULT);
         panel.add(iconRow);
 
-        const entityIconsRow = new Adw.SwitchRow({title: _('Show entity icons')});
+        const entityIconsRow = new Adw.SwitchRow({
+            title: _('Show entity icons'),
+            subtitle: _('Can be changed for each entity in the Entities tab'),
+        });
         s.bind('show-entity-icons', entityIconsRow, 'active', Gio.SettingsBindFlags.DEFAULT);
         panel.add(entityIconsRow);
 
@@ -927,6 +999,13 @@ export default class HACompanionPreferences extends ExtensionPreferences {
         });
         bindCombo(s, 'menu-group-by', groupRow, ['none', 'domain', 'area']);
         menu.add(groupRow);
+
+        const menuIconsRow = new Adw.SwitchRow({
+            title: _('Show entity icons'),
+            subtitle: _('Can be changed for each entity in the Entities tab'),
+        });
+        s.bind('show-menu-entity-icons', menuIconsRow, 'active', Gio.SettingsBindFlags.DEFAULT);
+        menu.add(menuIconsRow);
 
         const lastChangedRow = new Adw.SwitchRow({
             title: _('Show when entities last changed'),
