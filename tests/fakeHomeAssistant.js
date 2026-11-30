@@ -22,6 +22,9 @@ export function createStates() {
         'switch.coffee': {s: 'on', a: {friendly_name: 'Machine à café'}, lc: now},
         'binary_sensor.front_door': {s: 'off', a: {friendly_name: 'Porte d’entrée', device_class: 'door'}, lc: now},
         'scene.movie': {s: '2026-11-29T20:00:00+00:00', a: {friendly_name: 'Soirée film'}, lc: now},
+        'light.living_room': {s: 'on', a: {friendly_name: 'Lampe salon', brightness: 128, supported_color_modes: ['brightness']}, lc: now},
+        'media_player.living_room': {s: 'playing', a: {friendly_name: 'Enceinte salon', volume_level: 0.35, media_title: 'Radio'}, lc: now},
+        'climate.living_room': {s: 'heat', a: {friendly_name: 'Thermostat', current_temperature: 20.5, temperature: 21, min_temp: 7, max_temp: 30, target_temp_step: 0.5}, lc: now},
         'lock.front': {s: 'locked', a: {friendly_name: 'Serrure entrée'}, lc: now},
         'binary_sensor.entrance_motion': {s: 'off', a: {friendly_name: 'Mouvement entrée', device_class: 'motion'}, lc: now},
         'camera.entrance': {s: 'idle', a: {friendly_name: 'Caméra entrée'}, lc: now},
@@ -55,6 +58,16 @@ export class FakeHomeAssistant {
             msg.set_response('text/plain', Soup.MemoryUse.COPY, new TextEncoder().encode('ok'));
         });
         this.cameraRequests = 0;
+        // Test helper: /__test/notify?title=…&message=…
+        this.server.add_handler('/__test/notify', (_server, msg, _path, query) => {
+            this.addNotification(query.title ?? '', query.message ?? '');
+            msg.set_status(200, null);
+            msg.set_response('text/plain', Soup.MemoryUse.COPY, new TextEncoder().encode('ok'));
+        });
+        this.notifications = {
+            welcome: {notification_id: 'welcome', title: 'Bienvenue', message: 'Configuration terminée', created_at: new Date().toISOString()},
+        };
+        this._notificationSubs = new Map(); // connection -> id
         this.server.listen_local(port, Soup.ServerListenOptions.IPV4_ONLY);
         this.port = GLib.Uri.parse(this.server.get_uris()[0].to_string(), GLib.UriFlags.NONE).get_port();
         if (autoChange) {
@@ -81,6 +94,7 @@ export class FakeHomeAssistant {
         this._subs.set(connection, []);
         let authed = false;
         connection.connect('closed', () => {
+            this._notificationSubs?.delete(connection);
             this.connections.delete(connection);
             this._subs.delete(connection);
         });
@@ -124,6 +138,28 @@ export class FakeHomeAssistant {
             this._send(connection, {id: m.id, type: 'event', event: {a}});
             break;
         }
+        case 'config/area_registry/list':
+            ok([{area_id: 'salon', name: 'Salon'}, {area_id: 'cuisine', name: 'Cuisine'}, {area_id: 'entree', name: 'Entrée'}]);
+            break;
+        case 'config/device_registry/list':
+            ok([{id: 'dev-camera', area_id: 'entree'}, {id: 'dev-motion', area_id: 'entree'}]);
+            break;
+        case 'config/entity_registry/list_for_display':
+            ok({entity_categories: {}, entities: [
+                {ei: 'sensor.living_room_temperature', ai: 'salon'},
+                {ei: 'sensor.humidity', ai: 'salon'},
+                {ei: 'light.kitchen', ai: 'cuisine'},
+                {ei: 'switch.coffee', ai: 'cuisine'},
+                {ei: 'camera.entrance', di: 'dev-camera'},
+                {ei: 'binary_sensor.entrance_motion', di: 'dev-motion'},
+                {ei: 'lock.front'},
+            ]});
+            break;
+        case 'persistent_notification/subscribe':
+            this._notificationSubs.set(connection, m.id);
+            ok(null);
+            this._send(connection, {id: m.id, type: 'event', event: {type: 'current', notifications: this.notifications}});
+            break;
         case 'unsubscribe_events': {
             const subs = this._subs.get(connection);
             this._subs.set(connection, subs.filter(s => s.id !== m.subscription));
@@ -143,6 +179,18 @@ export class FakeHomeAssistant {
                     this.setState(id, 'locked');
                 else if (m.service === 'unlock')
                     this.setState(id, 'unlocked');
+                else if (m.service === 'turn_on' && m.service_data?.brightness_pct !== undefined)
+                    this.setState(id, 'on', {brightness: Math.round(m.service_data.brightness_pct * 2.55)});
+                else if (m.service === 'volume_set')
+                    this.setState(id, s.s, {volume_level: m.service_data.volume_level});
+                else if (m.service === 'set_temperature')
+                    this.setState(id, s.s, {temperature: m.service_data.temperature});
+            }
+            if (m.domain === 'persistent_notification' && m.service === 'dismiss') {
+                const nid = m.service_data?.notification_id;
+                const removed = {[nid]: this.notifications[nid]};
+                delete this.notifications[nid];
+                this._broadcastNotifications('removed', removed);
             }
             ok({context: {id: 'y'}});
             break;
@@ -183,6 +231,17 @@ export class FakeHomeAssistant {
         const [, buffer] = image.save_to_bufferv('jpeg', [], []);
         msg.set_status(200, null);
         msg.set_response('image/jpeg', Soup.MemoryUse.COPY, buffer);
+    }
+
+    addNotification(title, message) {
+        const id = `n${Date.now()}`;
+        this.notifications[id] = {notification_id: id, title, message, created_at: new Date().toISOString()};
+        this._broadcastNotifications('added', {[id]: this.notifications[id]});
+    }
+
+    _broadcastNotifications(type, notifications) {
+        for (const [connection, id] of this._notificationSubs)
+            this._send(connection, {id, type: 'event', event: {type, notifications}});
     }
 
     setState(id, state, attributes = null) {

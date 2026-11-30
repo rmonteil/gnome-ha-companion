@@ -417,6 +417,18 @@ export default class HACompanionPreferences extends ExtensionPreferences {
         });
         s.bind('show-all-entities', allRow, 'active', Gio.SettingsBindFlags.DEFAULT);
         options.add(allRow);
+        const richRow = new Adw.SwitchRow({
+            title: _('Rich controls'),
+            subtitle: _('Sliders for brightness, volume, cover position and numbers, buttons for thermostats'),
+        });
+        s.bind('show-rich-controls', richRow, 'active', Gio.SettingsBindFlags.DEFAULT);
+        options.add(richRow);
+        const notificationsRow = new Adw.SwitchRow({
+            title: _('Home Assistant notifications'),
+            subtitle: _('Show new Home Assistant notifications on the desktop and list them in the menu'),
+        });
+        s.bind('relay-notifications', notificationsRow, 'active', Gio.SettingsBindFlags.DEFAULT);
+        options.add(notificationsRow);
 
         // --- Search -----------------------------------------------------
         this._searchGroup = new Adw.PreferencesGroup({
@@ -909,8 +921,11 @@ export default class HACompanionPreferences extends ExtensionPreferences {
         const menu = new Adw.PreferencesGroup({title: _('Menu')});
         page.add(menu);
 
-        const groupRow = new Adw.SwitchRow({title: _('Group entities by domain')});
-        s.bind('menu-group-by-domain', groupRow, 'active', Gio.SettingsBindFlags.DEFAULT);
+        const groupRow = new Adw.ComboRow({
+            title: _('Group entities'),
+            model: Gtk.StringList.new([_('No grouping'), _('By domain'), _('By area (room)')]),
+        });
+        bindCombo(s, 'menu-group-by', groupRow, ['none', 'domain', 'area']);
         menu.add(groupRow);
 
         const lastChangedRow = new Adw.SwitchRow({
