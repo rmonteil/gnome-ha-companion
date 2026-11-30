@@ -196,6 +196,9 @@ make pot    # updates po/*.pot and po/*.po
 make pack   # builds build/ha-companion@rmonteil.github.io.shell-extension.zip
 ```
 
+To publish a new version on extensions.gnome.org, see
+[docs/PUBLISHING.md](docs/PUBLISHING.md).
+
 A fake Home Assistant server is included to try the extension without a real
 installation:
 
