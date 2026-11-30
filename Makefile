@@ -3,7 +3,7 @@
 UUID := ha-companion@rmonteil.github.io
 DOMAIN := $(UUID)
 BUILD_DIR := build
-SOURCES := extension.js indicator.js notifier.js prefs.js prefsEditors.js iconPicker.js lib/*.js
+SOURCES := extension.js indicator.js notifier.js prefs.js prefsEditors.js prefsShortcuts.js iconPicker.js lib/*.js
 
 
 .PHONY: all schemas pot pack install uninstall test lint clean
@@ -25,6 +25,7 @@ pack:
 		--extra-source=notifier.js \
 		--extra-source=iconPicker.js \
 		--extra-source=prefsEditors.js \
+		--extra-source=prefsShortcuts.js \
 		--extra-source=lib \
 		--extra-source=icons \
 		--extra-source=LICENSE \

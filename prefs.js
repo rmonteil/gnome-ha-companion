@@ -11,6 +11,7 @@ import Gtk from 'gi://Gtk';
 import {ExtensionPreferences, gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
 import {pickIcon} from './iconPicker.js';
+import {ShortcutsPage} from './prefsShortcuts.js';
 import {
     addColorRows, addConditionRows, addStateLabelRows, colorsSummary, conditionsSummary,
     stateLabelsSummary,
@@ -105,6 +106,16 @@ export default class HACompanionPreferences extends ExtensionPreferences {
         window.add(this._buildConnectionPage());
         window.add(this._buildEntitiesPage());
         window.add(this._buildAppearancePage());
+        const prefs = this;
+        window.add(new ShortcutsPage({
+            settings: this._settings,
+            window,
+            get states() {
+                return prefs._states;
+            },
+            getOverrides: () => this._getOverrides(),
+            pushPage: (title, groups) => this._pushPage(title, groups),
+        }).page);
 
         const networkId = this._network.connect('changed', () => this._updateNetworkRows());
         this._network.init().then(() => this._updateNetworkRows()).catch(logError);
