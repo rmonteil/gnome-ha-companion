@@ -108,8 +108,12 @@ export function attachCompletion(widget, getItems, {multi = false, onPick = null
             list.append(new Gtk.ListBoxRow({child: box, can_focus: false}));
         }
         list.select_row(list.get_row_at_index(0));
+        scrolled.get_vadjustment().value = 0;
         if (!popover.visible)
             popover.popup();
+        else
+            // A shown popover keeps its size: fit it to the new list.
+            popover.present();
     };
 
     list.connect('row-activated', (_list, row) => {
