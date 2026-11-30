@@ -25,6 +25,7 @@ import {
 import {colorStyle, getEntityColors} from './lib/colors.js';
 import {MjpegParser} from './lib/mjpeg.js';
 import {getEffect, paintEffect} from './lib/effects.js';
+import {isNumericEntity, paintSparkline, parseHistory} from './lib/history.js';
 import {
     applyTemplate, fmt, formatEntityState, formatRelativeTime, getDomain,
     getDomainName, getEntityAction, getEntityIcon, getEntityName,
@@ -37,7 +38,7 @@ const APPEARANCE_KEYS = [
     'panel-format',
     'panel-separator', 'decimal-places', 'menu-group-by', 'show-rich-controls',
     'relay-notifications',
-    'menu-show-last-changed', 'camera-refresh-interval', 'camera-width', 'camera-mode',
+    'menu-show-last-changed', 'menu-history-hours', 'camera-refresh-interval', 'camera-width', 'camera-mode',
 ];
 
 /** Applies the colors of an entity to its icon and labels. */
@@ -71,6 +72,16 @@ class EntityMenuItem extends PopupMenu.PopupBaseMenuItem {
         this._textBox = box;
         this.label_actor = this._nameLabel;
 
+        // History graph of numeric sensors.
+        this._history = null;
+        this._graph = new St.DrawingArea({
+            style_class: 'ha-companion-history-graph',
+            y_align: Clutter.ActorAlign.CENTER,
+            visible: false,
+        });
+        this._graph.connect('repaint', area => this._paintGraph(area));
+        this.add_child(this._graph);
+
         this._valueLabel = new St.Label({
             style_class: 'ha-companion-entity-value',
             y_align: Clutter.ActorAlign.CENTER,
@@ -103,6 +114,31 @@ class EntityMenuItem extends PopupMenu.PopupBaseMenuItem {
 
     get entityId() {
         return this._entityId;
+    }
+
+    /**
+     * Shows the history graph.
+     *
+     * @param {{t: number, v: number}[]|null} points
+     * @param {number} start seconds
+     * @param {number} end seconds
+     */
+    setHistory(points, start, end) {
+        this._history = points?.length >= 2 ? {points, start, end} : null;
+        this._graph.visible = this._history !== null;
+        this._graph.queue_repaint();
+    }
+
+    _paintGraph(area) {
+        if (!this._history)
+            return;
+        const cr = area.get_context();
+        const [width, height] = area.get_surface_size();
+        const color = area.get_theme_node().get_foreground_color();
+        const {points, start, end} = this._history;
+        paintSparkline(cr, width, height, points, start, end,
+            [color.red / 255, color.green / 255, color.blue / 255]);
+        cr.$dispose();
     }
 
     update() {
@@ -897,6 +933,7 @@ class HAIndicator extends PanelMenu.Button {
         this.menu.connect('open-state-changed', (_m, open) => {
             if (open) {
                 this._refreshAll();
+                this._loadHistory();
                 // Effects shown until the menu is opened.
                 for (const items of this._panelItems.values()) {
                     items.filter(item => item.effect?.duration === 0)
@@ -1539,6 +1576,47 @@ class HAIndicator extends PanelMenu.Button {
                 if (item instanceof CameraMenuItem)
                     item.setActive(active);
             }
+        }
+    }
+
+    /** Loads the history graphs of the numeric sensors of the menu. */
+    async _loadHistory() {
+        const hours = this._settings.get_int('menu-history-hours');
+        const items = [...this._menuItems.entries()].flatMap(([id, list]) =>
+            list.filter(item => item.setHistory).map(item => [id, item]));
+        if (hours <= 0) {
+            items.forEach(([, item]) => item.setHistory(null));
+            return;
+        }
+        const ids = [...new Set(items.map(([id]) => id)
+            .filter(id => isNumericEntity(id, this.getEntity(id))))];
+        if (ids.length === 0 || !this._client.isConnected)
+            return;
+        // At most once a minute.
+        const key = `${hours}|${ids.join(',')}`;
+        const now = Date.now();
+        if (this._historyCache?.key === key && now - this._historyCache.time < 60000) {
+            this._applyHistory(items, this._historyCache);
+            return;
+        }
+        try {
+            const result = await this._client.fetchHistory(ids, hours);
+            this._historyCache = {key, time: now, result, start: now / 1000 - hours * 3600};
+            this._applyHistory(items, this._historyCache);
+        } catch (e) {
+            console.warn(`[ha-companion] Could not load the history: ${e.message}`);
+        }
+    }
+
+    _applyHistory(items, {result, start}) {
+        const end = Date.now() / 1000;
+        for (const [id, item] of items) {
+            const points = parseHistory(result, id);
+            // The current value lasts until now.
+            const value = Number(this.getEntity(id)?.state);
+            if (points.length && Number.isFinite(value))
+                points.push({t: end, v: value});
+            item.setHistory(points, start, end);
         }
     }
 

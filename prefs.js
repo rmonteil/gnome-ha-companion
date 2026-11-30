@@ -1225,6 +1225,14 @@ export default class HACompanionPreferences extends ExtensionPreferences {
         s.bind('menu-show-last-changed', lastChangedRow, 'active', Gio.SettingsBindFlags.DEFAULT);
         menu.add(lastChangedRow);
 
+        const historyRow = new Adw.SpinRow({
+            title: _('History graphs'),
+            subtitle: _('Hours drawn next to the numeric sensors, 0 to hide the graphs'),
+            adjustment: new Gtk.Adjustment({lower: 0, upper: 168, step_increment: 1, page_increment: 24}),
+        });
+        s.bind('menu-history-hours', historyRow, 'value', Gio.SettingsBindFlags.DEFAULT);
+        menu.add(historyRow);
+
         const cameraModeRow = new Adw.ComboRow({
             title: _('Cameras'),
             subtitle: _('Live video uses the MJPEG stream of Home Assistant while the menu is open'),
