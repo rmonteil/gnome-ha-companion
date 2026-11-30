@@ -509,11 +509,14 @@ export default class HACompanionPreferences extends ExtensionPreferences {
     _setOverride(entityId, field, value) {
         const overrides = this._getOverrides();
         const entry = {...overrides[entityId]};
-        value = value.trim();
-        if (value)
-            entry[field] = value;
-        else
+        if (typeof value === 'string')
+            value = value.trim();
+        const empty = value === '' || value === false || value === null ||
+            (Array.isArray(value) && value.length === 0);
+        if (empty)
             delete entry[field];
+        else
+            entry[field] = value;
         if (Object.keys(entry).length)
             overrides[entityId] = entry;
         else
@@ -591,9 +594,178 @@ export default class HACompanionPreferences extends ExtensionPreferences {
             iconRow.connect('apply', () => this._setOverride(entityId, 'icon', iconRow.text));
             row.add_row(iconRow);
 
+            this._addConditionRows(row, entityId);
+
             group.add(row);
             this[rowsField].push(row);
         });
+    }
+
+    /**
+     * Rows editing the display conditions of an entity, inside its
+     * expander row.
+     */
+    _addConditionRows(expander, entityId) {
+        const override = this._getOverrides()[entityId] ?? {};
+        const conditions = (override.conditions ?? []).map(c => ({...c}));
+        const conditionRows = [];
+        let saveId = 0;
+
+        const save = () => {
+            if (saveId)
+                GLib.source_remove(saveId);
+            // Typing would otherwise resubscribe the extension on every key.
+            saveId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 600, () => {
+                saveId = 0;
+                this._setOverride(entityId, 'conditions',
+                    conditions.filter(c => c.entity.trim()).map(c => ({
+                        entity: c.entity.trim(), op: c.op, value: c.value.trim(),
+                    })));
+                return GLib.SOURCE_REMOVE;
+            });
+        };
+        expander.connect('destroy', () => {
+            if (saveId) {
+                GLib.source_remove(saveId);
+                saveId = 0;
+            }
+        });
+
+        const header = new Adw.ActionRow({
+            title: escape(_('Display conditions')),
+            subtitle: escape(_('Show this entity only while other entities are in a given state, e.g. a camera while motion is detected')),
+        });
+        const addButton = makeButton('list-add-symbolic', _('Add a condition'), () => {
+            const condition = {entity: '', op: 'eq', value: 'on'};
+            conditions.push(condition);
+            insertConditionRow(condition, true);
+            updateOptions();
+        });
+        header.add_suffix(addButton);
+        expander.add_row(header);
+
+        const matchRow = new Adw.ComboRow({
+            title: _('Show when'),
+            model: Gtk.StringList.new([_('All conditions are met'), _('Any condition is met')]),
+            selected: override.match === 'any' ? 1 : 0,
+        });
+        matchRow.connect('notify::selected', () =>
+            this._setOverride(entityId, 'match', matchRow.selected === 1 ? 'any' : ''));
+
+        const notifyRow = new Adw.SwitchRow({
+            title: _('Notify when it appears'),
+            active: Boolean(override.notify),
+        });
+        notifyRow.connect('notify::active', () =>
+            this._setOverride(entityId, 'notify', notifyRow.active));
+
+        const popupRow = new Adw.SwitchRow({
+            title: _('Open the menu when it appears'),
+            subtitle: _('Only for entities shown in the menu'),
+            active: Boolean(override.popup),
+        });
+        popupRow.connect('notify::active', () =>
+            this._setOverride(entityId, 'popup', popupRow.active));
+
+        const operators = ['eq', 'ne', 'gt', 'lt'];
+        const operatorLabels = [_('is'), _('is not'), _('is above'), _('is below')];
+
+        const insertConditionRow = (condition, focus = false) => {
+            const box = new Gtk.Box({
+                spacing: 6,
+                margin_start: 12,
+                margin_end: 12,
+                margin_top: 6,
+                margin_bottom: 6,
+            });
+            const entityEntry = new Gtk.Entry({
+                text: condition.entity,
+                placeholder_text: 'binary_sensor.motion',
+                hexpand: true,
+                tooltip_text: _('Entity id'),
+            });
+            const operator = Gtk.DropDown.new_from_strings(operatorLabels);
+            operator.selected = Math.max(0, operators.indexOf(condition.op));
+            operator.valign = Gtk.Align.CENTER;
+            const valueEntry = new Gtk.Entry({
+                text: condition.value ?? '',
+                placeholder_text: 'on',
+                width_chars: 8,
+                max_width_chars: 10,
+                hexpand: false,
+                tooltip_text: _('State to compare with. Several values can be separated by commas.'),
+            });
+            const hint = new Gtk.Label({
+                xalign: 0,
+                css_classes: ['dim-label', 'caption'],
+                margin_start: 12,
+                margin_bottom: 6,
+                ellipsize: 3, // Pango.EllipsizeMode.END
+            });
+            const updateHint = () => {
+                const id = entityEntry.text.trim();
+                const state = this._states.get(id);
+                if (!id)
+                    hint.label = '';
+                else if (state)
+                    hint.label = fmt(_('%s, currently: %s'), getEntityName(id, state, {}), state.state);
+                else if (this._states.size)
+                    hint.label = _('Unknown entity');
+                else
+                    hint.label = '';
+            };
+            updateHint();
+
+            entityEntry.connect('changed', () => {
+                condition.entity = entityEntry.text;
+                updateHint();
+                save();
+            });
+            operator.connect('notify::selected', () => {
+                condition.op = operators[operator.selected];
+                save();
+            });
+            valueEntry.connect('changed', () => {
+                condition.value = valueEntry.text;
+                save();
+            });
+
+            const container = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL});
+            const listRow = new Gtk.ListBoxRow({activatable: false, child: container});
+            const remove = makeButton('user-trash-symbolic', _('Remove'), () => {
+                conditions.splice(conditions.indexOf(condition), 1);
+                expander.remove(listRow);
+                conditionRows.splice(conditionRows.indexOf(listRow), 1);
+                save();
+                updateOptions();
+            });
+
+            box.append(new Gtk.Label({label: _('If'), css_classes: ['dim-label']}));
+            box.append(entityEntry);
+            box.append(operator);
+            box.append(valueEntry);
+            box.append(remove);
+            container.append(box);
+            container.append(hint);
+
+            // Keep the conditions above the option rows.
+            [matchRow, notifyRow, popupRow].forEach(r => r.get_parent() && expander.remove(r));
+            expander.add_row(listRow);
+            conditionRows.push(listRow);
+            [matchRow, notifyRow, popupRow].forEach(r => expander.add_row(r));
+            if (focus)
+                entityEntry.grab_focus();
+        };
+
+        const updateOptions = () => {
+            matchRow.visible = conditions.length > 1;
+            notifyRow.visible = conditions.length > 0;
+            popupRow.visible = conditions.length > 0;
+        };
+
+        [matchRow, notifyRow, popupRow].forEach(r => expander.add_row(r));
+        conditions.forEach(c => insertConditionRow(c));
+        updateOptions();
     }
 
     _updateSearch() {
@@ -746,6 +918,22 @@ export default class HACompanionPreferences extends ExtensionPreferences {
         });
         s.bind('menu-show-last-changed', lastChangedRow, 'active', Gio.SettingsBindFlags.DEFAULT);
         menu.add(lastChangedRow);
+
+        const cameraRow = new Adw.SpinRow({
+            title: _('Camera refresh interval'),
+            subtitle: _('Seconds between two images while the menu is open'),
+            adjustment: new Gtk.Adjustment({lower: 1, upper: 60, step_increment: 1}),
+        });
+        s.bind('camera-refresh-interval', cameraRow, 'value', Gio.SettingsBindFlags.DEFAULT);
+        menu.add(cameraRow);
+
+        const cameraWidthRow = new Adw.SpinRow({
+            title: _('Camera image width'),
+            subtitle: _('In pixels'),
+            adjustment: new Gtk.Adjustment({lower: 160, upper: 960, step_increment: 20}),
+        });
+        s.bind('camera-width', cameraWidthRow, 'value', Gio.SettingsBindFlags.DEFAULT);
+        menu.add(cameraWidthRow);
 
         // --- About ------------------------------------------------------
         const about = new Adw.PreferencesGroup({title: _('About')});

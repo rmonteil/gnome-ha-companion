@@ -3,6 +3,7 @@
 // A tiny fake Home Assistant WebSocket server for tests and manual testing.
 // Run standalone: gjs -m tests/fakeHomeAssistant.js [port]
 
+import GdkPixbuf from 'gi://GdkPixbuf';
 import GLib from 'gi://GLib';
 import Soup from 'gi://Soup?version=3.0';
 
@@ -22,6 +23,8 @@ export function createStates() {
         'binary_sensor.front_door': {s: 'off', a: {friendly_name: 'Porte d’entrée', device_class: 'door'}, lc: now},
         'scene.movie': {s: '2026-11-29T20:00:00+00:00', a: {friendly_name: 'Soirée film'}, lc: now},
         'lock.front': {s: 'locked', a: {friendly_name: 'Serrure entrée'}, lc: now},
+        'binary_sensor.entrance_motion': {s: 'off', a: {friendly_name: 'Mouvement entrée', device_class: 'motion'}, lc: now},
+        'camera.entrance': {s: 'idle', a: {friendly_name: 'Caméra entrée'}, lc: now},
         'weather.home': {s: 'partlycloudy', a: {friendly_name: 'Maison', temperature: 8.2, temperature_unit: '°C'}, lc: now},
     };
 }
@@ -44,6 +47,14 @@ export class FakeHomeAssistant {
         this.server = new Soup.Server();
         this.server.add_websocket_handler('/api/websocket', null, null,
             (_server, _msg, _path, connection) => this._onConnection(connection));
+        this.server.add_handler('/api/camera_proxy', (_server, msg, path) => this._onCamera(msg, path));
+        // Test helper: /__test/set_state?entity_id=…&state=…
+        this.server.add_handler('/__test/set_state', (_server, msg, _path, query) => {
+            this.setState(query.entity_id, query.state);
+            msg.set_status(200, null);
+            msg.set_response('text/plain', Soup.MemoryUse.COPY, new TextEncoder().encode('ok'));
+        });
+        this.cameraRequests = 0;
         this.server.listen_local(port, Soup.ServerListenOptions.IPV4_ONLY);
         this.port = GLib.Uri.parse(this.server.get_uris()[0].to_string(), GLib.UriFlags.NONE).get_port();
         if (autoChange) {
@@ -139,6 +150,39 @@ export class FakeHomeAssistant {
         default:
             this._send(connection, {id: m.id, type: 'result', success: false, error: {code: 'unknown_command', message: 'Unknown command.'}});
         }
+    }
+
+    _onCamera(msg, path) {
+        const auth = msg.get_request_headers().get_one('Authorization');
+        const id = decodeURIComponent(path.split('/').pop());
+        if (auth !== `Bearer ${TOKEN}`) {
+            msg.set_status(401, null);
+            return;
+        }
+        if (!this.states[id] || !id.startsWith('camera.')) {
+            msg.set_status(404, null);
+            return;
+        }
+        this.cameraRequests++;
+        // A gradient that moves with time, to see the image refresh.
+        const width = 640, height = 360;
+        const pixbuf = GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, false, 8, width, height);
+        const stride = pixbuf.get_rowstride();
+        const pixels = new Uint8Array(stride * height);
+        const shift = Math.floor(Date.now() / 20) % width;
+        for (let y = 0; y < height; y++) {
+            for (let x = 0; x < width; x++) {
+                const o = y * stride + x * 3;
+                pixels[o] = ((x + shift) % width) * 255 / width;
+                pixels[o + 1] = y * 255 / height;
+                pixels[o + 2] = 160;
+            }
+        }
+        const image = GdkPixbuf.Pixbuf.new_from_bytes(new GLib.Bytes(pixels),
+            GdkPixbuf.Colorspace.RGB, false, 8, width, height, stride);
+        const [, buffer] = image.save_to_bufferv('jpeg', [], []);
+        msg.set_status(200, null);
+        msg.set_response('image/jpeg', Soup.MemoryUse.COPY, buffer);
     }
 
     setState(id, state, attributes = null) {
