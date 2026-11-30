@@ -28,6 +28,7 @@ export function createStates() {
         'lock.front': {s: 'locked', a: {friendly_name: 'Serrure entrée'}, lc: now},
         'binary_sensor.entrance_motion': {s: 'off', a: {friendly_name: 'Mouvement entrée', device_class: 'motion'}, lc: now},
         'camera.entrance': {s: 'idle', a: {friendly_name: 'Caméra entrée'}, lc: now},
+        'image.entrance_snapshot': {s: new Date().toISOString(), a: {friendly_name: 'Dernière détection entrée'}, lc: now},
         'weather.home': {s: 'partlycloudy', a: {friendly_name: 'Maison', temperature: 8.2, temperature_unit: '°C'}, lc: now},
     };
 }
@@ -51,6 +52,7 @@ export class FakeHomeAssistant {
         this.server.add_websocket_handler('/api/websocket', null, null,
             (_server, _msg, _path, connection) => this._onConnection(connection));
         this.server.add_handler('/api/camera_proxy', (_server, msg, path) => this._onCamera(msg, path));
+        this.server.add_handler('/api/image_proxy', (_server, msg, path) => this._onCamera(msg, path));
         // Test helper: /__test/set_state?entity_id=…&state=…
         this.server.add_handler('/__test/set_state', (_server, msg, _path, query) => {
             this.setState(query.entity_id, query.state);
@@ -207,7 +209,8 @@ export class FakeHomeAssistant {
             msg.set_status(401, null);
             return;
         }
-        if (!this.states[id] || !id.startsWith('camera.')) {
+        const domain = path.startsWith('/api/image_proxy/') ? 'image.' : 'camera.';
+        if (!this.states[id] || !id.startsWith(domain)) {
             msg.set_status(404, null);
             return;
         }

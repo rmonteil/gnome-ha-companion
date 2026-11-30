@@ -28,12 +28,19 @@ permet de piloter les entités depuis un menu.
 - **Affichage conditionnel** : une entité de la barre ou du menu peut
   n’apparaître que lorsque d’autres entités sont dans un état donné (« est »,
   « n’est pas », « est supérieur à », « est inférieur à », plusieurs valeurs
-  séparées par des virgules, toutes les conditions ou au moins une). Par
+  séparées par des virgules). Les conditions se combinent en ET / OU, avec des
+  groupes imbriqués : par exemple « mouvement détecté ET (nuit OU luminosité
+  inférieure à 10) ». Par
   exemple : la caméra de l’entrée seulement quand un mouvement est détecté.
   Quand l’entité apparaît, l’extension peut envoyer une notification GNOME
   et ouvrir le menu.
-- **Caméras** : les entités `camera.*` du menu affichent l’image de la caméra,
-  rafraîchie toutes les 2 secondes (réglable) tant que le menu est ouvert.
+- **Caméras et images** : les entités `camera.*` du menu affichent l’image de
+  la caméra, rafraîchie toutes les 2 secondes (réglable) tant que le menu est
+  ouvert. Les entités `image.*` (par exemple le dernier instantané d’une
+  détection, fourni par Frigate, Reolink…) affichent leur image.
+- **Couleurs** : couleur de l’icône et du texte par entité, identique dans la
+  barre et le menu ou différente, et règles selon l’état (par exemple orange
+  au-dessus de 25 °C).
 - **Contrôles avancés** sous les entités du menu : curseur de luminosité
   (lumières), de volume (lecteurs), de position (volets), de vitesse
   (ventilateurs) et de valeur (`input_number`, `number`), boutons − / + pour la

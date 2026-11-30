@@ -19,6 +19,7 @@ import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js'
 import {ConnectionState} from './lib/haClient.js';
 import {UrlLocation} from './lib/network.js';
 import {getConditionEntities, getConditions, isEntityVisible} from './lib/conditions.js';
+import {colorStyle, getEntityColors} from './lib/colors.js';
 import {
     applyTemplate, fmt, formatEntityState, formatRelativeTime, getDomain,
     getDomainName, getEntityAction, getEntityIcon, getEntityName,
@@ -33,6 +34,14 @@ const APPEARANCE_KEYS = [
     'relay-notifications',
     'menu-show-last-changed', 'camera-refresh-interval', 'camera-width',
 ];
+
+/** Applies the colors of an entity to its icon and labels. */
+function applyColors(indicator, entityId, place, icon, labels) {
+    const colors = indicator.entityColors(entityId, place);
+    icon.style = colorStyle(colors.icon) || null;
+    for (const label of labels)
+        label.style = colorStyle(colors.text) || null;
+}
 
 const EntityMenuItem = GObject.registerClass(
 class EntityMenuItem extends PopupMenu.PopupBaseMenuItem {
@@ -111,6 +120,8 @@ class EntityMenuItem extends PopupMenu.PopupBaseMenuItem {
         this._switch.state = isToggle && isEntityActive(this._entityId, entity);
         this._valueLabel.text = value;
         this._valueLabel.visible = !isToggle || !['on', 'off'].includes(entity?.state);
+        applyColors(indicator, this._entityId, 'menu', this._icon,
+            [this._nameLabel, this._valueLabel]);
 
         if (indicator.showLastChanged && entity?.last_changed) {
             this._subtitleLabel.text = formatRelativeTime(entity.last_changed);
@@ -240,7 +251,13 @@ class CameraMenuItem extends PopupMenu.PopupBaseMenuItem {
         this._icon.visible = indicator.showEntityIcon(this._entityId, 'menu');
         this._icon.gicon = getEntityIcon(this._entityId, entity, overrides);
         this._nameLabel.text = getEntityName(this._entityId, entity, overrides);
-        this._valueLabel.text = formatEntityState(entity, this._entityId).value;
+        // The state of an image entity is the time of the image.
+        this._valueLabel.text = getDomain(this._entityId) === 'image' && entity?.state &&
+            !Number.isNaN(Date.parse(entity.state))
+            ? formatRelativeTime(entity.state)
+            : formatEntityState(entity, this._entityId).value;
+        applyColors(indicator, this._entityId, 'menu', this._icon,
+            [this._nameLabel, this._valueLabel]);
         this.accessible_name = this._nameLabel.text;
     }
 
@@ -291,8 +308,11 @@ class CameraMenuItem extends PopupMenu.PopupBaseMenuItem {
         const cancellable = new Gio.Cancellable();
         this._cancellable = cancellable;
         try {
+            // Cameras: live image. Image entities (e.g. the last snapshot of
+            // a detection): the current image.
+            const proxy = getDomain(this._entityId) === 'image' ? 'image_proxy' : 'camera_proxy';
             const {bytes} = await this._indicator.fetchBinary(
-                `/api/camera_proxy/${encodeURIComponent(this._entityId)}`, cancellable);
+                `/api/${proxy}/${encodeURIComponent(this._entityId)}`, cancellable);
             if (cancellable.is_cancelled())
                 return;
 
@@ -326,6 +346,8 @@ class CameraMenuItem extends PopupMenu.PopupBaseMenuItem {
         super.activate(event);
     }
 });
+
+const IMAGE_DOMAINS = new Set(['camera', 'image']);
 
 const CONTROL_DOMAINS = new Set([
     'light', 'media_player', 'cover', 'fan', 'climate', 'input_number', 'number',
@@ -591,6 +613,7 @@ class PanelEntity extends St.BoxLayout {
             name: getEntityName(this._entityId, entity, overrides),
         });
         this._label.visible = this._label.text !== '';
+        applyColors(indicator, this._entityId, 'panel', this._icon, [this._label]);
     }
 });
 
@@ -699,6 +722,12 @@ class HAIndicator extends PanelMenu.Button {
      * Whether the icon of an entity is shown in the top bar ('panel') or in
      * the menu ('menu'): its own setting, else the global one.
      */
+    /** Colors of an entity in the top bar ('panel') or the menu ('menu'). */
+    entityColors(entityId, place) {
+        return getEntityColors(entityId, this._overrides[entityId], place,
+            id => this.getEntity(id));
+    }
+
     showEntityIcon(entityId, place) {
         const own = this._overrides[entityId]?.[place === 'panel' ? 'panelIcon' : 'menuIcon'];
         if (own === 'show')
@@ -895,7 +924,7 @@ class HAIndicator extends PanelMenu.Button {
             this._entitiesSection.addMenuItem(item);
         };
         const addItem = entityId => {
-            const item = getDomain(entityId) === 'camera'
+            const item = IMAGE_DOMAINS.has(getDomain(entityId))
                 ? new CameraMenuItem(entityId, this)
                 : new EntityMenuItem(entityId, this);
             register(entityId, item);
