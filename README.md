@@ -25,6 +25,15 @@ permet de piloter les entités depuis un menu.
   automatisations ; verrouiller ou déverrouiller ; ouvrir ou fermer les volets ;
   lancer scènes et scripts ; appuyer sur les boutons. Un clic sur un capteur
   ouvre son historique dans Home Assistant.
+- **Affichage conditionnel** : une entité de la barre ou du menu peut
+  n’apparaître que lorsque d’autres entités sont dans un état donné (« est »,
+  « n’est pas », « est supérieur à », « est inférieur à », plusieurs valeurs
+  séparées par des virgules, toutes les conditions ou au moins une). Par
+  exemple : la caméra de l’entrée seulement quand un mouvement est détecté.
+  Quand l’entité apparaît, l’extension peut envoyer une notification GNOME
+  et ouvrir le menu.
+- **Caméras** : les entités `camera.*` du menu affichent l’image de la caméra,
+  rafraîchie toutes les 2 secondes (réglable) tant que le menu est ouvert.
 - **URL interne / externe selon le réseau**, comme l’application Android
   officielle : l’URL interne est utilisée quand l’ordinateur est connecté à un
   des réseaux Wi-Fi du domicile (détection par NetworkManager), l’URL externe
@@ -40,6 +49,20 @@ permet de piloter les entités depuis un menu.
 <p>
   <img src="docs/prefs-entities.png" alt="Préférences : entités" width="380">
   <img src="docs/prefs-appearance.png" alt="Préférences : apparence" width="380">
+</p>
+
+### Exemple : caméra affichée lors d’une détection
+
+1. Onglet **Entités**, ajoutez la caméra au menu (et à la barre si vous voulez
+   la voir apparaître dans la barre).
+2. Dépliez sa ligne, cliquez sur **+** dans « Conditions d’affichage » et
+   saisissez `binary_sensor.mouvement_entree` **est** `on`.
+3. Activez « Envoyer une notification quand elle apparaît » et, si vous voulez
+   que l’image s’affiche d’elle-même, « Ouvrir le menu quand elle apparaît ».
+
+<p>
+  <img src="docs/camera.png" alt="Caméra affichée après une détection" width="320">
+  <img src="docs/prefs-conditions.png" alt="Conditions d’affichage" width="420">
 </p>
 
 ## Installation
@@ -104,6 +127,7 @@ Pour tester dans une session imbriquée :
 | `lib/network.js` | Détection du Wi-Fi (libnm) et choix URL interne/externe |
 | `lib/tokenStore.js` | Stockage du jeton dans le trousseau (libsecret) |
 | `lib/entities.js` | Noms, états traduits, icônes, actions |
+| `lib/conditions.js` | Conditions d’affichage |
 
 ## Licence
 

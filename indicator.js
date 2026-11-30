@@ -3,6 +3,8 @@
 // Top bar indicator and its menu.
 
 import Clutter from 'gi://Clutter';
+import Cogl from 'gi://Cogl';
+import GdkPixbuf from 'gi://GdkPixbuf';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
@@ -15,6 +17,7 @@ import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js'
 
 import {ConnectionState} from './lib/haClient.js';
 import {UrlLocation} from './lib/network.js';
+import {getConditionEntities, getConditions, isEntityVisible} from './lib/conditions.js';
 import {
     applyTemplate, fmt, formatEntityState, formatRelativeTime, getDomain,
     getDomainName, getEntityAction, getEntityIcon, getEntityName,
@@ -25,7 +28,7 @@ const APPEARANCE_KEYS = [
     'panel-entities', 'menu-entities', 'entity-overrides', 'show-all-entities',
     'enable-actions', 'show-panel-icon', 'show-entity-icons', 'panel-format',
     'panel-separator', 'decimal-places', 'menu-group-by-domain',
-    'menu-show-last-changed',
+    'menu-show-last-changed', 'camera-refresh-interval', 'camera-width',
 ];
 
 const EntityMenuItem = GObject.registerClass(
@@ -126,6 +129,175 @@ class EntityMenuItem extends PopupMenu.PopupBaseMenuItem {
     }
 });
 
+/**
+ * Puts the pixels of a GdkPixbuf in an St.ImageContent. The signature of
+ * St.ImageContent.set_bytes() gained a Cogl context in GNOME 46.
+ */
+function pixbufToContent(pixbuf) {
+    const content = St.ImageContent.new_with_preferred_size(
+        pixbuf.get_width(), pixbuf.get_height());
+    const format = pixbuf.get_has_alpha()
+        ? Cogl.PixelFormat.RGBA_8888
+        : Cogl.PixelFormat.RGB_888;
+    const args = [pixbuf.read_pixel_bytes(), format, pixbuf.get_width(),
+        pixbuf.get_height(), pixbuf.get_rowstride()];
+    try {
+        const coglContext = global.stage.context.get_backend().get_cogl_context();
+        content.set_bytes(coglContext, ...args);
+    } catch {
+        content.set_bytes(...args);
+    }
+    return content;
+}
+
+const CameraMenuItem = GObject.registerClass(
+class CameraMenuItem extends PopupMenu.PopupBaseMenuItem {
+    _init(entityId, indicator) {
+        super._init({style_class: 'ha-companion-entity-item ha-companion-camera-item'});
+        if ('orientation' in this)
+            this.orientation = Clutter.Orientation.VERTICAL;
+        else
+            this.vertical = true;
+        this._ornamentIcon?.hide();
+
+        this._entityId = entityId;
+        this._indicator = indicator;
+        this._active = false;
+        this._timeoutId = 0;
+        this._cancellable = null;
+        this._loading = false;
+
+        const header = new St.BoxLayout({style_class: 'ha-companion-camera-header', x_expand: true});
+        this._icon = new St.Icon({style_class: 'popup-menu-icon'});
+        this._nameLabel = new St.Label({
+            style_class: 'ha-companion-entity-name',
+            x_expand: true,
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        this._valueLabel = new St.Label({
+            style_class: 'ha-companion-entity-value',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        header.add_child(this._icon);
+        header.add_child(this._nameLabel);
+        header.add_child(this._valueLabel);
+        this.add_child(header);
+        this.label_actor = this._nameLabel;
+
+        this._image = new St.Widget({
+            style_class: 'ha-companion-camera-image',
+            x_align: Clutter.ActorAlign.CENTER,
+        });
+        this._placeholder = new St.Label({
+            text: _('Loading the camera image…'),
+            style_class: 'ha-companion-camera-placeholder',
+            x_align: Clutter.ActorAlign.CENTER,
+        });
+        this.add_child(this._image);
+        this.add_child(this._placeholder);
+        this._setImageSize(indicator.cameraWidth, Math.round(indicator.cameraWidth * 9 / 16));
+
+        this.connect('destroy', () => this._stop());
+        this.update();
+    }
+
+    get entityId() {
+        return this._entityId;
+    }
+
+    update() {
+        const indicator = this._indicator;
+        const entity = indicator.getEntity(this._entityId);
+        const overrides = indicator.overrides;
+        this._icon.gicon = getEntityIcon(this._entityId, entity, overrides);
+        this._nameLabel.text = getEntityName(this._entityId, entity, overrides);
+        this._valueLabel.text = formatEntityState(entity, this._entityId).value;
+        this.accessible_name = this._nameLabel.text;
+    }
+
+    /** Starts or stops refreshing the image (while the menu is open). */
+    setActive(active) {
+        if (active === this._active)
+            return;
+        this._active = active;
+        if (active)
+            this._refresh();
+        else
+            this._stop();
+    }
+
+    _setImageSize(width, height) {
+        this._image.set_size(width, height);
+    }
+
+    _stop() {
+        if (this._timeoutId)
+            GLib.source_remove(this._timeoutId);
+        this._timeoutId = 0;
+        this._cancellable?.cancel();
+        this._cancellable = null;
+        this._loading = false;
+    }
+
+    _scheduleNext() {
+        if (!this._active || this._timeoutId)
+            return;
+        this._timeoutId = GLib.timeout_add(GLib.PRIORITY_DEFAULT,
+            Math.max(500, this._indicator.cameraRefreshInterval * 1000), () => {
+                this._timeoutId = 0;
+                this._refresh();
+                return GLib.SOURCE_REMOVE;
+            });
+    }
+
+    async _refresh() {
+        if (!this._active || this._loading)
+            return;
+        if (!this.visible || !this._indicator.connected) {
+            this._scheduleNext();
+            return;
+        }
+
+        this._loading = true;
+        const cancellable = new Gio.Cancellable();
+        this._cancellable = cancellable;
+        try {
+            const {bytes} = await this._indicator.fetchBinary(
+                `/api/camera_proxy/${encodeURIComponent(this._entityId)}`, cancellable);
+            if (cancellable.is_cancelled())
+                return;
+
+            const loader = new GdkPixbuf.PixbufLoader();
+            loader.write_bytes(bytes);
+            loader.close();
+            let pixbuf = loader.get_pixbuf();
+            const width = this._indicator.cameraWidth;
+            const height = Math.max(1, Math.round(pixbuf.get_height() * width / pixbuf.get_width()));
+            pixbuf = pixbuf.scale_simple(width, height, GdkPixbuf.InterpType.BILINEAR);
+
+            this._image.content = pixbufToContent(pixbuf);
+            this._setImageSize(width, height);
+            this._placeholder.visible = false;
+        } catch (e) {
+            if (cancellable.is_cancelled())
+                return;
+            this._placeholder.text = fmt(_('Camera image unavailable: %s'), e.message);
+            this._placeholder.visible = true;
+        } finally {
+            if (this._cancellable === cancellable) {
+                this._cancellable = null;
+                this._loading = false;
+                this._scheduleNext();
+            }
+        }
+    }
+
+    activate(event) {
+        this._indicator.openHistory(this._entityId);
+        super.activate(event);
+    }
+});
+
 const PanelEntity = GObject.registerClass(
 class PanelEntity extends St.BoxLayout {
     _init(entityId, indicator) {
@@ -189,6 +361,10 @@ class HAIndicator extends PanelMenu.Button {
         this._pendingIds = new Set();
         this._pendingFull = false;
         this._updateIdleId = 0;
+        this._panelSeparators = [];
+        this._groupHeaders = [];
+        this._lastVisible = new Map();
+        this._notifyReady = false;
 
         this._box = new St.BoxLayout({style_class: 'panel-status-menu-box ha-companion-box'});
         this.add_child(this._box);
@@ -222,6 +398,7 @@ class HAIndicator extends PanelMenu.Button {
         this.menu.connect('open-state-changed', (_m, open) => {
             if (open)
                 this._refreshAll();
+            this._setCamerasActive(open);
         });
 
         this.connect('destroy', () => this._onDestroy());
@@ -261,6 +438,23 @@ class HAIndicator extends PanelMenu.Button {
         return this._client.isConnected;
     }
 
+    get cameraRefreshInterval() {
+        return this._cameraRefreshInterval;
+    }
+
+    get cameraWidth() {
+        return this._cameraWidth;
+    }
+
+    fetchBinary(path, cancellable) {
+        return this._client.fetchBinary(path, cancellable);
+    }
+
+    /** Whether the display conditions of the entity are met. */
+    isVisible(entityId) {
+        return isEntityVisible(this._overrides[entityId], id => this.getEntity(id));
+    }
+
     runAction(entityId, action) {
         this._client.callService(action.domain, action.service, entityId)
             .catch(e => {
@@ -290,6 +484,9 @@ class HAIndicator extends PanelMenu.Button {
         this._showEntityIcons = s.get_boolean('show-entity-icons');
         this._showLastChanged = s.get_boolean('menu-show-last-changed');
         this._actionsEnabled = s.get_boolean('enable-actions');
+        this._cameraRefreshInterval = s.get_int('camera-refresh-interval');
+        this._cameraWidth = s.get_int('camera-width');
+        this._conditionEntities = new Set(getConditionEntities(this._overrides));
     }
 
     _buildMenu() {
@@ -334,7 +531,10 @@ class HAIndicator extends PanelMenu.Button {
         this._rebuildPanel();
         this._rebuildEntitiesSection();
         this._rebuildAllSection();
+        this._applyVisibility();
         this._updateStatus();
+        if (this.menu.isOpen)
+            this._setCamerasActive(true);
     }
 
     _rebuildPanel() {
@@ -342,6 +542,7 @@ class HAIndicator extends PanelMenu.Button {
             this._box.remove_child(this._haIcon);
         this._box.destroy_all_children();
         this._panelItems.clear();
+        this._panelSeparators = [];
 
         const ids = this._settings.get_strv('panel-entities');
         const separator = this._settings.get_string('panel-separator');
@@ -351,14 +552,17 @@ class HAIndicator extends PanelMenu.Button {
             this._box.add_child(this._haIcon);
 
         ids.forEach((entityId, index) => {
+            let separatorLabel = null;
             if (index > 0 && separator) {
-                this._box.add_child(new St.Label({
+                separatorLabel = new St.Label({
                     text: separator,
                     style_class: 'ha-companion-panel-separator',
                     y_align: Clutter.ActorAlign.CENTER,
-                }));
+                });
+                this._box.add_child(separatorLabel);
             }
             const item = new PanelEntity(entityId, this);
+            this._panelSeparators.push({separator: separatorLabel, item});
             this._panelItems.set(entityId, [...this._panelItems.get(entityId) ?? [], item]);
             this._box.add_child(item);
         });
@@ -367,6 +571,7 @@ class HAIndicator extends PanelMenu.Button {
     _rebuildEntitiesSection() {
         this._entitiesSection.removeAll();
         this._menuItems.clear();
+        this._groupHeaders = [];
 
         const ids = this._settings.get_strv('menu-entities');
         this._entitiesSeparator.visible = true;
@@ -379,9 +584,12 @@ class HAIndicator extends PanelMenu.Button {
         }
 
         const addItem = (section, entityId) => {
-            const item = new EntityMenuItem(entityId, this);
+            const item = getDomain(entityId) === 'camera'
+                ? new CameraMenuItem(entityId, this)
+                : new EntityMenuItem(entityId, this);
             this._menuItems.set(entityId, [...this._menuItems.get(entityId) ?? [], item]);
             section.addMenuItem(item);
+            return item;
         };
 
         if (!this._settings.get_boolean('menu-group-by-domain')) {
@@ -397,12 +605,15 @@ class HAIndicator extends PanelMenu.Button {
         const showHeaders = groups.size > 1;
         this._entitiesSeparator.visible = !showHeaders;
         for (const [domain, domainIds] of groups) {
+            let header = null;
             if (showHeaders) {
-                const header = new PopupMenu.PopupSeparatorMenuItem(getDomainName(domain));
+                header = new PopupMenu.PopupSeparatorMenuItem(getDomainName(domain));
                 header.add_style_class_name('ha-companion-domain-header');
                 this._entitiesSection.addMenuItem(header);
             }
-            domainIds.forEach(id => addItem(this._entitiesSection, id));
+            const items = domainIds.map(id => addItem(this._entitiesSection, id));
+            if (header)
+                this._groupHeaders.push({header, items});
         }
     }
 
@@ -508,12 +719,89 @@ class HAIndicator extends PanelMenu.Button {
             this._rebuildAllSection();
 
         if (full) {
+            this._lastVisible.clear();
+            this._notifyReady = false;
             this._refreshAll();
             return;
         }
         for (const id of ids) {
             for (const map of [this._panelItems, this._menuItems, this._allItems])
                 map.get(id)?.forEach(item => item.update());
+        }
+        if ([...ids].some(id => this._conditionEntities.has(id) ||
+            this._panelItems.has(id) || this._menuItems.has(id)))
+            this._applyVisibility();
+    }
+
+    /**
+     * Shows or hides the conditional entities, the domain headers and the
+     * separators that depend on them, and notifies about entities that
+     * just appeared.
+     */
+    _applyVisibility() {
+        for (const map of [this._panelItems, this._menuItems]) {
+            for (const [id, items] of map) {
+                const visible = this.isVisible(id);
+                items.forEach(item => (item.visible = visible));
+            }
+        }
+
+        for (const {header, items} of this._groupHeaders)
+            header.visible = items.some(item => item.visible);
+
+        let anyBefore = false;
+        for (const {separator, item} of this._panelSeparators) {
+            if (separator)
+                separator.visible = item.visible && anyBefore;
+            anyBefore ||= item.visible;
+        }
+
+        this._checkNotifications();
+    }
+
+    _checkNotifications() {
+        if (!this._client.isConnected || this._client.entities.size === 0)
+            return;
+
+        const shown = new Set([...this._panelItems.keys(), ...this._menuItems.keys()]);
+        for (const id of shown) {
+            const override = this._overrides[id];
+            if (!override?.notify && !override?.popup)
+                continue;
+            if (getConditions(override).length === 0)
+                continue;
+
+            const visible = this.isVisible(id);
+            const previous = this._lastVisible.get(id);
+            this._lastVisible.set(id, visible);
+            if (this._notifyReady && previous === false && visible)
+                this._onEntityAppeared(id, override);
+        }
+        this._notifyReady = true;
+    }
+
+    _onEntityAppeared(entityId, override) {
+        const name = getEntityName(entityId, this.getEntity(entityId), this._overrides);
+        if (override.notify) {
+            const reasons = getConditions(override).map(condition => {
+                const entity = this.getEntity(condition.entity);
+                return fmt(_('%s: %s'),
+                    getEntityName(condition.entity, entity, this._overrides),
+                    formatEntityState(entity, condition.entity, {decimals: this._decimals}).value);
+            });
+            Main.notify(name, reasons.join('\n'));
+        }
+        if (override.popup && !this.menu.isOpen &&
+            this._menuItems.has(entityId) && !Main.sessionMode.isLocked)
+            this.menu.open();
+    }
+
+    _setCamerasActive(active) {
+        for (const items of this._menuItems.values()) {
+            for (const item of items) {
+                if (item instanceof CameraMenuItem)
+                    item.setActive(active);
+            }
         }
     }
 
@@ -522,6 +810,7 @@ class HAIndicator extends PanelMenu.Button {
             for (const items of map.values())
                 items.forEach(item => item.update());
         }
+        this._applyVisibility();
         this._updateStatus();
     }
 

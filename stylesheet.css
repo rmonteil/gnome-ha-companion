@@ -43,3 +43,21 @@
 .ha-companion-unavailable .ha-companion-entity-name {
     opacity: 0.5;
 }
+
+.ha-companion-camera-item {
+    spacing: 8px;
+}
+
+.ha-companion-camera-header {
+    spacing: 12px;
+}
+
+.ha-companion-camera-image {
+    border-radius: 8px;
+    background-color: rgba(0, 0, 0, 0.3);
+}
+
+.ha-companion-camera-placeholder {
+    font-size: smaller;
+    opacity: 0.7;
+}
