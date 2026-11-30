@@ -313,6 +313,13 @@ export default class HACompanionPreferences extends ExtensionPreferences {
             .map(key => s.connect(`changed::${key}`, updateService));
         page.connect('destroy', () => serviceIds.forEach(id => s.disconnect(id)));
         device.add(serviceRow);
+        const sensorsRow = new Adw.SwitchRow({
+            title: _('Send the sensors of this computer'),
+            subtitle: _('Screen locked, user active (input in the last 5 minutes), suspended, battery'),
+        });
+        s.bind('mobile-app-sensors', sensorsRow, 'active', Gio.SettingsBindFlags.DEFAULT);
+        s.bind('mobile-app-enabled', sensorsRow, 'sensitive', Gio.SettingsBindFlags.GET);
+        device.add(sensorsRow);
 
         const advanced = new Adw.PreferencesGroup({title: _('Advanced')});
         page.add(advanced);

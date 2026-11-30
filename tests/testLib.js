@@ -18,6 +18,9 @@ import {exportConfig, importConfig} from '../lib/configFile.js';
 import {
     MobileApp, notificationActions, notifyServiceName, slugify,
 } from '../lib/mobileApp.js';
+import {
+    PcSensors, SENSORS, batteryStateName, registerSensorData, updateSensorData,
+} from '../lib/pcSensors.js';
 import {historyCommand, isNumericEntity, paintSparkline, parseHistory} from '../lib/history.js';
 import {getEntityColors} from '../lib/colors.js';
 import {
@@ -429,10 +432,53 @@ async function mobileAppTests() {
     await app.webhook('update_registration', {app_version: '1.0'});
     check('registered again', fake.registrations.length === 2 && app.registration.webhook_id === 'webhook-2');
 
+    // Sensors of the computer
+    const shield = {
+        locked: false, callbacks: [],
+        connect(_signal, callback) {
+            this.callbacks.push(callback);
+            return this.callbacks.length;
+        },
+        disconnect() {},
+    };
+    const before = fake.webhookCalls.length;
+    const sensors = new PcSensors({mobileApp: app, client, settings, screenShield: shield, idleMonitor: null});
+    await until(() => fake.webhookCalls.filter(c => c.type === 'update_sensor_states').length >= 1);
+    const registered = fake.webhookCalls.slice(before).filter(c => c.type === 'register_sensor')
+        .map(c => c.data.unique_id);
+    eq('sensors registered', registered, ['screen_locked', 'user_active', 'suspended']);
+    shield.locked = true;
+    shield.callbacks.forEach(callback => callback());
+    await until(() => fake.webhookCalls.some(c => c.type === 'update_sensor_states' &&
+        c.data.some(d => d.unique_id === 'screen_locked' && d.state === true)));
+    const last = fake.webhookCalls[fake.webhookCalls.length - 1];
+    eq('lock sent', last.data.map(d => [d.unique_id, d.state]).sort(),
+        [['screen_locked', true], ['user_active', false]]);
+    settings.set_boolean('mobile-app-sensors', false);
+    const count = fake.webhookCalls.length;
+    shield.locked = false;
+    shield.callbacks.forEach(callback => callback());
+    await new Promise(r => GLib.timeout_add(GLib.PRIORITY_DEFAULT, 800, () => r()));
+    check('nothing sent when off', fake.webhookCalls.length === count);
+    sensors.destroy();
+
     settings.set_boolean('mobile-app-enabled', false);
     app.destroy();
     client.destroy();
     fake.stop();
+}
+
+function pcSensorTests() {
+    eq('battery state', [batteryStateName(1), batteryStateName(4), batteryStateName(99)],
+        ['charging', 'full', 'unknown']);
+    const level = SENSORS.find(d => d.unique_id === 'battery_level');
+    eq('register battery', registerSensorData(level, 80), {unique_id: 'battery_level', name: 'Battery level',
+        type: 'sensor', icon: 'mdi:battery', state: 80, device_class: 'battery',
+        unit_of_measurement: '%', state_class: 'measurement', entity_category: 'diagnostic'});
+    eq('update payload', updateSensorData({screen_locked: 1, battery_state: 'charging'}), [
+        {unique_id: 'screen_locked', type: 'binary_sensor', icon: 'mdi:monitor-lock', state: true},
+        {unique_id: 'battery_state', type: 'sensor', icon: 'mdi:battery-charging', state: 'charging'},
+    ]);
 }
 
 function configFileTests() {
@@ -558,6 +604,7 @@ displayTimeTests();
 entityListTests();
 effectTests();
 configFileTests();
+pcSensorTests();
 historyTests();
 mdiTests();
 clientTests().then(() => mobileAppTests()).catch(e => {
