@@ -50,7 +50,8 @@ permet de piloter les entités depuis un menu.
   derrière l’entité quand sa valeur change (fixe, battement de cœur,
   respiration, clignotement, comète, contour défilant, changement de teinte),
   avec sa couleur et sa durée, ou jusqu’à l’ouverture du menu. Le bouton
-  « Essayer » le joue tout de suite.
+  « Essayer » le joue tout de suite. Quatre préréglages : Alerte, Mouvement,
+  Info et Discret.
 - **Sauvegarde** : export des réglages dans un fichier JSON et import, par
   exemple sur un autre ordinateur (Apparence → Sauvegarde). Le jeton d’accès
   n’est pas exporté.
