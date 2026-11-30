@@ -18,7 +18,7 @@ import {
 import {forPlace} from './lib/conditions.js';
 import {exportConfig, importConfig} from './lib/configFile.js';
 import {
-    DEFAULT_EFFECT_COLOR, DEFAULT_EFFECT_DURATION, EFFECTS, MAX_EFFECT_DURATION,
+    DEFAULT_EFFECT_COLOR, DEFAULT_EFFECT_DURATION, EFFECTS, EFFECT_PRESETS, MAX_EFFECT_DURATION,
 } from './lib/effects.js';
 import {
     foldMenuSettings, joinMenuSettings, migrateOverrides, reconcileOrder, sortByOrder,
@@ -813,6 +813,28 @@ export default class HACompanionPreferences extends ExtensionPreferences {
 
     /** Rows of the background effect played when the value changes. */
     _addEffectRows(group, entityId, entry, refill) {
+        const presetNames = {
+            alert: _('Alert: red blink until the menu is opened'),
+            motion: _('Motion: orange heartbeat for 10 s'),
+            info: _('Info: blue breathing for 5 s'),
+            subtle: _('Subtle: grey background for 3 s'),
+        };
+        const presetRow = new Adw.ComboRow({
+            title: _('Effect preset'),
+            subtitle: _('Fills the effect, its color and its duration'),
+            model: Gtk.StringList.new([_('Choose…'), ...EFFECT_PRESETS.map(p => presetNames[p.id])]),
+            selected: 0,
+        });
+        presetRow.connect('notify::selected', () => {
+            const preset = EFFECT_PRESETS[presetRow.selected - 1];
+            if (!preset)
+                return;
+            for (const field of ['changeEffect', 'effectColor', 'effectDuration'])
+                this._setOverride(entityId, field, preset[field]);
+            refill();
+        });
+        group.add(presetRow);
+
         const types = ['', ...EFFECTS];
         const effectRow = new Adw.ComboRow({
             title: _('Effect when the value changes'),

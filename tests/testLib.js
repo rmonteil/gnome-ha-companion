@@ -17,7 +17,7 @@ import Cairo from 'cairo';
 import {exportConfig, importConfig} from '../lib/configFile.js';
 import {getEntityColors} from '../lib/colors.js';
 import {
-    DEFAULT_EFFECT_DURATION, EFFECTS, effectAlpha, getEffect, paintEffect, rotateHue,
+    DEFAULT_EFFECT_DURATION, EFFECTS, EFFECT_PRESETS, effectAlpha, getEffect, paintEffect, rotateHue,
 } from '../lib/effects.js';
 import {MjpegParser} from '../lib/mjpeg.js';
 import {formatEntityState, applyTemplate, getEntityAction, getEntityIcon, isEntityActive} from '../lib/entities.js';
@@ -352,6 +352,8 @@ function effectTests() {
         paintEffect(cr, Cairo, 80, 24, getEffect({changeEffect: type}), 0.5);
     cr.$dispose();
     check('effects painted', true);
+    for (const preset of EFFECT_PRESETS)
+        check(`preset valid: ${preset.id}`, getEffect(preset)?.duration === preset.effectDuration);
 }
 
 function configFileTests() {
