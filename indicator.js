@@ -504,6 +504,7 @@ const IMAGE_DOMAINS = new Set(['camera', 'image']);
 const CONTROL_DOMAINS = new Set([
     'light', 'media_player', 'cover', 'fan', 'climate', 'input_number', 'number',
 ]);
+const FULL_SUBSCRIPTION_LINGER = 60; // s
 const USER_CHANGE_GRACE = 1500; // ms during which incoming states don't move the control
 
 /**
@@ -1071,8 +1072,33 @@ class HAIndicator extends PanelMenu.Button {
             if (!open)
                 this._assistItem.reset();
             this._setStatusTimer(open);
+            this._updateFullSubscription(open);
         });
 
+    }
+
+    /**
+     * "All entities" needs every entity of Home Assistant: follow them all
+     * while the menu is open, and for a minute after it closes (opened
+     * again soon, often).
+     */
+    _updateFullSubscription(open) {
+        if (this._fullSubscriptionTimeoutId)
+            GLib.source_remove(this._fullSubscriptionTimeoutId);
+        this._fullSubscriptionTimeoutId = 0;
+        const showAll = this._settings.get_boolean('show-all-entities');
+        if (open && showAll) {
+            this._client.fullSubscription = true;
+        } else if (!showAll) {
+            this._client.fullSubscription = false;
+        } else if (this._client.fullSubscription) {
+            this._fullSubscriptionTimeoutId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT,
+                FULL_SUBSCRIPTION_LINGER, () => {
+                    this._fullSubscriptionTimeoutId = 0;
+                    this._client.fullSubscription = false;
+                    return GLib.SOURCE_REMOVE;
+                });
+        }
     }
 
     // --- Helpers used by the items -------------------------------------
@@ -1452,8 +1478,10 @@ class HAIndicator extends PanelMenu.Button {
         const enabled = this._settings.get_boolean('show-all-entities');
         this._allSeparator.visible = enabled;
         this._allSection.actor.visible = enabled;
-        if (!enabled)
+        if (!enabled) {
+            this._client.fullSubscription = false;
             return;
+        }
 
         const domains = new Map();
         for (const id of this._client.entities.keys()) {
@@ -1893,6 +1921,10 @@ class HAIndicator extends PanelMenu.Button {
     }
 
     _onDestroy() {
+        if (this._fullSubscriptionTimeoutId)
+            GLib.source_remove(this._fullSubscriptionTimeoutId);
+        this._fullSubscriptionTimeoutId = 0;
+        this._client.fullSubscription = false;
         if (this._updateIdleId)
             GLib.source_remove(this._updateIdleId);
         this._updateIdleId = 0;

@@ -83,21 +83,48 @@ export class FakeHomeAssistant {
             }
             const body = JSON.parse(new TextDecoder().decode(msg.get_request_body().flatten().toArray()));
             const webhookId = `webhook-${this.registrations.length + 1}`;
-            this.registrations.push({...body, webhook_id: webhookId});
+            // Like Home Assistant: the same device_id replaces the previous entry.
+            for (const r of this.registrations) {
+                if (r.device_id === body.device_id)
+                    r.removed = true;
+            }
+            this.registrations.push({...body, webhook_id: webhookId, sensors: new Set()});
             msg.set_status(201, null);
             msg.set_response('application/json', Soup.MemoryUse.COPY,
                 new TextEncoder().encode(JSON.stringify({webhook_id: webhookId, secret: null})));
         });
         this.server.add_handler('/api/webhook', (_server, msg, path) => {
             const webhookId = path.split('/').pop();
-            if (!this.registrations.some(r => r.webhook_id === webhookId) || this.goneWebhooks?.has(webhookId)) {
-                msg.set_status(410, null);
-                return;
-            }
-            const body = JSON.parse(new TextDecoder().decode(msg.get_request_body().flatten().toArray()));
-            this.webhookCalls.push({webhookId, ...body});
+            const registration = this.registrations.find(r => r.webhook_id === webhookId && !r.removed);
+            const json = value => msg.set_response('application/json', Soup.MemoryUse.COPY,
+                new TextEncoder().encode(JSON.stringify(value)));
+            // Like Home Assistant: an unknown webhook answers 200 with no body.
             msg.set_status(200, null);
-            msg.set_response('application/json', Soup.MemoryUse.COPY, new TextEncoder().encode('{}'));
+            if (!registration || this.goneWebhooks?.has(webhookId))
+                return;
+            const body = JSON.parse(new TextDecoder().decode(msg.get_request_body().flatten().toArray()));
+            this.webhookCalls.push({webhookId, type: body.type, data: body.data});
+            switch (body.type) {
+            case 'register_sensor':
+                registration.sensors.add(body.data.unique_id);
+                json({success: true});
+                break;
+            case 'update_sensor_states':
+                json(Object.fromEntries(body.data.map(d => [d.unique_id,
+                    registration.sensors.has(d.unique_id) ? {success: true}
+                        : {success: false, error: {code: 'not_registered', message: 'not registered'}}])));
+                break;
+            case 'update_registration':
+                Object.assign(registration, body.data);
+                json({device_name: registration.device_name});
+                break;
+            case 'get_config':
+                json({components: ['mobile_app']});
+                break;
+            default:
+                // fire_event: an empty answer.
+                break;
+            }
         });
         // Test helper: what the devices sent
         this.server.add_handler('/__test/mobile_app', (_server, msg) => {
@@ -138,6 +165,16 @@ export class FakeHomeAssistant {
         for (const [connection, channel] of this._pushChannels) {
             this._send(connection, {id: channel.id, type: 'event',
                 event: {...notification, hash: `h${this._pushCount}`, confirm_id: `c${this._pushCount}`}});
+        }
+    }
+
+    /** Test helper: fires a Home Assistant event to its subscribers. */
+    fireEvent(eventType, data) {
+        for (const sub of this.eventSubscriptions ?? []) {
+            if (sub.eventType === eventType) {
+                this._send(sub.connection, {id: sub.id, type: 'event',
+                    event: {event_type: eventType, data}});
+            }
         }
     }
 
@@ -205,7 +242,13 @@ export class FakeHomeAssistant {
             this._send(connection, {id: m.id, type: 'event', event: {a}});
             break;
         }
+        case 'subscribe_events':
+            this.eventSubscriptions = [...this.eventSubscriptions ?? [],
+                {connection, id: m.id, eventType: m.event_type}];
+            ok(null);
+            break;
         case 'config/area_registry/list':
+            this.areaListCount = (this.areaListCount ?? 0) + 1;
             ok([{area_id: 'living_room', name: 'Living room'}, {area_id: 'kitchen', name: 'Kitchen'}, {area_id: 'entrance', name: 'Entrance'}]);
             break;
         case 'config/device_registry/list':
@@ -253,6 +296,11 @@ export class FakeHomeAssistant {
             break;
         }
         case 'mobile_app/push_notification_channel':
+            if (!this.registrations.some(r => r.webhook_id === m.webhook_id && !r.removed)) {
+                this._send(connection, {id: m.id, type: 'result', success: false,
+                    error: {code: 'not_found', message: 'Webhook ID not found'}});
+                break;
+            }
             this._pushChannels.set(connection, {id: m.id, webhook_id: m.webhook_id});
             ok(null);
             break;
