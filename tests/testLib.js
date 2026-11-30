@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Usage: gjs -m tests/testLib.js
+import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import System from 'system';
 
@@ -13,6 +14,7 @@ import {
     foldMenuSettings, joinMenuSettings, migrateOverrides, reconcileOrder, sortByOrder,
 } from '../lib/entityList.js';
 import Cairo from 'cairo';
+import {exportConfig, importConfig} from '../lib/configFile.js';
 import {getEntityColors} from '../lib/colors.js';
 import {
     DEFAULT_EFFECT_DURATION, EFFECTS, effectAlpha, getEffect, paintEffect, rotateHue,
@@ -352,6 +354,46 @@ function effectTests() {
     check('effects painted', true);
 }
 
+function configFileTests() {
+    // Compiled copy of the schema, settings kept in memory.
+    const dir = GLib.dir_make_tmp('ha-schema-XXXXXX');
+    const repo = GLib.path_get_dirname(GLib.path_get_dirname(GLib.filename_from_uri(import.meta.url)[0]));
+    GLib.spawn_command_line_sync(`glib-compile-schemas --targetdir=${dir} ${repo}/schemas`);
+    const source = Gio.SettingsSchemaSource.new_from_directory(dir, null, false);
+    const schema = source.lookup('org.gnome.shell.extensions.ha-companion', false);
+    const make = () => new Gio.Settings({settings_schema: schema, backend: Gio.memory_settings_backend_new()});
+    const a = make();
+    a.set_strv('panel-entities', ['sensor.a']);
+    a.set_string('entity-overrides', '{"sensor.a":{"name":"A"}}');
+    a.set_string('access-token', 'secret');
+    a.set_string('camera-mode', 'snapshot');
+    a.set_int('decimal-places', 2);
+    const text = exportConfig(a);
+    check('token not exported', !text.includes('secret'));
+    const b = make();
+    const {applied, skipped} = importConfig(b, text);
+    check('import applied', applied.includes('panel-entities') && skipped.length === 0, skipped.join(','));
+    eq('imported values', [b.get_strv('panel-entities'), b.get_string('entity-overrides'),
+        b.get_string('camera-mode'), b.get_int('decimal-places'), b.get_string('access-token')],
+    [['sensor.a'], '{"sensor.a":{"name":"A"}}', 'snapshot', 2, '']);
+    const data = JSON.parse(text);
+    data.settings['camera-mode'] = 'nope';
+    data.settings['decimal-places'] = 'two';
+    data.settings['unknown-key'] = 1;
+    data.settings['access-token'] = 'x';
+    const c = make();
+    const result = importConfig(c, JSON.stringify(data));
+    eq('bad values skipped', result.skipped.sort(), ['access-token', 'camera-mode', 'decimal-places', 'unknown-key']);
+    check('others imported', c.get_strv('panel-entities')[0] === 'sensor.a' && c.get_string('access-token') === '');
+    let failed = false;
+    try {
+        importConfig(c, '{"hello": 1}');
+    } catch {
+        failed = true;
+    }
+    check('foreign file refused', failed);
+}
+
 function mjpegTests() {
     const jpeg = n => [0xFF, 0xD8, n, 0xFF, 0x00, n, 0xFF, 0xD9];
     const enc = t => [...new TextEncoder().encode(t)];
@@ -414,6 +456,7 @@ mjpegTests();
 displayTimeTests();
 entityListTests();
 effectTests();
+configFileTests();
 mdiTests();
 clientTests().catch(e => {
     failures++;
