@@ -33,6 +33,7 @@ import {
     DEFAULT_EFFECT_DURATION, EFFECTS, EFFECT_PRESETS, effectAlpha, getEffect, getEffectRules, hasEffect, paintEffect, rotateHue,
 } from '../lib/effects.js';
 import {MjpegParser} from '../lib/mjpeg.js';
+import {entityItems, lastSegment, matchItems, serviceItems, stateItems} from '../lib/completion.js';
 import {getClickAction, isValidClickUrl, resolveClick} from '../lib/clickActions.js';
 import {
     SHORTCUT_SLOTS, firstFreeSlot, isActionComplete, parseActionData, parseShortcutActions,
@@ -150,6 +151,8 @@ async function clientTests() {
     eq('config', client.config?.location_name, 'Home');
     eq('filtered entities', [...client.entities.keys()].sort(), ['light.kitchen', 'sensor.living_room_temperature']);
 
+    const services = await client.fetchServices();
+    eq('get_services', Object.keys(services.light), ['turn_on', 'toggle']);
     const states = await client.fetchStates();
     eq('get_states', states.length, Object.keys(fake.states).length);
 
@@ -408,6 +411,34 @@ function assistTests() {
         pipelineError = [e.code, e.message];
     }
     eq('pipeline error', pipelineError, ['intent-failed', 'Boom']);
+}
+
+function completionTests() {
+    const entities = entityItems([
+        {entity_id: 'light.kitchen', state: 'on', attributes: {friendly_name: 'Kitchen'}},
+        {entity_id: 'sensor.kitchen_temperature', state: '21', attributes: {friendly_name: 'Température cuisine'}},
+        {entity_id: 'light.living_room', state: 'off', attributes: {friendly_name: 'Living room lamp'}},
+        {entity_id: 'switch.coffee', state: 'off', attributes: {}},
+    ]);
+    eq('entities sorted by name', entities.map(e => e.label),
+        ['Kitchen', 'Living room lamp', 'switch.coffee', 'Température cuisine']);
+    eq('match id prefix first', matchItems(entities, 'light').map(e => e.key), ['light.kitchen', 'light.living_room']);
+    eq('match object id', matchItems(entities, 'kit').map(e => e.key), ['light.kitchen', 'sensor.kitchen_temperature']);
+    eq('match accents and words', matchItems(entities, 'temperature cuis').map(e => e.key), ['sensor.kitchen_temperature']);
+    eq('match label', matchItems(entities, 'lamp').map(e => e.key), ['light.living_room']);
+    eq('empty query lists all', matchItems(entities, ' ').length, 4);
+    eq('limit', matchItems(entities, '', 2).length, 2);
+    const services = serviceItems({light: {turn_on: {name: 'Turn on'}}, script: {leave: {}}});
+    eq('services', services.map(s => [s.key, s.label]), [['light.turn_on', 'Turn on'], ['script.leave', 'script.leave']]);
+    eq('match service', matchItems(services, 'turn').map(s => s.key), ['light.turn_on']);
+    eq('states of a select', stateItems({entity_id: 'input_select.mode', state: 'eco', attributes: {options: ['eco', 'comfort']}}).map(s => s.key),
+        ['eco', 'comfort', 'unavailable', 'unknown']);
+    eq('states of a light', stateItems({entity_id: 'light.a', state: 'off', attributes: {}}).map(s => s.key),
+        ['off', 'on', 'unavailable', 'unknown']);
+    eq('states of an unknown entity', stateItems(undefined, 'lock').map(s => s.key).slice(0, 2), ['locked', 'unlocked']);
+    eq('last segment', lastSegment('home, wo').query, 'wo');
+    eq('replace last segment', lastSegment('home,wo').replace('work'), 'home, work');
+    eq('replace single', lastSegment('ho').replace('home'), 'home');
 }
 
 function clickTests() {
@@ -906,6 +937,7 @@ mjpegTests();
 displayTimeTests();
 shortcutTests();
 clickTests();
+completionTests();
 assistTests();
 entityListTests();
 effectTests();

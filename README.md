@@ -125,6 +125,10 @@ controls entities from a menu.
 - **Access token in the GNOME keyring** (libsecret), falling back to the
   settings of the extension when the keyring is not available. Invalid
   (self-signed) certificates can be accepted for the internal URL only.
+- **Suggestions while typing** in the preferences: the fields of entities
+  show the matching entities (name, entity id, state and icon), the fields of
+  actions the actions of Home Assistant, and the fields of values the values
+  the entity can take. Arrows and Enter, or a click, pick one.
 - **libadwaita preferences**: connection (with a test), home networks ("Add
   as a home network" button), choice and order of the entities, custom name
   and icon per entity (with an icon picker or an image), icon and text, icon
@@ -253,12 +257,14 @@ and translated in `po/`.
 | `prefs.js` | Preferences window (libadwaita) |
 | `prefsShortcuts.js` | Keyboard shortcuts page of the preferences |
 | `prefsEditors.js` | Editors of the preferences: conditions, colors, texts |
+| `prefsCompletion.js` | Suggestions of the text fields of the preferences |
 | `iconPicker.js` | Icon picker of the preferences |
 | `lib/haClient.js` | Home Assistant WebSocket client (Soup 3) |
 | `lib/network.js` | Wi-Fi detection (libnm) and internal/external URL choice |
 | `lib/tokenStore.js` | Token storage in the keyring (libsecret) |
 | `lib/entities.js` | Names, translated states, icons, actions |
 | `lib/clickActions.js` | Actions on click of the entities |
+| `lib/completion.js` | Matching and items of the suggestions |
 | `lib/conditions.js` | Display conditions |
 | `lib/assist.js` | Assist conversations |
 | `lib/configFile.js` | Export and import of the settings |
