@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Preferences window.
+// Preferences window: a sidebar with the sections, like GNOME Settings.
 
 import Adw from 'gi://Adw';
 import Gdk from 'gi://Gdk';
@@ -11,15 +11,16 @@ import Gtk from 'gi://Gtk';
 import {ExtensionPreferences, gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
 import {pickIcon} from './iconPicker.js';
+import {SidebarLayout} from './prefsLayout.js';
 import {ShortcutsPage} from './prefsShortcuts.js';
 import {
     addClickActionRows, addColorRows, addConditionRows, addEffectRuleRows, addStateLabelRows,
-    clickActionSummary, colorsSummary, conditionsSummary, effectLabels, effectRulesSummary,
-    stateLabelsSummary,
+    clickActionSummary, colorsSummary, conditionsSummary, effectLabels, stateLabelsSummary,
 } from './prefsEditors.js';
 import {forPlace} from './lib/conditions.js';
 import {exportConfig, importConfig} from './lib/configFile.js';
 import {notifyServiceName} from './lib/mobileApp.js';
+import {SENSOR_SWITCHES} from './lib/pcSensors.js';
 import {
     DEFAULT_EFFECT_COLOR, DEFAULT_EFFECT_DURATION, EFFECTS, EFFECT_PRESETS, MAX_EFFECT_DURATION,
 } from './lib/effects.js';
@@ -74,6 +75,50 @@ function bindEntry(settings, key, row) {
     row.connect('apply', () => settings.set_string(key, row.text.trim()));
 }
 
+/** Boolean setting shown as an Adw.SwitchRow. */
+function switchRow(settings, key, title, subtitle = '') {
+    const row = new Adw.SwitchRow({title, subtitle});
+    settings.bind(key, row, 'active', Gio.SettingsBindFlags.DEFAULT);
+    return row;
+}
+
+/** Integer setting shown as an Adw.SpinRow. */
+function spinRow(settings, key, title, subtitle, lower, upper, step = 1, pageStep = 10) {
+    const row = new Adw.SpinRow({
+        title,
+        subtitle,
+        adjustment: new Gtk.Adjustment({
+            lower, upper, step_increment: step, page_increment: pageStep,
+        }),
+    });
+    settings.bind(key, row, 'value', Gio.SettingsBindFlags.DEFAULT);
+    return row;
+}
+
+/** Row with a chevron, opening another page. */
+function navigationRow(title, subtitle, callback) {
+    const row = new Adw.ActionRow({
+        title: escape(title),
+        subtitle: escape(subtitle),
+        activatable: true,
+    });
+    row.add_suffix(new Gtk.Image({icon_name: 'go-next-symbolic'}));
+    row.connect('activated', callback);
+    return row;
+}
+
+function makeGroup(rows, props = {}) {
+    const group = new Adw.PreferencesGroup(props);
+    rows.forEach(row => group.add(row));
+    return group;
+}
+
+function makePage(groups) {
+    const page = new Adw.PreferencesPage();
+    groups.forEach(group => page.add(group));
+    return page;
+}
+
 export default class HACompanionPreferences extends ExtensionPreferences {
     fillPreferencesWindow(window) {
         setGettext(_);
@@ -86,8 +131,8 @@ export default class HACompanionPreferences extends ExtensionPreferences {
         this._services = {};
         this._network = new NetworkMonitor();
 
-        window.set_default_size(760, 820);
-        window.search_enabled = true;
+        window.set_default_size(960, 760);
+        window.search_enabled = false;
 
         const css = new Gtk.CssProvider();
         const style = `.ha-tag { font-size: 0.8em; font-weight: bold; padding: 2px 8px;
@@ -95,7 +140,10 @@ export default class HACompanionPreferences extends ExtensionPreferences {
             .ha-tag-off { background: alpha(currentColor, 0.08); color: alpha(currentColor, 0.45); }
             .ha-dragged { opacity: 0.4; }
             .ha-drag-icon { padding: 8px 14px; border-radius: 8px;
-                background: @card_bg_color; box-shadow: 0 2px 6px alpha(black, 0.3); }`;
+                background: @card_bg_color; box-shadow: 0 2px 6px alpha(black, 0.3); }
+            .ha-badge { font-size: 0.7em; }
+            .ha-badge.success { color: @success_color; }
+            .ha-badge.error { color: @error_color; }`;
         if (css.load_from_string)
             css.load_from_string(style);
         else
@@ -105,11 +153,9 @@ export default class HACompanionPreferences extends ExtensionPreferences {
 
         this._migrate();
 
-        window.add(this._buildConnectionPage());
-        window.add(this._buildEntitiesPage());
-        window.add(this._buildAppearancePage());
+        const layout = this._layout = new SidebarLayout(window, _('Home Assistant'));
         const prefs = this;
-        window.add(new ShortcutsPage({
+        const shortcuts = new ShortcutsPage({
             settings: this._settings,
             window,
             get states() {
@@ -120,7 +166,48 @@ export default class HACompanionPreferences extends ExtensionPreferences {
             },
             getOverrides: () => this._getOverrides(),
             pushPage: (title, groups) => this._pushPage(title, groups),
-        }).page);
+            popPage: () => layout.pop(),
+        });
+
+        const sections = [
+            ['server', _('Server'), 'network-server-symbolic', () => this._buildServerSection()],
+            ['entities', _('Entities'), 'view-list-symbolic', () => this._buildEntitiesSection()],
+            ['panel', _('Top Bar'), 'focus-top-bar-symbolic', () => this._buildTopBarSection()],
+            ['menu', _('Menu'), 'open-menu-symbolic', () => this._buildMenuSection()],
+            ['assist', _('Assist'), 'user-available-symbolic', () => this._buildAssistSection()],
+            ['notifications', _('Notifications'), 'preferences-system-notifications-symbolic',
+                () => this._buildNotificationsSection()],
+            ['computer', _('This Computer'), 'computer-symbolic', () => this._buildComputerSection()],
+            ['shortcuts', _('Keyboard Shortcuts'), 'preferences-desktop-keyboard-shortcuts-symbolic',
+                () => shortcuts.page],
+            ['backup', _('Backup'), 'document-save-symbolic', () => this._buildBackupSection()],
+            ['about', _('About'), 'help-about-symbolic', () => this._buildAboutSection()],
+        ];
+        for (const [id, title, icon, build] of sections) {
+            layout.addSection({
+                id, title, icon,
+                content: build(),
+                separated: id === 'backup',
+                onShown: id === 'entities' ? () => this._rebuildList() : null,
+            });
+        }
+        layout.setExtraSearchItems(() => this._settings.get_strv('entity-order').map(entityId => ({
+            title: getEntityName(entityId, this._states.get(entityId), this._getOverrides()),
+            subtitle: `${_('Entities')} › ${entityId}`,
+            open: () => {
+                layout.select('entities');
+                this._openEntityPage(entityId);
+            },
+        })));
+
+        // GNOME Shell checks that the window got a page; the sidebar
+        // layout then replaces the content of the window.
+        if (window.add)
+            window.add(new Adw.PreferencesPage());
+        layout.attach();
+        const configured = this._settings.get_string('internal-url') ||
+            this._settings.get_string('external-url');
+        layout.select(configured ? 'entities' : 'server');
 
         const networkId = this._network.connect('changed', () => this._updateNetworkRows());
         this._network.init().then(() => this._updateNetworkRows()).catch(logError);
@@ -131,6 +218,8 @@ export default class HACompanionPreferences extends ExtensionPreferences {
             this._updateNetworkRows();
             if (token)
                 this._loadEntities({silent: true});
+            else
+                this._setStatus('none');
         }).catch(logError);
 
         window.connect('close-request', () => {
@@ -141,7 +230,7 @@ export default class HACompanionPreferences extends ExtensionPreferences {
     }
 
     _toast(text) {
-        this._window.add_toast(new Adw.Toast({title: text, timeout: 3}));
+        this._layout.toast(text);
     }
 
     _connectionConfig() {
@@ -155,34 +244,63 @@ export default class HACompanionPreferences extends ExtensionPreferences {
         };
     }
 
+    /** Pushes a page with the given groups. */
+    _pushPage(title, groups) {
+        const page = makePage(groups);
+        const navPage = this._layout.push(title, page);
+        return {navPage, page};
+    }
+
+    /**
+     * Pushes a page whose groups are built again when it shows again (the
+     * summaries change in the editor pages) or when refill() is called.
+     *
+     * @param {function(): string} getTitle
+     * @param {function(function(): void): Adw.PreferencesGroup[]} build
+     */
+    _pushLivePage(getTitle, build) {
+        const {navPage, page} = this._pushPage(getTitle(), []);
+        let groups = [];
+        const refill = () => {
+            groups.forEach(group => page.remove(group));
+            groups = build(refill);
+            groups.forEach(group => page.add(group));
+            navPage.title = getTitle();
+        };
+        refill();
+        navPage.connect('showing', () => refill());
+        return navPage;
+    }
+
     // =====================================================================
-    // Connection page
+    // Server
     // =====================================================================
 
-    _buildConnectionPage() {
+    _buildServerSection() {
         const s = this._settings;
-        const page = new Adw.PreferencesPage({
-            title: _('Connection'),
-            name: 'connection',
-            icon_name: 'network-server-symbolic',
-        });
 
-        // --- Server ------------------------------------------------------
-        const server = new Adw.PreferencesGroup({
-            title: _('Home Assistant Server'),
-            description: _('Create a long-lived access token from your Home Assistant profile page, in the Security tab.'),
+        // --- State of the connection ------------------------------------------
+        this._statusRow = new Adw.ActionRow({title: escape(_('Connecting…'))});
+        this._statusRow.subtitle_selectable = true;
+        this._statusIcon = new Gtk.Image({icon_name: 'content-loading-symbolic'});
+        this._statusRow.add_prefix(this._statusIcon);
+        this._testButton = new Gtk.Button({
+            label: _('Test'),
+            valign: Gtk.Align.CENTER,
+            tooltip_text: _('Checks the internal and the external URL'),
         });
-        page.add(server);
+        this._testButton.connect('clicked', () => this._testConnection());
+        this._statusRow.add_suffix(this._testButton);
+        this._statusDetail = '';
 
+        // --- Addresses -----------------------------------------------------
         const internalRow = new Adw.EntryRow({title: _('Internal URL (home network)')});
         bindEntry(s, 'internal-url', internalRow);
         internalRow.input_purpose = Gtk.InputPurpose.URL;
-        server.add(internalRow);
 
         const externalRow = new Adw.EntryRow({title: _('External URL (everywhere else)')});
         bindEntry(s, 'external-url', externalRow);
         externalRow.input_purpose = Gtk.InputPurpose.URL;
-        server.add(externalRow);
 
         this._tokenRow = new Adw.PasswordEntryRow({
             title: _('Long-lived access token'),
@@ -197,41 +315,22 @@ export default class HACompanionPreferences extends ExtensionPreferences {
                 this._toast(_('Access token saved in the GNOME keyring'));
             else
                 this._toast(_('Access token saved in the extension settings'));
+            if (this._token)
+                this._loadEntities({silent: true});
+            else
+                this._setStatus('none');
         });
-        server.add(this._tokenRow);
         keyringAvailable().then(available => {
-            if (!available) {
+            if (!available)
                 this._tokenRow.title = _('Long-lived access token (keyring unavailable)');
-            }
         });
 
-        const tlsRow = new Adw.SwitchRow({
-            title: _('Accept invalid certificates'),
-            subtitle: _('For a self-signed certificate on the internal URL only. The external URL always needs a valid certificate.'),
+        const addresses = makeGroup([internalRow, externalRow, this._tokenRow], {
+            title: _('Addresses'),
+            description: _('Create a long-lived access token from your Home Assistant profile page, in the Security tab.'),
         });
-        s.bind('allow-insecure-tls', tlsRow, 'active', Gio.SettingsBindFlags.DEFAULT);
-        server.add(tlsRow);
 
-        const testRow = new Adw.ActionRow({
-            title: _('Test the connection'),
-            subtitle: _('Checks the internal and the external URL'),
-        });
-        const testButton = new Gtk.Button({
-            label: _('Test'),
-            valign: Gtk.Align.CENTER,
-        });
-        testButton.connect('clicked', () => this._testConnection(testRow, testButton));
-        testRow.add_suffix(testButton);
-        testRow.activatable_widget = testButton;
-        server.add(testRow);
-
-        // --- Network detection ---------------------------------------------
-        const network = new Adw.PreferencesGroup({
-            title: _('Network Detection'),
-            description: _('Like the official Android app, the internal URL is used while connected to one of your home Wi-Fi networks, and the external URL everywhere else.'),
-        });
-        page.add(network);
-
+        // --- Choice of the address ------------------------------------------
         const modeRow = new Adw.ComboRow({
             title: _('URL to use'),
             model: Gtk.StringList.new([
@@ -241,7 +340,43 @@ export default class HACompanionPreferences extends ExtensionPreferences {
             ]),
         });
         bindCombo(s, 'connection-mode', modeRow, ['auto', 'internal', 'external']);
-        network.add(modeRow);
+
+        const openNetworks = this._layout.addSubpage('server', _('Home Networks'),
+            this._buildHomeNetworksPage());
+        this._homeNetworksRow = navigationRow(_('Home networks'), '', openNetworks);
+
+        const choice = makeGroup([modeRow, this._homeNetworksRow], {
+            title: _('Choice of the Address'),
+            description: _('Like the official Android app, the internal URL is used while connected to one of your home networks, and the external URL everywhere else.'),
+        });
+
+        // --- Advanced ------------------------------------------------------
+        const tlsRow = switchRow(s, 'allow-insecure-tls', _('Accept invalid certificates'),
+            _('For a self-signed certificate on the internal URL only. The external URL always needs a valid certificate.'));
+        const delayRow = spinRow(s, 'reconnect-max-delay',
+            _('Maximum delay between reconnection attempts'), _('In seconds'), 5, 600, 5, 30);
+        const openAdvanced = this._layout.addSubpage('server', _('Advanced'),
+            makePage([makeGroup([tlsRow, delayRow])]));
+        const advanced = makeGroup([navigationRow(_('Advanced'),
+            _('Certificates, reconnection delay'), openAdvanced)]);
+
+        const page = makePage([makeGroup([this._statusRow]), addresses, choice, advanced]);
+
+        const ids = [
+            s.connect('changed::home-ssids', () => {
+                this._rebuildSsids();
+                this._updateNetworkRows();
+            }),
+            ...['internal-url', 'external-url', 'connection-mode', 'wired-is-home']
+                .map(key => s.connect(`changed::${key}`, () => this._updateNetworkRows())),
+        ];
+        page.connect('destroy', () => ids.forEach(id => s.disconnect(id)));
+        this._updateNetworkRows();
+        return page;
+    }
+
+    _buildHomeNetworksPage() {
+        const s = this._settings;
 
         this._currentNetworkRow = new Adw.ActionRow({
             title: _('Current network'),
@@ -261,27 +396,15 @@ export default class HACompanionPreferences extends ExtensionPreferences {
             s.set_strv('home-ssids', ssids);
         });
         this._currentNetworkRow.add_suffix(this._addCurrentButton);
-        network.add(this._currentNetworkRow);
 
-        this._urlInUseRow = new Adw.ActionRow({title: _('URL in use')});
-        this._urlInUseRow.subtitle_selectable = true;
-        network.add(this._urlInUseRow);
+        const wiredRow = switchRow(s, 'wired-is-home', _('Wired connections are at home'),
+            _('Use the internal URL whenever an Ethernet cable is plugged in'));
 
-        const wiredRow = new Adw.SwitchRow({
-            title: _('Wired connections are at home'),
-            subtitle: _('Use the internal URL whenever an Ethernet cable is plugged in'),
-        });
-        s.bind('wired-is-home', wiredRow, 'active', Gio.SettingsBindFlags.DEFAULT);
-        network.add(wiredRow);
-
-        // --- Home networks --------------------------------------------------
         this._ssidGroup = new Adw.PreferencesGroup({
             title: _('Home Wi-Fi Networks'),
             description: _('Network names (SSID), case sensitive'),
         });
-        page.add(this._ssidGroup);
         this._ssidRows = [];
-
         this._addSsidRow = new Adw.EntryRow({
             title: _('Add a network'),
             show_apply_button: true,
@@ -296,68 +419,7 @@ export default class HACompanionPreferences extends ExtensionPreferences {
         this._ssidGroup.add(this._addSsidRow);
         this._rebuildSsids();
 
-        // --- Advanced -----------------------------------------------------
-        const device = new Adw.PreferencesGroup({
-            title: _('This Computer in Home Assistant'),
-            description: _('Registers this computer like the mobile app: Home Assistant can then send it notifications with buttons and receive its sensors. To remove it, delete the device in Home Assistant.'),
-        });
-        page.add(device);
-        const deviceRow = new Adw.SwitchRow({title: _('Register this computer')});
-        s.bind('mobile-app-enabled', deviceRow, 'active', Gio.SettingsBindFlags.DEFAULT);
-        device.add(deviceRow);
-        const deviceNameRow = new Adw.EntryRow({
-            title: fmt(_('Name in Home Assistant (empty: %s)'), GLib.get_host_name()),
-        });
-        bindEntry(s, 'mobile-app-device-name', deviceNameRow);
-        device.add(deviceNameRow);
-        const serviceRow = new Adw.ActionRow({
-            title: _('Notification action'),
-            subtitle_selectable: true,
-        });
-        const updateService = () => {
-            const name = s.get_string('mobile-app-device-name').trim() || GLib.get_host_name();
-            let registered = false;
-            try {
-                registered = Boolean(JSON.parse(s.get_string('mobile-app-registration') || '{}').webhook_id);
-            } catch {}
-            serviceRow.subtitle = s.get_boolean('mobile-app-enabled')
-                ? `${notifyServiceName(name)}${registered ? '' : ` (${_('not registered yet')})`}`
-                : _('Turn on the registration first');
-        };
-        updateService();
-        const serviceIds = ['mobile-app-enabled', 'mobile-app-device-name', 'mobile-app-registration']
-            .map(key => s.connect(`changed::${key}`, updateService));
-        page.connect('destroy', () => serviceIds.forEach(id => s.disconnect(id)));
-        device.add(serviceRow);
-        const sensorsRow = new Adw.SwitchRow({
-            title: _('Send the sensors of this computer'),
-            subtitle: _('Screen locked, user active (input in the last 5 minutes), suspended, battery'),
-        });
-        s.bind('mobile-app-sensors', sensorsRow, 'active', Gio.SettingsBindFlags.DEFAULT);
-        s.bind('mobile-app-enabled', sensorsRow, 'sensitive', Gio.SettingsBindFlags.GET);
-        device.add(sensorsRow);
-
-        const advanced = new Adw.PreferencesGroup({title: _('Advanced')});
-        page.add(advanced);
-        const delayRow = new Adw.SpinRow({
-            title: _('Maximum delay between reconnection attempts'),
-            subtitle: _('In seconds'),
-            adjustment: new Gtk.Adjustment({lower: 5, upper: 600, step_increment: 5, page_increment: 30}),
-        });
-        s.bind('reconnect-max-delay', delayRow, 'value', Gio.SettingsBindFlags.DEFAULT);
-        advanced.add(delayRow);
-
-        const ids = [
-            s.connect('changed::home-ssids', () => {
-                this._rebuildSsids();
-                this._updateNetworkRows();
-            }),
-            ...['internal-url', 'external-url', 'connection-mode', 'wired-is-home']
-                .map(key => s.connect(`changed::${key}`, () => this._updateNetworkRows())),
-        ];
-        page.connect('destroy', () => ids.forEach(id => s.disconnect(id)));
-
-        return page;
+        return makePage([makeGroup([this._currentNetworkRow, wiredRow]), this._ssidGroup]);
     }
 
     _rebuildSsids() {
@@ -380,22 +442,29 @@ export default class HACompanionPreferences extends ExtensionPreferences {
     }
 
     _updateNetworkRows() {
-        if (!this._currentNetworkRow)
+        if (!this._currentNetworkRow || !this._statusRow)
             return;
+        const s = this._settings;
         const net = this._network;
-        const homeSsids = this._settings.get_strv('home-ssids');
+        const homeSsids = s.get_strv('home-ssids');
 
-        let subtitle;
+        let network;
         if (!net.available)
-            subtitle = _('NetworkManager is not available');
+            network = _('NetworkManager is not available');
         else if (net.ssids.length)
-            subtitle = fmt(_('Wi-Fi: %s'), net.ssids.join(', '));
+            network = fmt(_('Wi-Fi: %s'), net.ssids.join(', '));
         else if (net.wired)
-            subtitle = _('Wired connection');
+            network = _('Wired connection');
         else
-            subtitle = _('Not connected to a Wi-Fi network');
-        this._currentNetworkRow.subtitle = escape(subtitle);
+            network = _('Not connected to a Wi-Fi network');
+        this._currentNetworkRow.subtitle = escape(network);
         this._addCurrentButton.sensitive = net.ssids.some(ssid => !homeSsids.includes(ssid));
+
+        const homes = [...homeSsids];
+        if (s.get_boolean('wired-is-home'))
+            homes.push(_('wired connections'));
+        this._homeNetworksRow.subtitle = escape(homes.length
+            ? homes.join(', ') : _('None: the external URL is always used in automatic mode'));
 
         const info = resolveUrl(this._connectionConfig(), net);
         let where;
@@ -405,17 +474,53 @@ export default class HACompanionPreferences extends ExtensionPreferences {
             where = _('External URL');
         else
             where = _('No URL configured');
-        const home = info.atHome ? _('at home') : _('away from home');
-        this._urlInUseRow.subtitle = escape(info.url
-            ? `${where} (${home}) · ${info.url}`
-            : where);
+        this._urlLine = info.url ? `${where} · ${info.url} · ${network}` : where;
+        this._showStatusText();
     }
 
-    async _testConnection(row, button) {
+    /**
+     * State shown at the top of the Server section and as a dot in the
+     * sidebar.
+     *
+     * @param {string} kind 'none', 'connecting', 'ok' or 'error'
+     * @param {string} [title]
+     * @param {string} [detail] line above the URL in use
+     */
+    _setStatus(kind, title = '', detail = '') {
+        const titles = {
+            none: _('Not set up'),
+            connecting: _('Connecting…'),
+            ok: _('Connected'),
+            error: _('Could not connect'),
+        };
+        const icons = {
+            none: 'dialog-information-symbolic',
+            connecting: 'content-loading-symbolic',
+            ok: 'emblem-ok-symbolic',
+            error: 'dialog-warning-symbolic',
+        };
+        this._statusRow.title = escape(title || titles[kind]);
+        this._statusIcon.icon_name = icons[kind];
+        this._statusIcon.css_classes = kind === 'ok' ? ['success']
+            : kind === 'error' ? ['error'] : [];
+        this._statusDetail = kind === 'none' && !detail
+            ? _('Enter the address of Home Assistant and an access token')
+            : detail;
+        this._showStatusText();
+        this._layout.setBadge('server', kind === 'ok' || kind === 'error' ? kind : null,
+            title || titles[kind]);
+    }
+
+    _showStatusText() {
+        this._statusRow.subtitle = escape([this._statusDetail, this._urlLine]
+            .filter(Boolean).join('\n'));
+    }
+
+    async _testConnection() {
         const s = this._settings;
         const token = this._token;
         if (!token) {
-            row.subtitle = escape(_('Save an access token first'));
+            this._setStatus('none', '', _('Save an access token first'));
             return;
         }
 
@@ -424,25 +529,31 @@ export default class HACompanionPreferences extends ExtensionPreferences {
             [_('External'), s.get_string('external-url')],
         ].filter(([, url]) => url.trim());
         if (!targets.length) {
-            row.subtitle = escape(_('Enter at least one URL'));
+            this._setStatus('none', '', _('Enter at least one URL'));
             return;
         }
 
-        button.sensitive = false;
-        row.subtitle = escape(_('Testing…'));
+        this._testButton.sensitive = false;
+        this._setStatus('connecting', _('Testing…'));
         const results = [];
+        let connected = null;
         for (const [label, url] of targets) {
             // eslint-disable-next-line no-await-in-loop
             const result = await this._tryConnect(url, token);
             result.client?.destroy();
+            if (result.ok)
+                connected ??= result.config;
             results.push(result.ok
                 ? fmt(_('%s: connected to %s (%s)'), label,
                     result.config?.location_name ?? 'Home Assistant',
                     result.config?.version ?? '?')
                 : fmt(_('%s: %s'), label, result.error));
         }
-        row.subtitle = escape(results.join('\n'));
-        button.sensitive = true;
+        const ok = results.length && connected;
+        this._setStatus(ok ? 'ok' : 'error',
+            ok ? fmt(_('Connected to %s'), connected.location_name ?? 'Home Assistant') : '',
+            results.join('\n'));
+        this._testButton.sensitive = true;
     }
 
     async _tryConnect(url, token) {
@@ -471,70 +582,25 @@ export default class HACompanionPreferences extends ExtensionPreferences {
     }
 
     // =====================================================================
-    // Entities page
+    // Entities
     // =====================================================================
 
-    _buildEntitiesPage() {
+    _buildEntitiesSection() {
         const s = this._settings;
-        const page = new Adw.PreferencesPage({
-            title: _('Entities'),
-            name: 'entities',
-            icon_name: 'view-list-symbolic',
-        });
 
         this._entitiesGroup = new Adw.PreferencesGroup({
-            title: _('Entities'),
             description: _('Click an entity to set it up. Drag it to change the order, used in the top bar and in the menu.'),
         });
-        page.add(this._entitiesGroup);
         this._listRows = [];
-        this._entitiesGroup.set_header_suffix(this._makeAddButton());
 
-        const options = new Adw.PreferencesGroup({title: _('Options')});
-        page.add(options);
-        const actionsRow = new Adw.SwitchRow({
-            title: _('Control entities from the menu'),
-            subtitle: _('Toggle lights and switches, lock or unlock, activate scenes and scripts, press buttons'),
+        const addButton = new Gtk.Button({
+            label: _('Add Entities'),
+            halign: Gtk.Align.CENTER,
+            css_classes: ['suggested-action', 'pill'],
         });
-        s.bind('enable-actions', actionsRow, 'active', Gio.SettingsBindFlags.DEFAULT);
-        options.add(actionsRow);
-        const allRow = new Adw.SwitchRow({
-            title: _('Show all entities'),
-            subtitle: _('Adds a submenu per domain listing every entity of Home Assistant'),
-        });
-        s.bind('show-all-entities', allRow, 'active', Gio.SettingsBindFlags.DEFAULT);
-        options.add(allRow);
-        const richRow = new Adw.SwitchRow({
-            title: _('Rich controls'),
-            subtitle: _('Sliders for brightness, volume, cover position and numbers, buttons for thermostats'),
-        });
-        s.bind('show-rich-controls', richRow, 'active', Gio.SettingsBindFlags.DEFAULT);
-        options.add(richRow);
-        const notificationsRow = new Adw.SwitchRow({
-            title: _('Home Assistant notifications'),
-            subtitle: _('Show new Home Assistant notifications on the desktop and list them in the menu'),
-        });
-        s.bind('relay-notifications', notificationsRow, 'active', Gio.SettingsBindFlags.DEFAULT);
-        options.add(notificationsRow);
-        const assistRow = new Adw.SwitchRow({
-            title: _('Assist in the menu'),
-            subtitle: _('Type a sentence for Home Assistant, e.g. “turn off the kitchen”'),
-        });
-        s.bind('show-assist', assistRow, 'active', Gio.SettingsBindFlags.DEFAULT);
-        options.add(assistRow);
-        this._pipelineRow = new Adw.ComboRow({
-            title: _('Assistant'),
-            subtitle: _('Assist pipeline of Home Assistant used by the menu and the shortcuts'),
-        });
-        this._pipelineRow.connect('notify::selected', () => {
-            if (this._syncingPipelines)
-                return;
-            const id = this._pipelineIds?.[this._pipelineRow.selected];
-            if (id !== undefined)
-                s.set_string('assist-pipeline', id);
-        });
-        this._setPipelines(null);
-        options.add(this._pipelineRow);
+        addButton.connect('clicked', () => this._showAddWindow());
+        const addGroup = new Adw.PreferencesGroup();
+        addGroup.add(addButton);
 
         // --- Search (shown in the "Add Entities" window) -----------------
         this._searchGroup = new Adw.PreferencesGroup({
@@ -566,6 +632,7 @@ export default class HACompanionPreferences extends ExtensionPreferences {
         });
         this._searchGroup.add(this._searchList);
 
+        const page = makePage([this._entitiesGroup, addGroup]);
         this._rebuildList();
         this._updateSearch();
 
@@ -575,22 +642,7 @@ export default class HACompanionPreferences extends ExtensionPreferences {
                 this._syncSearchToggles();
             }));
         page.connect('destroy', () => ids.forEach(id => s.disconnect(id)));
-
         return page;
-    }
-
-    _makeAddButton() {
-        const content = new Adw.ButtonContent({
-            icon_name: 'list-add-symbolic',
-            label: _('Add Entities'),
-        });
-        const button = new Gtk.Button({
-            child: content,
-            valign: Gtk.Align.CENTER,
-            css_classes: ['flat'],
-        });
-        button.connect('clicked', () => this._showAddWindow());
-        return button;
     }
 
     /** Window to search the entities and add them to the top bar or menu. */
@@ -625,6 +677,7 @@ export default class HACompanionPreferences extends ExtensionPreferences {
             return;
         }
         this._searchStatus.label = _('Loading entities…');
+        this._setStatus('connecting');
 
         const preferred = resolveUrl(this._connectionConfig(), this._network).url;
         const urls = [...new Set([preferred,
@@ -651,6 +704,10 @@ export default class HACompanionPreferences extends ExtensionPreferences {
                     {type: 'assist_pipeline/pipeline/list'}).catch(() => null));
                 this._rebuildList();
                 this._updateSearch();
+                const config = result.config ?? {};
+                this._setStatus('ok',
+                    fmt(_('Connected to %s'), config.location_name ?? 'Home Assistant'),
+                    fmt(_('Home Assistant %s · %d entities'), config.version ?? '?', states.length));
                 if (!silent)
                     this._toast(fmt(_('%d entities loaded'), states.length));
                 return;
@@ -661,27 +718,7 @@ export default class HACompanionPreferences extends ExtensionPreferences {
             }
         }
         this._searchStatus.label = fmt(_('Could not load the entities: %s'), lastError);
-    }
-
-    /** Fills the choice of Assist pipeline, from assist_pipeline/pipeline/list. */
-    _setPipelines(result) {
-        const current = this._settings.get_string('assist-pipeline');
-        const pipelines = result?.pipelines ?? [];
-        const preferred = pipelines.find(p => p.id === result?.preferred_pipeline);
-        const ids = ['', ...pipelines.map(p => p.id)];
-        const names = [
-            preferred ? fmt(_('Preferred (%s)'), preferred.name) : _('Preferred'),
-            ...pipelines.map(p => p.name || p.id),
-        ];
-        if (!ids.includes(current)) {
-            ids.push(current);
-            names.push(current);
-        }
-        this._syncingPipelines = true;
-        this._pipelineIds = ids;
-        this._pipelineRow.model = Gtk.StringList.new(names);
-        this._pipelineRow.selected = ids.indexOf(current);
-        this._syncingPipelines = false;
+        this._setStatus('error', '', lastError);
     }
 
     _getOverrides() {
@@ -771,6 +808,8 @@ export default class HACompanionPreferences extends ExtensionPreferences {
 
     _moveEntity(from, to) {
         const order = this._settings.get_strv('entity-order');
+        if (to < 0 || to >= order.length)
+            return;
         const [item] = order.splice(from, 1);
         order.splice(to, 0, item);
         this._settings.set_strv('entity-order', order);
@@ -786,7 +825,14 @@ export default class HACompanionPreferences extends ExtensionPreferences {
         this._settings.set_string('entity-overrides', JSON.stringify(overrides));
     }
 
+    _stateText(entityId) {
+        const state = this._states.get(entityId);
+        return state ? formatEntityState(state, entityId, {}).value : '';
+    }
+
     _rebuildList() {
+        if (!this._entitiesGroup)
+            return;
         this._listRows.forEach(row => this._entitiesGroup.remove(row));
         this._listRows = [];
 
@@ -809,18 +855,21 @@ export default class HACompanionPreferences extends ExtensionPreferences {
         order.forEach((entityId, index) => {
             const state = this._states.get(entityId);
             const name = getEntityName(entityId, state, overrides);
+            const value = this._stateText(entityId);
             const row = new Adw.ActionRow({
                 title: escape(name),
-                subtitle: name === entityId ? '' : escape(entityId),
+                subtitle: escape(value ? `${entityId} · ${value}` : entityId),
                 activatable: true,
                 tooltip_text: _('Settings of the entity'),
             });
+            // Found by the search as entities, opening their page.
+            row._noSearch = true;
+            row.add_prefix(new Gtk.Image({gicon: getEntityIcon(entityId, state, overrides)}));
             row.add_prefix(new Gtk.Image({
                 icon_name: 'list-drag-handle-symbolic',
                 css_classes: ['dim-label'],
-                tooltip_text: _('Drag to change the order'),
+                tooltip_text: _('Drag to change the order, or press Alt+Up and Alt+Down'),
             }));
-            row.add_prefix(new Gtk.Image({gicon: getEntityIcon(entityId, state, overrides)}));
             this._makeDraggable(row, index);
 
             const tags = new Gtk.Box({spacing: 6, valign: Gtk.Align.CENTER});
@@ -835,22 +884,35 @@ export default class HACompanionPreferences extends ExtensionPreferences {
                 }));
             }
             row.add_suffix(tags);
-
-            const up = makeButton('go-up-symbolic', _('Move up'), () => this._moveEntity(index, index - 1));
-            up.sensitive = index > 0;
-            const down = makeButton('go-down-symbolic', _('Move down'), () => this._moveEntity(index, index + 1));
-            down.sensitive = index < order.length - 1;
-            row.add_suffix(up);
-            row.add_suffix(down);
             row.add_suffix(new Gtk.Image({icon_name: 'go-next-symbolic'}));
             row.connect('activated', () => this._openEntityPage(entityId));
+
+            // Keyboard reordering.
+            const keys = new Gtk.EventControllerKey();
+            keys.connect('key-pressed', (_c, keyval, _code, mods) => {
+                if (!(mods & Gdk.ModifierType.ALT_MASK))
+                    return false;
+                const to = keyval === Gdk.KEY_Up ? index - 1
+                    : keyval === Gdk.KEY_Down ? index + 1 : null;
+                if (to === null)
+                    return false;
+                this._focusIndex = to;
+                this._moveEntity(index, to);
+                return true;
+            });
+            row.add_controller(keys);
 
             this._entitiesGroup.add(row);
             this._listRows.push(row);
         });
+
+        if (this._focusIndex !== undefined) {
+            this._listRows[this._focusIndex]?.grab_focus();
+            this._focusIndex = undefined;
+        }
     }
 
-    /** Reordering by drag and drop, the arrows staying for the keyboard. */
+    /** Reordering by drag and drop. */
     _makeDraggable(row, index) {
         row._listIndex = index;
         const source = new Gtk.DragSource({actions: Gdk.DragAction.MOVE});
@@ -878,17 +940,6 @@ export default class HACompanionPreferences extends ExtensionPreferences {
         row.add_controller(target);
     }
 
-    /** Pushes a page with a header bar and a back button. */
-    _pushPage(title, groups) {
-        const page = new Adw.PreferencesPage();
-        groups.forEach(group => page.add(group));
-        const view = new Adw.ToolbarView({content: page});
-        view.add_top_bar(new Adw.HeaderBar());
-        const navPage = new Adw.NavigationPage({title, child: view});
-        this._window.push_subpage(navPage);
-        return {navPage, page};
-    }
-
     _editorContext() {
         const prefs = this;
         return {
@@ -905,144 +956,78 @@ export default class HACompanionPreferences extends ExtensionPreferences {
 
     /** Row opening an editor on its own page. */
     _editorRow(title, summary, pageTitle, build) {
-        const row = new Adw.ActionRow({
-            title: escape(title),
-            subtitle: escape(summary),
-            activatable: true,
-        });
-        row.add_suffix(new Gtk.Image({icon_name: 'go-next-symbolic'}));
-        row.connect('activated', () => {
+        return navigationRow(title, summary, () => {
             const group = new Adw.PreferencesGroup();
             build(group);
             this._pushPage(pageTitle, [group]);
         });
-        return row;
     }
 
-    /** Rows of the background effect played when the value changes. */
-    _addEffectRows(group, entityId, entry, refill) {
-        const presetNames = {
-            alert: _('Alert: red blink until the menu is opened'),
-            motion: _('Motion: orange heartbeat for 10 s'),
-            info: _('Info: blue breathing for 5 s'),
-            subtle: _('Subtle: grey background for 3 s'),
-        };
-        const presetRow = new Adw.ComboRow({
-            title: _('Effect preset'),
-            subtitle: _('Fills the effect, its color and its duration'),
-            model: Gtk.StringList.new([_('Choose…'), ...EFFECT_PRESETS.map(p => presetNames[p.id])]),
-            selected: 0,
-        });
-        presetRow.connect('notify::selected', () => {
-            const preset = EFFECT_PRESETS[presetRow.selected - 1];
-            if (!preset)
-                return;
-            for (const field of ['changeEffect', 'effectColor', 'effectDuration'])
-                this._setOverride(entityId, field, preset[field]);
-            refill();
-        });
-        group.add(presetRow);
+    // --- Page of an entity ------------------------------------------------
 
-        const types = ['', ...EFFECTS];
-        const effectRow = new Adw.ComboRow({
-            title: _('Effect when the value changes'),
-            subtitle: entry.effectRules?.length
-                ? _('For the values that no rule meets')
-                : _('Animated background behind the entity'),
-            model: Gtk.StringList.new(effectLabels()),
-            selected: Math.max(0, types.indexOf(entry.changeEffect ?? '')),
-        });
-        const tryButton = new Gtk.Button({
-            label: _('Try'),
-            valign: Gtk.Align.CENTER,
-            sensitive: effectRow.selected > 0,
-        });
-        tryButton.connect('clicked', () =>
-            this._settings.set_string('effect-preview', `${entityId}|${Date.now()}`));
-        effectRow.add_suffix(tryButton);
-        effectRow.connect('notify::selected', () => {
-            this._setOverride(entityId, 'changeEffect', types[effectRow.selected] ?? '');
-            refill();
-        });
-        group.add(effectRow);
-
-        // Effects by value, after the rows of the base effect.
-        const preview = () =>
-            this._settings.set_string('effect-preview', `${entityId}|${Date.now()}`);
-        const addRulesRow = () => group.add(this._editorRow(_('Effects by value'),
-            effectRulesSummary(entry.effectRules), _('Effects by value'),
-            g => addEffectRuleRows(this._editorContext(), g, entityId, preview)));
-        if (!entry.changeEffect) {
-            addRulesRow();
-            return;
-        }
-
-        const colorRow = new Adw.ActionRow({title: _('Effect color')});
-        const rgba = new Gdk.RGBA();
-        if (!rgba.parse(entry.effectColor ?? DEFAULT_EFFECT_COLOR))
-            rgba.parse(DEFAULT_EFFECT_COLOR);
-        const colorButton = new Gtk.ColorDialogButton({
-            dialog: new Gtk.ColorDialog({with_alpha: false, modal: true}),
-            rgba,
-            valign: Gtk.Align.CENTER,
-        });
-        colorButton.connect('notify::rgba', () => {
-            const c = colorButton.rgba;
-            this._setOverride(entityId, 'effectColor', `#${[c.red, c.green, c.blue]
-                .map(v => Math.round(v * 255).toString(16).padStart(2, '0')).join('')}`);
-        });
-        colorRow.add_suffix(colorButton);
-        colorRow.activatable_widget = colorButton;
-        group.add(colorRow);
-
-        const durationRow = new Adw.SpinRow({
-            title: _('Effect duration'),
-            subtitle: _('In seconds, 0 to keep it until the menu is opened'),
-            adjustment: new Gtk.Adjustment({
-                lower: 0, upper: MAX_EFFECT_DURATION, step_increment: 1, page_increment: 10,
-                value: entry.effectDuration ?? DEFAULT_EFFECT_DURATION,
-            }),
-        });
-        durationRow.connect('notify::value', () =>
-            this._setOverride(entityId, 'effectDuration', Math.round(durationRow.value)));
-        group.add(durationRow);
-        addRulesRow();
+    _entityName(entityId) {
+        return getEntityName(entityId, this._states.get(entityId), this._getOverrides());
     }
 
     /** Page with the settings of an entity, in the top bar and in the menu. */
     _openEntityPage(entityId) {
-        const name = () => getEntityName(entityId, this._states.get(entityId), this._getOverrides());
-        const {navPage, page} = this._pushPage(name(), []);
-        let groups = [];
-        const fill = () => {
-            groups.forEach(group => page.remove(group));
-            groups = this._entityGroups(entityId, navPage, fill);
-            groups.forEach(group => page.add(group));
-            navPage.title = name();
-        };
-        fill();
-        // Summaries change in the editor pages.
-        navPage.connect('showing', () => fill());
-        return navPage;
+        return this._pushLivePage(() => this._entityName(entityId),
+            refill => this._entityGroups(entityId, refill));
     }
 
-    _entityGroups(entityId, navPage, refill) {
+    _entityGroups(entityId, refill) {
         const state = this._states.get(entityId);
         const overrides = this._getOverrides();
         const entry = overrides[entityId] ?? {};
         const ctx = this._editorContext();
-        const entityName = getEntityName(entityId, state, overrides);
+        const entityName = this._entityName(entityId);
         const inPanel = this._isIn(entityId, 'panel');
         const inMenu = this._isIn(entityId, 'menu');
         const menuOwn = inPanel && Boolean(entry.menuOwn || entry.separateColors);
 
-        // --- General -------------------------------------------------------
-        const general = new Adw.PreferencesGroup({
-            title: _('General'),
-            description: escape(state
-                ? `${entityId} · ${formatEntityState(state, entityId, {}).value}`
-                : entityId),
+        // --- Header ------------------------------------------------------------
+        const hero = new Gtk.Box({spacing: 16, margin_bottom: 6});
+        hero.append(new Gtk.Image({
+            gicon: getEntityIcon(entityId, state, overrides),
+            pixel_size: 48,
+        }));
+        const heroText = new Gtk.Box({
+            orientation: Gtk.Orientation.VERTICAL,
+            valign: Gtk.Align.CENTER,
+            spacing: 2,
         });
+        heroText.append(new Gtk.Label({
+            label: entityName,
+            xalign: 0,
+            wrap: true,
+            css_classes: ['title-2'],
+        }));
+        const value = this._stateText(entityId);
+        heroText.append(new Gtk.Label({
+            label: value ? `${entityId} · ${value}` : entityId,
+            xalign: 0,
+            wrap: true,
+            selectable: true,
+            css_classes: ['dim-label'],
+        }));
+        hero.append(heroText);
+        const header = new Adw.PreferencesGroup();
+        header.add(hero);
+
+        // --- General -------------------------------------------------------
+        const placesRow = new Adw.ActionRow({title: _('Shown in')});
+        const places = new Gtk.Box({css_classes: ['linked'], valign: Gtk.Align.CENTER});
+        for (const [place, label, shown] of [
+            ['panel', _('Top Bar'), inPanel], ['menu', _('Menu'), inMenu],
+        ]) {
+            const toggle = new Gtk.ToggleButton({label, active: shown});
+            toggle.connect('toggled', () => {
+                this._setPlacement(entityId, place, toggle.active);
+                refill();
+            });
+            places.append(toggle);
+        }
+        placesRow.add_suffix(places);
 
         const nameRow = new Adw.EntryRow({
             title: _('Custom name'),
@@ -1051,43 +1036,31 @@ export default class HACompanionPreferences extends ExtensionPreferences {
         });
         nameRow.connect('apply', () => {
             this._setOverride(entityId, 'name', nameRow.text);
-            navPage.title = getEntityName(entityId, state, this._getOverrides());
+            refill();
         });
-        general.add(nameRow);
 
-        const iconRow = new Adw.EntryRow({
-            title: _('Custom icon (mdi:name, icon name or image path)'),
-            text: entry.icon ?? '',
-            show_apply_button: true,
-        });
-        const preview = new Gtk.Image({gicon: getEntityIcon(entityId, state, overrides)});
-        iconRow.add_prefix(preview);
-        const applyIcon = value => {
-            iconRow.text = value;
-            this._setOverride(entityId, 'icon', value);
-            preview.gicon = getEntityIcon(entityId, state, this._getOverrides());
-        };
-        iconRow.connect('apply', () => applyIcon(iconRow.text));
-        iconRow.add_suffix(makeButton('edit-clear-symbolic', _('Default icon'),
-            () => applyIcon('')));
-        iconRow.add_suffix(makeButton('view-app-grid-symbolic', _('Choose an icon'),
-            () => pickIcon(this._window, iconRow.text.trim(), applyIcon)));
-        general.add(iconRow);
+        const iconRow = navigationRow(_('Icon'), entry.icon || _('Icon from Home Assistant'),
+            () => this._openIconPage(entityId));
+        iconRow.add_prefix(new Gtk.Image({gicon: getEntityIcon(entityId, state, overrides)}));
 
-        general.add(this._editorRow(_('Text depending on the state'),
-            stateLabelsSummary(entry.stateLabels), entityName,
-            group => addStateLabelRows(ctx, group, entityId)));
+        const general = makeGroup([
+            placesRow, nameRow, iconRow,
+            this._editorRow(_('Text depending on the state'),
+                stateLabelsSummary(entry.stateLabels), entityName,
+                group => addStateLabelRows(ctx, group, entityId)),
+        ]);
 
-        // --- Places ----------------------------------------------------------
+        // --- Rows used by both places --------------------------------------------
         const displayRow = place => {
             const field = place === 'panel' ? 'panelDisplay' : 'menuDisplay';
             const legacyField = place === 'panel' ? 'panelIcon' : 'menuIcon';
             const values = ['', 'both', 'icon', 'text'];
             const current = entry[field] ?? {show: 'both', hide: 'text'}[entry[legacyField]] ?? '';
             const row = new Adw.ComboRow({
-                title: _('Show'),
+                title: _('Display'),
                 model: Gtk.StringList.new([
-                    _('Default (Appearance tab)'), _('Icon and text'), _('Icon only'), _('Text only'),
+                    place === 'panel' ? _('Default (Top Bar section)') : _('Default (Menu section)'),
+                    _('Icon and text'), _('Icon only'), _('Text only'),
                 ]),
                 selected: Math.max(0, values.indexOf(current)),
             });
@@ -1105,58 +1078,41 @@ export default class HACompanionPreferences extends ExtensionPreferences {
         const conditionsRow = menu => this._editorRow(_('Display conditions'),
             conditionsSummary(forPlace(entry, menu ? 'menu' : 'panel')), entityName,
             group => addConditionRows(ctx, group, entityId, {menu}));
-        const placementRow = (place, title) => {
-            const row = new Adw.SwitchRow({title, active: this._isIn(entityId, place)});
-            row.connect('notify::active', () => {
-                this._setPlacement(entityId, place, row.active);
-                refill();
-            });
-            return row;
-        };
-
         const clickRow = place => this._editorRow(_('Action on click'),
             clickActionSummary(entry, place), entityName,
             group => addClickActionRows(ctx, group, entityId, place));
 
-        const panel = new Adw.PreferencesGroup({title: _('Top Bar')});
-        panel.add(placementRow('panel', _('Show in the top bar')));
+        const groups = [header, general];
+
+        // --- Top bar -------------------------------------------------------------
         if (inPanel) {
-            panel.add(displayRow('panel'));
-            panel.add(clickRow('panel'));
-            panel.add(colorsRow(false));
-            panel.add(conditionsRow(false));
-            this._addEffectRows(panel, entityId, entry, refill);
+            groups.push(makeGroup([
+                displayRow('panel'),
+                colorsRow(false),
+                conditionsRow(false),
+                navigationRow(_('Effects'), this._effectsSummary(entry),
+                    () => this._openEffectsPage(entityId)),
+                clickRow('panel'),
+            ], {title: _('Top Bar')}));
         }
 
-        const menu = new Adw.PreferencesGroup({title: _('Menu')});
-        menu.add(placementRow('menu', _('Show in the menu')));
+        // --- Menu -------------------------------------------------------------
         if (inMenu) {
-            menu.add(displayRow('menu'));
-            menu.add(clickRow('menu'));
+            const menu = makeGroup([displayRow('menu')], {title: _('Menu')});
             if (inPanel) {
-                const sameRow = new Adw.SwitchRow({
-                    title: _('Same settings as in the top bar'),
-                    subtitle: _('Colors and display conditions'),
-                    active: !menuOwn,
-                });
-                sameRow.connect('notify::active', () => {
-                    const current = this._getOverrides()[entityId] ?? {};
-                    this._setEntry(entityId, sameRow.active
-                        ? joinMenuSettings(current) : splitMenuSettings(current));
-                    refill();
-                });
-                menu.add(sameRow);
-            }
-            if (!inPanel || menuOwn) {
-                menu.add(colorsRow(menuOwn));
-                menu.add(conditionsRow(menuOwn));
+                menu.add(navigationRow(_('Colors and conditions'),
+                    menuOwn ? _('Own settings') : _('Same as in the top bar'),
+                    () => this._openMenuLookPage(entityId)));
+            } else {
+                menu.add(colorsRow(false));
+                menu.add(conditionsRow(false));
             }
             if (getDomain(entityId) === 'camera') {
                 const modes = ['', 'stream', 'snapshot'];
                 const cameraRow = new Adw.ComboRow({
                     title: _('Camera'),
                     model: Gtk.StringList.new([
-                        _('Default (Appearance tab)'), _('Live video'), _('Refreshed image'),
+                        _('Default (Menu section)'), _('Live video'), _('Refreshed image'),
                     ]),
                     selected: Math.max(0, modes.indexOf(entry.cameraMode ?? '')),
                 });
@@ -1164,10 +1120,11 @@ export default class HACompanionPreferences extends ExtensionPreferences {
                     this._setOverride(entityId, 'cameraMode', modes[cameraRow.selected] ?? ''));
                 menu.add(cameraRow);
             }
+            menu.add(clickRow('menu'));
+            groups.push(menu);
         }
 
         // --- Removal ---------------------------------------------------------
-        const removal = new Adw.PreferencesGroup();
         const removeRow = new Adw.ActionRow({
             title: escape(_('Remove from the list')),
             subtitle: escape(_('Hides it from the top bar and the menu. Its settings are kept.')),
@@ -1176,12 +1133,184 @@ export default class HACompanionPreferences extends ExtensionPreferences {
         removeRow.add_prefix(new Gtk.Image({icon_name: 'user-trash-symbolic'}));
         removeRow.connect('activated', () => {
             this._removeEntity(entityId);
-            this._window.pop_subpage();
+            this._layout.pop();
         });
-        removal.add(removeRow);
+        groups.push(makeGroup([removeRow]));
 
-        return [general, panel, menu, removal];
+        return groups;
     }
+
+    _openIconPage(entityId) {
+        const state = this._states.get(entityId);
+        const entry = this._getOverrides()[entityId] ?? {};
+        const iconRow = new Adw.EntryRow({
+            title: _('Custom icon (mdi:name, icon name or image path)'),
+            text: entry.icon ?? '',
+            show_apply_button: true,
+        });
+        const preview = new Gtk.Image({gicon: getEntityIcon(entityId, state, this._getOverrides())});
+        iconRow.add_prefix(preview);
+        const applyIcon = value => {
+            iconRow.text = value;
+            this._setOverride(entityId, 'icon', value);
+            preview.gicon = getEntityIcon(entityId, state, this._getOverrides());
+        };
+        iconRow.connect('apply', () => applyIcon(iconRow.text));
+        iconRow.add_suffix(makeButton('edit-clear-symbolic', _('Default icon'),
+            () => applyIcon('')));
+        iconRow.add_suffix(makeButton('view-app-grid-symbolic', _('Choose an icon'),
+            () => pickIcon(this._window, iconRow.text.trim(), applyIcon)));
+        const chooseButton = new Gtk.Button({
+            label: _('Choose an Icon…'),
+            halign: Gtk.Align.CENTER,
+            css_classes: ['pill'],
+        });
+        chooseButton.connect('clicked', () =>
+            pickIcon(this._window, iconRow.text.trim(), applyIcon));
+        this._pushPage(fmt(_('Icon · %s'), this._entityName(entityId)), [
+            makeGroup([iconRow], {
+                description: _('Empty: the icon of the entity in Home Assistant'),
+            }),
+            makeGroup([chooseButton]),
+        ]);
+    }
+
+    /** Colors and display conditions of the menu, for an entity also in the top bar. */
+    _openMenuLookPage(entityId) {
+        this._pushLivePage(() => fmt(_('Menu · %s'), this._entityName(entityId)), refill => {
+            const entry = this._getOverrides()[entityId] ?? {};
+            const ctx = this._editorContext();
+            const entityName = this._entityName(entityId);
+            const menuOwn = Boolean(entry.menuOwn || entry.separateColors);
+            const sameRow = new Adw.SwitchRow({
+                title: _('Same settings as in the top bar'),
+                subtitle: _('Colors and display conditions'),
+                active: !menuOwn,
+            });
+            sameRow.connect('notify::active', () => {
+                const current = this._getOverrides()[entityId] ?? {};
+                this._setEntry(entityId, sameRow.active
+                    ? joinMenuSettings(current) : splitMenuSettings(current));
+                refill();
+            });
+            const group = makeGroup([sameRow]);
+            if (menuOwn) {
+                group.add(this._editorRow(_('Colors'), colorsSummary(entry.menuColors), entityName,
+                    g => addColorRows(ctx, g, entityId, 'menuColors')));
+                group.add(this._editorRow(_('Display conditions'),
+                    conditionsSummary(forPlace(entry, 'menu')), entityName,
+                    g => addConditionRows(ctx, g, entityId, {menu: true})));
+            }
+            return [group];
+        });
+    }
+
+    // --- Effects ------------------------------------------------------------
+
+    _effectsSummary(entry) {
+        const types = ['', ...EFFECTS];
+        const parts = [];
+        if (entry.changeEffect)
+            parts.push(effectLabels()[types.indexOf(entry.changeEffect)] ?? entry.changeEffect);
+        const rules = Array.isArray(entry.effectRules) ? entry.effectRules.length : 0;
+        if (rules)
+            parts.push(fmt(_('rules by value: %d'), rules));
+        return parts.length ? parts.join(' · ') : _('No effect');
+    }
+
+    /** Background effects played when the value changes. */
+    _openEffectsPage(entityId) {
+        const preview = () =>
+            this._settings.set_string('effect-preview', `${entityId}|${Date.now()}`);
+        this._pushLivePage(() => fmt(_('Effects · %s'), this._entityName(entityId)), refill => {
+            const entry = this._getOverrides()[entityId] ?? {};
+            const presetNames = {
+                alert: _('Alert: red blink until the menu is opened'),
+                motion: _('Motion: orange heartbeat for 10 s'),
+                info: _('Info: blue breathing for 5 s'),
+                subtle: _('Subtle: grey background for 3 s'),
+            };
+            const presetRow = new Adw.ComboRow({
+                title: _('Preset'),
+                subtitle: _('Fills the effect, its color and its duration'),
+                model: Gtk.StringList.new([_('Choose…'), ...EFFECT_PRESETS.map(p => presetNames[p.id])]),
+                selected: 0,
+            });
+            presetRow.connect('notify::selected', () => {
+                const preset = EFFECT_PRESETS[presetRow.selected - 1];
+                if (!preset)
+                    return;
+                for (const field of ['changeEffect', 'effectColor', 'effectDuration'])
+                    this._setOverride(entityId, field, preset[field]);
+                refill();
+            });
+
+            const types = ['', ...EFFECTS];
+            const effectRow = new Adw.ComboRow({
+                title: _('Effect'),
+                subtitle: _('Animated background behind the entity'),
+                model: Gtk.StringList.new(effectLabels()),
+                selected: Math.max(0, types.indexOf(entry.changeEffect ?? '')),
+            });
+            effectRow.connect('notify::selected', () => {
+                this._setOverride(entityId, 'changeEffect', types[effectRow.selected] ?? '');
+                refill();
+            });
+
+            const base = makeGroup([presetRow, effectRow], {
+                title: _('Default Effect'),
+                description: entry.effectRules?.length
+                    ? _('Played when the value changes, for the values that no rule below meets')
+                    : _('Played when the value changes'),
+            });
+
+            if (entry.changeEffect) {
+                const colorRow = new Adw.ActionRow({title: _('Color')});
+                const rgba = new Gdk.RGBA();
+                if (!rgba.parse(entry.effectColor ?? DEFAULT_EFFECT_COLOR))
+                    rgba.parse(DEFAULT_EFFECT_COLOR);
+                const colorButton = new Gtk.ColorDialogButton({
+                    dialog: new Gtk.ColorDialog({with_alpha: false, modal: true}),
+                    rgba,
+                    valign: Gtk.Align.CENTER,
+                });
+                colorButton.connect('notify::rgba', () => {
+                    const c = colorButton.rgba;
+                    this._setOverride(entityId, 'effectColor', `#${[c.red, c.green, c.blue]
+                        .map(v => Math.round(v * 255).toString(16).padStart(2, '0')).join('')}`);
+                });
+                colorRow.add_suffix(colorButton);
+                colorRow.activatable_widget = colorButton;
+                base.add(colorRow);
+
+                const durationRow = new Adw.SpinRow({
+                    title: _('Duration'),
+                    subtitle: _('In seconds, 0 to keep it until the menu is opened'),
+                    adjustment: new Gtk.Adjustment({
+                        lower: 0, upper: MAX_EFFECT_DURATION, step_increment: 1, page_increment: 10,
+                        value: entry.effectDuration ?? DEFAULT_EFFECT_DURATION,
+                    }),
+                });
+                durationRow.connect('notify::value', () =>
+                    this._setOverride(entityId, 'effectDuration', Math.round(durationRow.value)));
+                base.add(durationRow);
+            }
+
+            const rules = new Adw.PreferencesGroup();
+            addEffectRuleRows(this._editorContext(), rules, entityId);
+
+            const tryButton = new Gtk.Button({
+                label: _('Try'),
+                halign: Gtk.Align.CENTER,
+                css_classes: ['pill'],
+                tooltip_text: _('Plays the effect of the current value in the top bar'),
+            });
+            tryButton.connect('clicked', preview);
+            return [base, rules, makeGroup([tryButton])];
+        });
+    }
+
+    // --- Add Entities window --------------------------------------------------
 
     _updateSearch() {
         let child;
@@ -1259,140 +1388,266 @@ export default class HACompanionPreferences extends ExtensionPreferences {
     }
 
     // =====================================================================
-    // Appearance page
+    // Top bar
     // =====================================================================
 
-    _buildAppearancePage() {
+    _buildTopBarSection() {
         const s = this._settings;
-        const page = new Adw.PreferencesPage({
-            title: _('Appearance'),
-            name: 'appearance',
-            icon_name: 'applications-graphics-symbolic',
-        });
-
-        const panel = new Adw.PreferencesGroup({title: _('Top Bar')});
-        page.add(panel);
 
         const positionRow = new Adw.ComboRow({
             title: _('Position'),
             model: Gtk.StringList.new([_('Left'), _('Center'), _('Right')]),
         });
         bindCombo(s, 'panel-position', positionRow, ['left', 'center', 'right']);
-        panel.add(positionRow);
-
-        const indexRow = new Adw.SpinRow({
-            title: _('Order'),
-            subtitle: _('Place among the visible indicators of the area, 0 is the first one'),
-            adjustment: new Gtk.Adjustment({lower: 0, upper: 20, step_increment: 1}),
-        });
-        s.bind('panel-index', indexRow, 'value', Gio.SettingsBindFlags.DEFAULT);
-        panel.add(indexRow);
-
-        const iconRow = new Adw.SwitchRow({
-            title: _('Show the Home Assistant icon'),
-            subtitle: _('Always shown when no entity is selected for the top bar'),
-        });
-        s.bind('show-panel-icon', iconRow, 'active', Gio.SettingsBindFlags.DEFAULT);
-        panel.add(iconRow);
-
-        const entityIconsRow = new Adw.SwitchRow({
-            title: _('Show entity icons'),
-            subtitle: _('Can be changed for each entity in the Entities tab'),
-        });
-        s.bind('show-entity-icons', entityIconsRow, 'active', Gio.SettingsBindFlags.DEFAULT);
-        panel.add(entityIconsRow);
+        const indexRow = spinRow(s, 'panel-index', _('Order'),
+            _('Place among the visible indicators of the area, 0 is the first one'), 0, 20);
 
         const formatRow = new Adw.EntryRow({title: _('Text format')});
         bindEntry(s, 'panel-format', formatRow);
-        panel.add(formatRow);
-
         const formatHelp = new Adw.ActionRow({
             title: _('Available placeholders'),
             subtitle: escape(_('{value}: state with its unit, {state}: state only, {unit}: unit, {name}: entity name. Example: {name} {value}')),
         });
         formatHelp.add_css_class('property');
-        panel.add(formatHelp);
-
         const separatorRow = new Adw.EntryRow({title: _('Separator between entities')});
         bindEntry(s, 'panel-separator', separatorRow);
-        panel.add(separatorRow);
 
-        const decimalsRow = new Adw.SpinRow({
-            title: _('Decimal places'),
-            subtitle: _('-1 uses the display precision set in Home Assistant'),
-            adjustment: new Gtk.Adjustment({lower: -1, upper: 6, step_increment: 1}),
-        });
-        s.bind('decimal-places', decimalsRow, 'value', Gio.SettingsBindFlags.DEFAULT);
-        panel.add(decimalsRow);
+        return makePage([
+            makeGroup([positionRow, indexRow], {title: _('Place')}),
+            makeGroup([
+                switchRow(s, 'show-panel-icon', _('Show the Home Assistant icon'),
+                    _('Always shown when no entity is selected for the top bar')),
+                switchRow(s, 'show-entity-icons', _('Show entity icons'),
+                    _('Can be changed for each entity, in Entities')),
+            ], {title: _('Icons')}),
+            makeGroup([
+                formatRow, formatHelp, separatorRow,
+                spinRow(s, 'decimal-places', _('Decimal places'),
+                    _('-1 uses the display precision set in Home Assistant'), -1, 6),
+            ], {title: _('Text')}),
+        ]);
+    }
 
-        const menu = new Adw.PreferencesGroup({title: _('Menu')});
-        page.add(menu);
+    // =====================================================================
+    // Menu
+    // =====================================================================
+
+    _buildMenuSection() {
+        const s = this._settings;
 
         const groupRow = new Adw.ComboRow({
             title: _('Group entities'),
             model: Gtk.StringList.new([_('No grouping'), _('By domain'), _('By area (room)')]),
         });
         bindCombo(s, 'menu-group-by', groupRow, ['none', 'domain', 'area']);
-        menu.add(groupRow);
-
-        const menuIconsRow = new Adw.SwitchRow({
-            title: _('Show entity icons'),
-            subtitle: _('Can be changed for each entity in the Entities tab'),
-        });
-        s.bind('show-menu-entity-icons', menuIconsRow, 'active', Gio.SettingsBindFlags.DEFAULT);
-        menu.add(menuIconsRow);
-
-        const lastChangedRow = new Adw.SwitchRow({
-            title: _('Show when entities last changed'),
-        });
-        s.bind('menu-show-last-changed', lastChangedRow, 'active', Gio.SettingsBindFlags.DEFAULT);
-        menu.add(lastChangedRow);
-
-        const historyRow = new Adw.SpinRow({
-            title: _('History graphs'),
-            subtitle: _('Hours drawn next to the numeric sensors, 0 to hide the graphs'),
-            adjustment: new Gtk.Adjustment({lower: 0, upper: 168, step_increment: 1, page_increment: 24}),
-        });
-        s.bind('menu-history-hours', historyRow, 'value', Gio.SettingsBindFlags.DEFAULT);
-        menu.add(historyRow);
 
         const cameraModeRow = new Adw.ComboRow({
-            title: _('Cameras'),
+            title: _('Mode'),
             subtitle: _('Live video uses the MJPEG stream of Home Assistant while the menu is open'),
             model: Gtk.StringList.new([_('Live video'), _('Refreshed image')]),
         });
         bindCombo(s, 'camera-mode', cameraModeRow, ['stream', 'snapshot']);
-        menu.add(cameraModeRow);
 
-        const cameraRow = new Adw.SpinRow({
-            title: _('Camera refresh interval'),
-            subtitle: _('Seconds between two images while the menu is open, for refreshed images and cameras without video'),
-            adjustment: new Gtk.Adjustment({lower: 1, upper: 60, step_increment: 1}),
-        });
-        s.bind('camera-refresh-interval', cameraRow, 'value', Gio.SettingsBindFlags.DEFAULT);
-        menu.add(cameraRow);
+        return makePage([
+            makeGroup([
+                switchRow(s, 'enable-actions', _('Control entities from the menu'),
+                    _('Toggle lights and switches, lock or unlock, activate scenes and scripts, press buttons')),
+                switchRow(s, 'show-rich-controls', _('Rich controls'),
+                    _('Sliders for brightness, volume, cover position and numbers, buttons for thermostats')),
+                switchRow(s, 'show-all-entities', _('Show all entities'),
+                    _('Adds a submenu per domain listing every entity of Home Assistant')),
+            ], {title: _('Content')}),
+            makeGroup([
+                groupRow,
+                switchRow(s, 'show-menu-entity-icons', _('Show entity icons'),
+                    _('Can be changed for each entity, in Entities')),
+                switchRow(s, 'menu-show-last-changed', _('Show when entities last changed')),
+                spinRow(s, 'menu-history-hours', _('History graphs'),
+                    _('Hours drawn next to the numeric sensors, 0 to hide the graphs'), 0, 168, 1, 24),
+            ], {title: _('Presentation')}),
+            makeGroup([
+                cameraModeRow,
+                spinRow(s, 'camera-refresh-interval', _('Camera refresh interval'),
+                    _('Seconds between two images while the menu is open, for refreshed images and cameras without video'), 1, 60),
+                spinRow(s, 'camera-width', _('Camera image width'), _('In pixels'), 160, 960, 20, 100),
+            ], {title: _('Cameras')}),
+        ]);
+    }
 
-        const cameraWidthRow = new Adw.SpinRow({
-            title: _('Camera image width'),
-            subtitle: _('In pixels'),
-            adjustment: new Gtk.Adjustment({lower: 160, upper: 960, step_increment: 20}),
-        });
-        s.bind('camera-width', cameraWidthRow, 'value', Gio.SettingsBindFlags.DEFAULT);
-        menu.add(cameraWidthRow);
+    // =====================================================================
+    // Assist
+    // =====================================================================
 
-        // --- About ------------------------------------------------------
-        const backup = new Adw.PreferencesGroup({
-            title: _('Backup'),
-            description: _('Save the settings to a file, or load them on another computer. The access token is not included.'),
+    _buildAssistSection() {
+        const s = this._settings;
+        this._pipelineRow = new Adw.ComboRow({
+            title: _('Assistant'),
+            subtitle: _('Assist pipeline of Home Assistant used by the menu and the shortcuts'),
         });
-        page.add(backup);
+        this._pipelineRow.connect('notify::selected', () => {
+            if (this._syncingPipelines)
+                return;
+            const id = this._pipelineIds?.[this._pipelineRow.selected];
+            if (id !== undefined)
+                s.set_string('assist-pipeline', id);
+        });
+        this._setPipelines(null);
+
+        const shortcutsRow = navigationRow(_('Keyboard shortcuts'),
+            _('A shortcut can open Assist or send a sentence'),
+            () => this._layout.select('shortcuts'));
+
+        return makePage([
+            makeGroup([
+                switchRow(s, 'show-assist', _('Assist in the menu'),
+                    _('Type a sentence for Home Assistant, e.g. “turn off the kitchen”')),
+                this._pipelineRow,
+            ], {
+                description: _('Talk to Home Assistant with sentences, as in its Assist dialog.'),
+            }),
+            makeGroup([shortcutsRow]),
+        ]);
+    }
+
+    /** Fills the choice of Assist pipeline, from assist_pipeline/pipeline/list. */
+    _setPipelines(result) {
+        const current = this._settings.get_string('assist-pipeline');
+        const pipelines = result?.pipelines ?? [];
+        const preferred = pipelines.find(p => p.id === result?.preferred_pipeline);
+        const ids = ['', ...pipelines.map(p => p.id)];
+        const names = [
+            preferred ? fmt(_('Preferred (%s)'), preferred.name) : _('Preferred'),
+            ...pipelines.map(p => p.name || p.id),
+        ];
+        if (!ids.includes(current)) {
+            ids.push(current);
+            names.push(current);
+        }
+        this._syncingPipelines = true;
+        this._pipelineIds = ids;
+        this._pipelineRow.model = Gtk.StringList.new(names);
+        this._pipelineRow.selected = ids.indexOf(current);
+        this._syncingPipelines = false;
+    }
+
+    // =====================================================================
+    // Notifications
+    // =====================================================================
+
+    _buildNotificationsSection() {
+        const s = this._settings;
+        const computerRow = navigationRow(_('This computer'),
+            _('Register it to receive notifications with buttons'),
+            () => this._layout.select('computer'));
+        return makePage([
+            makeGroup([
+                switchRow(s, 'relay-notifications', _('Home Assistant notifications'),
+                    _('Show new Home Assistant notifications on the desktop and list them in the menu')),
+            ]),
+            makeGroup([computerRow], {
+                title: _('Notifications with Buttons'),
+                description: _('Automations can send notifications with buttons to this computer, like to the mobile app, once it is registered in Home Assistant.'),
+            }),
+        ]);
+    }
+
+    // =====================================================================
+    // This computer
+    // =====================================================================
+
+    _buildComputerSection() {
+        const s = this._settings;
+        const deviceRow = switchRow(s, 'mobile-app-enabled',
+            _('Register this computer in Home Assistant'),
+            _('Like the mobile app: a device with its sensors and its notifications. To remove it, delete the device in Home Assistant.'));
+
+        const deviceNameRow = new Adw.EntryRow({
+            title: fmt(_('Name in Home Assistant (empty: %s)'), GLib.get_host_name()),
+        });
+        bindEntry(s, 'mobile-app-device-name', deviceNameRow);
+        const serviceRow = new Adw.ActionRow({
+            title: _('Notification action'),
+            subtitle_selectable: true,
+        });
+        const updateService = () => {
+            const name = s.get_string('mobile-app-device-name').trim() || GLib.get_host_name();
+            let registered = false;
+            try {
+                registered = Boolean(JSON.parse(s.get_string('mobile-app-registration') || '{}').webhook_id);
+            } catch {}
+            serviceRow.subtitle = s.get_boolean('mobile-app-enabled')
+                ? `${notifyServiceName(name)}${registered ? '' : ` (${_('not registered yet')})`}`
+                : _('Turn on the registration first');
+        };
+        updateService();
+        const device = makeGroup([deviceNameRow, serviceRow], {title: _('Device')});
+        s.bind('mobile-app-enabled', device, 'sensitive', Gio.SettingsBindFlags.GET);
+
+        // --- Sensors -------------------------------------------------------
+        const labels = {
+            screen_locked: [_('Screen locked'), ''],
+            user_active: [_('User active'), _('Keyboard or mouse input in the last 5 minutes')],
+            suspended: [_('Suspended'), ''],
+            battery: [_('Battery'), _('Level and state, on computers with a battery')],
+        };
+        const sensors = new Adw.PreferencesGroup({
+            title: _('Sensors'),
+            description: _('Sent to Home Assistant as entities of the device'),
+        });
+        s.bind('mobile-app-enabled', sensors, 'sensitive', Gio.SettingsBindFlags.GET);
+        const sensorRows = SENSOR_SWITCHES.map(id => {
+            const [title, subtitle] = labels[id];
+            const row = new Adw.SwitchRow({title, subtitle});
+            row.connect('notify::active', () => {
+                if (this._syncingSensors)
+                    return;
+                // Turning one on while all are off keeps the others off.
+                let off = s.get_boolean('mobile-app-sensors')
+                    ? s.get_strv('mobile-app-sensors-off') : [...SENSOR_SWITCHES];
+                off = row.active ? off.filter(x => x !== id) : [...new Set([...off, id])];
+                if (off.length === SENSOR_SWITCHES.length) {
+                    s.set_boolean('mobile-app-sensors', false);
+                    s.set_strv('mobile-app-sensors-off', []);
+                } else {
+                    s.set_strv('mobile-app-sensors-off', off);
+                    s.set_boolean('mobile-app-sensors', true);
+                }
+            });
+            sensors.add(row);
+            return [id, row];
+        });
+        const syncSensors = () => {
+            const on = s.get_boolean('mobile-app-sensors');
+            const off = s.get_strv('mobile-app-sensors-off');
+            this._syncingSensors = true;
+            for (const [id, row] of sensorRows)
+                row.active = on && !off.includes(id);
+            this._syncingSensors = false;
+        };
+        syncSensors();
+
+        const page = makePage([makeGroup([deviceRow]), device, sensors]);
+        const ids = [
+            ...['mobile-app-enabled', 'mobile-app-device-name', 'mobile-app-registration']
+                .map(key => s.connect(`changed::${key}`, updateService)),
+            ...['mobile-app-sensors', 'mobile-app-sensors-off']
+                .map(key => s.connect(`changed::${key}`, syncSensors)),
+        ];
+        page.connect('destroy', () => ids.forEach(id => s.disconnect(id)));
+        return page;
+    }
+
+    // =====================================================================
+    // Backup and About
+    // =====================================================================
+
+    _buildBackupSection() {
         const exportRow = new Adw.ActionRow({
             title: _('Export the settings'),
             activatable: true,
         });
         exportRow.add_suffix(new Gtk.Image({icon_name: 'document-save-symbolic'}));
         exportRow.connect('activated', () => this._exportSettings());
-        backup.add(exportRow);
         const importRow = new Adw.ActionRow({
             title: _('Import settings'),
             subtitle: _('Replaces the current settings, except the connection token'),
@@ -1400,23 +1655,38 @@ export default class HACompanionPreferences extends ExtensionPreferences {
         });
         importRow.add_suffix(new Gtk.Image({icon_name: 'document-open-symbolic'}));
         importRow.connect('activated', () => this._importSettings());
-        backup.add(importRow);
+        return makePage([makeGroup([exportRow, importRow], {
+            description: _('Save the settings to a file, or load them on another computer. The access token is not included.'),
+        })]);
+    }
 
-        const about = new Adw.PreferencesGroup({title: _('About')});
-        page.add(about);
-        const aboutRow = new Adw.ActionRow({
-            title: escape(this.metadata.name),
-            subtitle: escape(fmt(_('Version %s'), this.metadata['version-name'] ?? this.metadata.version ?? '')),
+    _buildAboutSection() {
+        const box = new Gtk.Box({
+            orientation: Gtk.Orientation.VERTICAL,
+            spacing: 6,
+            margin_top: 12,
+            margin_bottom: 12,
         });
-        const linkButton = new Gtk.LinkButton({
-            label: _('Website'),
-            uri: this.metadata.url,
-            valign: Gtk.Align.CENTER,
-        });
-        aboutRow.add_suffix(linkButton);
-        about.add(aboutRow);
-
-        return page;
+        box.append(new Gtk.Image({
+            gicon: Gio.FileIcon.new(this.dir.get_child('icons').get_child('ha-companion-symbolic.svg')),
+            pixel_size: 96,
+            css_classes: ['dim-label'],
+        }));
+        box.append(new Gtk.Label({label: this.metadata.name, css_classes: ['title-1']}));
+        box.append(new Gtk.Label({
+            label: fmt(_('Version %s'), this.metadata['version-name'] ?? this.metadata.version ?? ''),
+            css_classes: ['dim-label'],
+        }));
+        if (this.metadata.url) {
+            box.append(new Gtk.LinkButton({
+                label: _('Website'),
+                uri: this.metadata.url,
+                halign: Gtk.Align.CENTER,
+            }));
+        }
+        const group = new Adw.PreferencesGroup();
+        group.add(box);
+        return makePage([group]);
     }
 
     _configFilter() {

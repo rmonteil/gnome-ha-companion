@@ -96,6 +96,11 @@
       <summary>Send the sensors of the computer to Home Assistant</summary>
       <description>Screen locked, user active, suspended, battery.</description>
     </key>
+    <key name="mobile-app-sensors-off" type="as">
+      <default>[]</default>
+      <summary>Sensors of the computer not sent to Home Assistant</summary>
+      <description>Among screen_locked, user_active, suspended and battery.</description>
+    </key>
     <key name="mobile-app-registration" type="s">
       <default>''</default>
       <summary>Registration returned by Home Assistant (JSON)</summary>

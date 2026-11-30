@@ -21,7 +21,8 @@ import {
     MobileApp, isRegistrationGone, notificationActions, notifyServiceName, slugify,
 } from '../lib/mobileApp.js';
 import {
-    PcSensors, SENSORS, batteryStateName, notRegisteredSensors, registerSensorData, updateSensorData,
+    PcSensors, SENSORS, batteryStateName, notRegisteredSensors, registerSensorData, sensorSwitch,
+    updateSensorData,
 } from '../lib/pcSensors.js';
 import {
     CONVERSATION_TIMEOUT_MS, Conversation, findRegisteredDevice, pipelineEventResult, pipelineRunCommand,
@@ -718,6 +719,22 @@ async function mobileAppTests() {
     const last = fake.webhookCalls[fake.webhookCalls.length - 1];
     eq('lock sent', last.data.map(d => [d.unique_id, d.state]).sort(),
         [['screen_locked', true], ['user_active', false]]);
+    // A sensor turned off is no longer sent.
+    settings.set_strv('mobile-app-sensors-off', ['screen_locked']);
+    await new Promise(r => GLib.timeout_add(GLib.PRIORITY_DEFAULT, 800, () => r()));
+    const beforeOff = fake.webhookCalls.length;
+    shield.locked = false;
+    shield.callbacks.forEach(callback => callback());
+    await until(() => fake.webhookCalls.slice(beforeOff).some(c => c.type === 'update_sensor_states' &&
+        c.data.some(d => d.unique_id === 'user_active' && d.state === true)));
+    const sentOff = fake.webhookCalls.slice(beforeOff).filter(c => c.type === 'update_sensor_states')
+        .flatMap(c => c.data.map(d => d.unique_id));
+    check('sensor turned off not sent', !sentOff.includes('screen_locked'), sentOff.join(','));
+    settings.set_strv('mobile-app-sensors-off', []);
+    shield.locked = true;
+    shield.callbacks.forEach(callback => callback());
+    await new Promise(r => GLib.timeout_add(GLib.PRIORITY_DEFAULT, 800, () => r()));
+
     settings.set_boolean('mobile-app-sensors', false);
     const count = fake.webhookCalls.length;
     shield.locked = false;
@@ -744,6 +761,8 @@ function pcSensorTests() {
         isRegistrationGone('fire_event', {status: 200, data: null}),
         isRegistrationGone('fire_event', {status: 410, data: null}),
     ], [true, false, false, true]);
+    eq('sensor switches', ['screen_locked', 'battery_level', 'battery_state'].map(sensorSwitch),
+        ['screen_locked', 'battery', 'battery']);
     eq('battery state', [batteryStateName(1), batteryStateName(4), batteryStateName(99)],
         ['charging', 'full', 'unknown']);
     const level = SENSORS.find(d => d.unique_id === 'battery_level');
