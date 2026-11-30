@@ -26,7 +26,7 @@ import {
     foldMenuSettings, joinMenuSettings, migrateOverrides, reconcileOrder, sortByOrder,
     splitMenuSettings,
 } from './lib/entityList.js';
-import {HAClient} from './lib/haClient.js';
+import {HAClient, normalizeBaseUrl} from './lib/haClient.js';
 import {setKeepLoaded, setMdiDir} from './lib/mdi.js';
 import {NetworkMonitor, UrlLocation, resolveUrl} from './lib/network.js';
 import {keyringAvailable, lookupToken, storeToken} from './lib/tokenStore.js';
@@ -202,7 +202,7 @@ export default class HACompanionPreferences extends ExtensionPreferences {
 
         const tlsRow = new Adw.SwitchRow({
             title: _('Accept invalid certificates'),
-            subtitle: _('Only enable this for self-signed certificates you trust'),
+            subtitle: _('For a self-signed certificate on the internal URL only. The external URL always needs a valid certificate.'),
         });
         s.bind('allow-insecure-tls', tlsRow, 'active', Gio.SettingsBindFlags.DEFAULT);
         server.add(tlsRow);
@@ -446,7 +446,9 @@ export default class HACompanionPreferences extends ExtensionPreferences {
             client.configure({
                 url,
                 token,
-                allowInsecure: this._settings.get_boolean('allow-insecure-tls'),
+                // As in the extension: only for the internal URL.
+                allowInsecure: this._settings.get_boolean('allow-insecure-tls') &&
+                    normalizeBaseUrl(url) === normalizeBaseUrl(this._settings.get_string('internal-url')),
             });
             await client.waitForConnection();
             return {ok: true, client, config: client.config};
