@@ -3,156 +3,173 @@ msgid ""
 msgstr ""
 "Project-Id-Version: ha-companion\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-30 13:45+0000\n"
+"POT-Creation-Date: 2026-11-30 13:48+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n > 1);\n"
 
-#: indicator.js:194
+#: indicator.js:195
 msgid "Remove from the menu"
 msgstr "Retirer du menu"
 
-#: indicator.js:195
+#: indicator.js:196
 msgid "Add to the menu"
 msgstr "Ajouter au menu"
 
-#: indicator.js:296
+#: indicator.js:297
 msgid "Loading the camera image…"
 msgstr "Chargement de l’image de la caméra…"
 
-#: indicator.js:490
+#: indicator.js:491
 #, javascript-format
 msgid "Camera image unavailable: %s"
 msgstr "Image de la caméra indisponible : %s"
 
-#: indicator.js:534
+#: indicator.js:535
 msgid "Decrease"
 msgstr "Diminuer"
 
-#: indicator.js:540
+#: indicator.js:541
 msgid "Increase"
 msgstr "Augmenter"
 
-#: indicator.js:672
+#: indicator.js:673
 #, javascript-format
 msgid "Target: %s"
 msgstr "Consigne : %s"
 
-#: indicator.js:1094
+#: indicator.js:744
+msgid "Ask Home Assistant…"
+msgstr "Demander à Home Assistant…"
+
+#: indicator.js:769
+msgid "…"
+msgstr "…"
+
+#: indicator.js:773
+msgid "Done"
+msgstr "C’est fait"
+
+#: indicator.js:775
+#, javascript-format
+msgid "Assist is not available: %s"
+msgstr "Assist n’est pas disponible : %s"
+
+#: indicator.js:1163
 #, javascript-format
 msgid "Could not run the action on %s"
 msgstr "Impossible d’exécuter l’action sur %s"
 
-#: indicator.js:1151
+#: indicator.js:1220
 msgid "All entities"
 msgstr "Toutes les entités"
 
-#: indicator.js:1158
+#: indicator.js:1234
 msgid "Open Home Assistant"
 msgstr "Ouvrir Home Assistant"
 
-#: indicator.js:1160
+#: indicator.js:1236
 msgid "Reconnect"
 msgstr "Se reconnecter"
 
-#: indicator.js:1162
+#: indicator.js:1238
 msgid "Settings"
 msgstr "Paramètres"
 
-#: indicator.js:1221
+#: indicator.js:1309
 msgid "Choose entities to show…"
 msgstr "Choisir les entités à afficher…"
 
-#: indicator.js:1248
+#: indicator.js:1336
 msgid "Other"
 msgstr "Autres"
 
-#: indicator.js:1298
+#: indicator.js:1386
 msgid "No entities"
 msgstr "Aucune entité"
 
-#: indicator.js:1298
+#: indicator.js:1386
 msgid "Not connected"
 msgstr "Non connecté"
 
-#: indicator.js:1353
+#: indicator.js:1441
 msgid "Loading…"
 msgstr "Chargement…"
 
-#: indicator.js:1483
+#: indicator.js:1571
 #, javascript-format
 msgid "Notifications (%d)"
 msgstr "Notifications (%d)"
 
-#: indicator.js:1511
+#: indicator.js:1599
 msgid "Dismiss"
 msgstr "Ignorer"
 
-#: indicator.js:1521
+#: indicator.js:1609
 msgid "Dismiss all notifications"
 msgstr "Ignorer toutes les notifications"
 
-#: indicator.js:1559 prefs.js:426
+#: indicator.js:1647 prefs.js:426
 #, javascript-format
 msgid "%s: %s"
 msgstr "%s : %s"
 
-#: indicator.js:1646
+#: indicator.js:1735
 #, javascript-format
 msgid "Connected to %s"
 msgstr "Connecté à %s"
 
-#: indicator.js:1651
+#: indicator.js:1740
 msgid "Connecting…"
 msgstr "Connexion…"
 
-#: indicator.js:1655
+#: indicator.js:1744
 msgid "Authentication failed, check the access token"
 msgstr "Échec de l’authentification, vérifiez le jeton d’accès"
 
-#: indicator.js:1659
+#: indicator.js:1748
 msgid "Invalid Home Assistant URL"
 msgstr "URL Home Assistant invalide"
 
-#: indicator.js:1663
+#: indicator.js:1752
 msgid "Not configured"
 msgstr "Non configuré"
 
-#: indicator.js:1667
+#: indicator.js:1756
 msgid "Connection lost, retrying…"
 msgstr "Connexion perdue, nouvelle tentative…"
 
-#: indicator.js:1671 lib/entities.js:138
+#: indicator.js:1760 lib/entities.js:138
 msgid "Disconnected"
 msgstr "Déconnecté"
 
-#: indicator.js:1677
+#: indicator.js:1766
 msgid "Set the URL and the access token in the settings"
 msgstr "Renseignez l’URL et le jeton d’accès dans les paramètres"
 
-#: indicator.js:1680
+#: indicator.js:1769
 msgid "Home network · internal URL"
 msgstr "Réseau du domicile · URL interne"
 
-#: indicator.js:1681 prefs.js:387
+#: indicator.js:1770 prefs.js:387
 msgid "Internal URL"
 msgstr "URL interne"
 
-#: indicator.js:1684
+#: indicator.js:1773
 msgid "Home network · external URL"
 msgstr "Réseau du domicile · URL externe"
 
-#: indicator.js:1685
+#: indicator.js:1774
 msgid "Away from home · external URL"
 msgstr "Hors du domicile · URL externe"
 
-#: indicator.js:1687 prefs.js:391 prefs.js:597
+#: indicator.js:1776 prefs.js:391 prefs.js:603
 msgid "No URL configured"
 msgstr "Aucune URL configurée"
 
-#: indicator.js:1694
+#: indicator.js:1783
 #, javascript-format
 msgid "Retrying in %d s"
 msgstr "Nouvelle tentative dans %d s"
@@ -377,7 +394,7 @@ msgstr "au domicile"
 msgid "away from home"
 msgstr "hors du domicile"
 
-#: prefs.js:402 prefs.js:587
+#: prefs.js:402 prefs.js:593
 msgid "Save an access token first"
 msgstr "Enregistrez d’abord un jeton d’accès"
 
@@ -475,7 +492,16 @@ msgstr ""
 "Afficher les nouvelles notifications de Home Assistant sur le bureau et les "
 "lister dans le menu"
 
-#: prefs.js:504
+#: prefs.js:502
+msgid "Assist in the menu"
+msgstr "Assist dans le menu"
+
+#: prefs.js:503
+msgid "Type a sentence for Home Assistant, e.g. “turn off the kitchen”"
+msgstr ""
+"Écrire une phrase pour Home Assistant, par exemple « éteins la cuisine »"
+
+#: prefs.js:510
 msgid ""
 "Entities are loaded from Home Assistant. Use the Top Bar and Menu buttons to "
 "show or hide an entity."
@@ -483,334 +509,334 @@ msgstr ""
 "Les entités sont chargées depuis Home Assistant. Les boutons Barre et Menu "
 "affichent ou masquent une entité."
 
-#: prefs.js:506
+#: prefs.js:512
 msgid "Reload entities"
 msgstr "Recharger les entités"
 
-#: prefs.js:511
+#: prefs.js:517
 msgid "Search by name or entity id"
 msgstr "Rechercher par nom ou identifiant d’entité"
 
-#: prefs.js:548 prefs.js:567
+#: prefs.js:554 prefs.js:573
 msgid "Add Entities"
 msgstr "Ajouter des entités"
 
-#: prefs.js:590
+#: prefs.js:596
 msgid "Loading entities…"
 msgstr "Chargement des entités…"
 
-#: prefs.js:612
+#: prefs.js:618
 #, javascript-format
 msgid "%d entities loaded"
 msgstr "%d entités chargées"
 
-#: prefs.js:620
+#: prefs.js:626
 #, javascript-format
 msgid "Could not load the entities: %s"
 msgstr "Impossible de charger les entités : %s"
 
-#: prefs.js:734
+#: prefs.js:740
 msgid "No entities yet"
 msgstr "Aucune entité pour l’instant"
 
-#: prefs.js:735
+#: prefs.js:741
 msgid "Click “Add Entities” to choose some"
 msgstr "Cliquez sur « Ajouter des entités » pour en choisir"
 
-#: prefs.js:752
+#: prefs.js:758
 msgid "Settings of the entity"
 msgstr "Réglages de l’entité"
 
-#: prefs.js:757
+#: prefs.js:763
 msgid "Drag to change the order"
 msgstr "Glisser pour changer l’ordre"
 
-#: prefs.js:763 prefs.js:1147
+#: prefs.js:769 prefs.js:1153
 msgid "Top bar"
 msgstr "Barre"
 
-#: prefs.js:763 prefs.js:1050 prefs.js:1148 prefs.js:1246
+#: prefs.js:769 prefs.js:1056 prefs.js:1154 prefs.js:1252
 msgid "Menu"
 msgstr "Menu"
 
-#: prefs.js:769
+#: prefs.js:775
 msgid "Shown in the top bar"
 msgstr "Affichée dans la barre supérieure"
 
-#: prefs.js:769
+#: prefs.js:775
 msgid "Shown in the menu"
 msgstr "Affichée dans le menu"
 
-#: prefs.js:770
+#: prefs.js:776
 msgid "Not in the top bar"
 msgstr "Absente de la barre supérieure"
 
-#: prefs.js:770
+#: prefs.js:776
 msgid "Not in the menu"
 msgstr "Absente du menu"
 
-#: prefs.js:775
+#: prefs.js:781
 msgid "Move up"
 msgstr "Monter"
 
-#: prefs.js:777
+#: prefs.js:783
 msgid "Move down"
 msgstr "Descendre"
 
-#: prefs.js:858
+#: prefs.js:864
 msgid "Alert: red blink until the menu is opened"
 msgstr "Alerte : clignotement rouge jusqu’à l’ouverture du menu"
 
-#: prefs.js:859
+#: prefs.js:865
 msgid "Motion: orange heartbeat for 10 s"
 msgstr "Mouvement : battement de cœur orange pendant 10 s"
 
-#: prefs.js:860
+#: prefs.js:866
 msgid "Info: blue breathing for 5 s"
 msgstr "Info : respiration bleue pendant 5 s"
 
-#: prefs.js:861
+#: prefs.js:867
 msgid "Subtle: grey background for 3 s"
 msgstr "Discret : fond gris fixe pendant 3 s"
 
-#: prefs.js:864
+#: prefs.js:870
 msgid "Effect preset"
 msgstr "Préréglage d’effet"
 
-#: prefs.js:865
+#: prefs.js:871
 msgid "Fills the effect, its color and its duration"
 msgstr "Remplit l’effet, sa couleur et sa durée"
 
-#: prefs.js:866
+#: prefs.js:872
 msgid "Choose…"
 msgstr "Choisir…"
 
-#: prefs.js:881
+#: prefs.js:887
 msgid "Effect when the value changes"
 msgstr "Effet quand la valeur change"
 
-#: prefs.js:882
+#: prefs.js:888
 msgid "Animated background behind the entity"
 msgstr "Fond animé derrière l’entité"
 
-#: prefs.js:884
+#: prefs.js:890
 msgid "No effect"
 msgstr "Aucun"
 
-#: prefs.js:884
+#: prefs.js:890
 msgid "Static"
 msgstr "Fixe"
 
-#: prefs.js:884
+#: prefs.js:890
 msgid "Heartbeat"
 msgstr "Battement de cœur"
 
-#: prefs.js:884
+#: prefs.js:890
 msgid "Breathing"
 msgstr "Respiration"
 
-#: prefs.js:884
+#: prefs.js:890
 msgid "Blink"
 msgstr "Clignotement"
 
-#: prefs.js:885
+#: prefs.js:891
 msgid "Comet"
 msgstr "Comète"
 
-#: prefs.js:885
+#: prefs.js:891
 msgid "Marching ants"
 msgstr "Contour défilant"
 
-#: prefs.js:885
+#: prefs.js:891
 msgid "Hue shift"
 msgstr "Changement de teinte"
 
-#: prefs.js:890
+#: prefs.js:896
 msgid "Try"
 msgstr "Essayer"
 
-#: prefs.js:905
+#: prefs.js:911
 msgid "Effect color"
 msgstr "Couleur de l’effet"
 
-#: prefs.js:924
+#: prefs.js:930
 msgid "Effect duration"
 msgstr "Durée de l’effet"
 
-#: prefs.js:925
+#: prefs.js:931
 msgid "In seconds, 0 to keep it until the menu is opened"
 msgstr "En secondes, 0 pour le garder jusqu’à l’ouverture du menu"
 
-#: prefs.js:965
+#: prefs.js:971
 msgid "General"
 msgstr "Général"
 
-#: prefs.js:972
+#: prefs.js:978
 msgid "Custom name"
 msgstr "Nom personnalisé"
 
-#: prefs.js:983
+#: prefs.js:989
 msgid "Custom icon (mdi:name, icon name or image path)"
 msgstr "Icône personnalisée (mdi:nom, nom d’icône ou chemin d’image)"
 
-#: prefs.js:995
+#: prefs.js:1001
 msgid "Default icon"
 msgstr "Icône par défaut"
 
-#: prefs.js:997 iconPicker.js:56
+#: prefs.js:1003 iconPicker.js:56
 msgid "Choose an icon"
 msgstr "Choisir une icône"
 
-#: prefs.js:1001 prefsEditors.js:538
+#: prefs.js:1007 prefsEditors.js:538
 msgid "Text depending on the state"
 msgstr "Texte selon l’état"
 
-#: prefs.js:1012
+#: prefs.js:1018
 msgid "Show"
 msgstr "Afficher"
 
-#: prefs.js:1014 prefs.js:1077
+#: prefs.js:1020 prefs.js:1083
 msgid "Default (Appearance tab)"
 msgstr "Par défaut (onglet Apparence)"
 
-#: prefs.js:1014
+#: prefs.js:1020
 msgid "Icon and text"
 msgstr "Icône et texte"
 
-#: prefs.js:1014
+#: prefs.js:1020
 msgid "Icon only"
 msgstr "Icône seule"
 
-#: prefs.js:1014
+#: prefs.js:1020
 msgid "Text only"
 msgstr "Texte seul"
 
-#: prefs.js:1026 prefsEditors.js:406 prefsEditors.js:455
+#: prefs.js:1032 prefsEditors.js:406 prefsEditors.js:455
 msgid "Colors"
 msgstr "Couleurs"
 
-#: prefs.js:1029 prefsEditors.js:136
+#: prefs.js:1035 prefsEditors.js:136
 msgid "Display conditions"
 msgstr "Conditions d’affichage"
 
-#: prefs.js:1041 prefs.js:1191
+#: prefs.js:1047 prefs.js:1197
 msgid "Top Bar"
 msgstr "Barre supérieure"
 
-#: prefs.js:1042 prefs.js:1147
+#: prefs.js:1048 prefs.js:1153
 msgid "Show in the top bar"
 msgstr "Afficher dans la barre supérieure"
 
-#: prefs.js:1051 prefs.js:1148
+#: prefs.js:1057 prefs.js:1154
 msgid "Show in the menu"
 msgstr "Afficher dans le menu"
 
-#: prefs.js:1056
+#: prefs.js:1062
 msgid "Same settings as in the top bar"
 msgstr "Mêmes réglages que dans la barre supérieure"
 
-#: prefs.js:1057
+#: prefs.js:1063
 msgid "Colors and display conditions"
 msgstr "Couleurs et conditions d’affichage"
 
-#: prefs.js:1075
+#: prefs.js:1081
 msgid "Camera"
 msgstr "Caméra"
 
-#: prefs.js:1077 prefs.js:1280
+#: prefs.js:1083 prefs.js:1286
 msgid "Live video"
 msgstr "Vidéo en direct"
 
-#: prefs.js:1077 prefs.js:1280
+#: prefs.js:1083 prefs.js:1286
 msgid "Refreshed image"
 msgstr "Image rafraîchie"
 
-#: prefs.js:1090
+#: prefs.js:1096
 msgid "Remove from the list"
 msgstr "Retirer de la liste"
 
-#: prefs.js:1091
+#: prefs.js:1097
 msgid "Hides it from the top bar and the menu. Its settings are kept."
 msgstr ""
 "La retire de la barre supérieure et du menu. Ses réglages sont conservés."
 
-#: prefs.js:1112
+#: prefs.js:1118
 msgid ""
 "No entities loaded yet. Check the connection, then press the reload button."
 msgstr ""
 "Aucune entité chargée. Vérifiez la connexion, puis appuyez sur le bouton de "
 "rechargement."
 
-#: prefs.js:1113
+#: prefs.js:1119
 msgid "Configure the connection first, then press the reload button."
 msgstr ""
 "Configurez d’abord la connexion, puis appuyez sur le bouton de rechargement."
 
-#: prefs.js:1131
+#: prefs.js:1137
 #, javascript-format
 msgid "%d entities match, showing the first %d. Refine the search."
 msgstr ""
 "%d entités correspondent, affichage des %d premières. Affinez la recherche."
 
-#: prefs.js:1132
+#: prefs.js:1138
 #, javascript-format
 msgid "%d entities"
 msgstr "%d entités"
 
-#: prefs.js:1186
+#: prefs.js:1192
 msgid "Appearance"
 msgstr "Apparence"
 
-#: prefs.js:1195
+#: prefs.js:1201
 msgid "Position"
 msgstr "Position"
 
-#: prefs.js:1196
+#: prefs.js:1202
 msgid "Left"
 msgstr "Gauche"
 
-#: prefs.js:1196
+#: prefs.js:1202
 msgid "Center"
 msgstr "Centre"
 
-#: prefs.js:1196
+#: prefs.js:1202
 msgid "Right"
 msgstr "Droite"
 
-#: prefs.js:1202
+#: prefs.js:1208
 msgid "Order"
 msgstr "Ordre"
 
-#: prefs.js:1203
+#: prefs.js:1209
 msgid "Place among the visible indicators of the area, 0 is the first one"
 msgstr "Place parmi les indicateurs visibles de la zone, 0 pour le premier"
 
-#: prefs.js:1210
+#: prefs.js:1216
 msgid "Show the Home Assistant icon"
 msgstr "Afficher l’icône Home Assistant"
 
-#: prefs.js:1211
+#: prefs.js:1217
 msgid "Always shown when no entity is selected for the top bar"
 msgstr ""
 "Toujours affichée si aucune entité n’est choisie pour la barre supérieure"
 
-#: prefs.js:1217 prefs.js:1257
+#: prefs.js:1223 prefs.js:1263
 msgid "Show entity icons"
 msgstr "Afficher les icônes des entités"
 
-#: prefs.js:1218 prefs.js:1258
+#: prefs.js:1224 prefs.js:1264
 msgid "Can be changed for each entity in the Entities tab"
 msgstr "Réglable pour chaque entité dans l’onglet Entités"
 
-#: prefs.js:1223
+#: prefs.js:1229
 msgid "Text format"
 msgstr "Format du texte"
 
-#: prefs.js:1228
+#: prefs.js:1234
 msgid "Available placeholders"
 msgstr "Variables disponibles"
 
-#: prefs.js:1229
+#: prefs.js:1235
 msgid ""
 "{value}: state with its unit, {state}: state only, {unit}: unit, {name}: "
 "entity name. Example: {name} {value}"
@@ -818,64 +844,64 @@ msgstr ""
 "{value} : état avec son unité, {state} : état seul, {unit} : unité, {name} : "
 "nom de l’entité. Exemple : {name} {value}"
 
-#: prefs.js:1234
+#: prefs.js:1240
 msgid "Separator between entities"
 msgstr "Séparateur entre les entités"
 
-#: prefs.js:1239
+#: prefs.js:1245
 msgid "Decimal places"
 msgstr "Nombre de décimales"
 
-#: prefs.js:1240
+#: prefs.js:1246
 msgid "-1 keeps the value sent by Home Assistant"
 msgstr "-1 conserve la valeur envoyée par Home Assistant"
 
-#: prefs.js:1250
+#: prefs.js:1256
 msgid "Group entities"
 msgstr "Regrouper les entités"
 
-#: prefs.js:1251
+#: prefs.js:1257
 msgid "No grouping"
 msgstr "Aucun regroupement"
 
-#: prefs.js:1251
+#: prefs.js:1257
 msgid "By domain"
 msgstr "Par domaine"
 
-#: prefs.js:1251
+#: prefs.js:1257
 msgid "By area (room)"
 msgstr "Par pièce (zone)"
 
-#: prefs.js:1264
+#: prefs.js:1270
 msgid "Show when entities last changed"
 msgstr "Afficher le dernier changement des entités"
 
-#: prefs.js:1270
+#: prefs.js:1276
 msgid "History graphs"
 msgstr "Graphiques d’historique"
 
-#: prefs.js:1271
+#: prefs.js:1277
 msgid "Hours drawn next to the numeric sensors, 0 to hide the graphs"
 msgstr ""
 "Heures affichées à côté des capteurs numériques, 0 pour masquer les "
 "graphiques"
 
-#: prefs.js:1278 lib/entities.js:64
+#: prefs.js:1284 lib/entities.js:64
 msgid "Cameras"
 msgstr "Caméras"
 
-#: prefs.js:1279
+#: prefs.js:1285
 msgid ""
 "Live video uses the MJPEG stream of Home Assistant while the menu is open"
 msgstr ""
 "La vidéo en direct utilise le flux MJPEG de Home Assistant tant que le menu "
 "est ouvert"
 
-#: prefs.js:1286
+#: prefs.js:1292
 msgid "Camera refresh interval"
 msgstr "Rafraîchissement des caméras"
 
-#: prefs.js:1287
+#: prefs.js:1293
 msgid ""
 "Seconds between two images while the menu is open, for refreshed images and "
 "cameras without video"
@@ -883,19 +909,19 @@ msgstr ""
 "Secondes entre deux images quand le menu est ouvert, pour les images "
 "rafraîchies et les caméras sans vidéo"
 
-#: prefs.js:1294
+#: prefs.js:1300
 msgid "Camera image width"
 msgstr "Largeur de l’image des caméras"
 
-#: prefs.js:1295
+#: prefs.js:1301
 msgid "In pixels"
 msgstr "En pixels"
 
-#: prefs.js:1303
+#: prefs.js:1309
 msgid "Backup"
 msgstr "Sauvegarde"
 
-#: prefs.js:1304
+#: prefs.js:1310
 msgid ""
 "Save the settings to a file, or load them on another computer. The access "
 "token is not included."
@@ -903,50 +929,50 @@ msgstr ""
 "Enregistrer les réglages dans un fichier, ou les charger sur un autre "
 "ordinateur. Le jeton d’accès n’est pas inclus."
 
-#: prefs.js:1308 prefs.js:1350
+#: prefs.js:1314 prefs.js:1356
 msgid "Export the settings"
 msgstr "Exporter les réglages"
 
-#: prefs.js:1315 prefs.js:1374
+#: prefs.js:1321 prefs.js:1380
 msgid "Import settings"
 msgstr "Importer des réglages"
 
-#: prefs.js:1316
+#: prefs.js:1322
 msgid "Replaces the current settings, except the connection token"
 msgstr "Remplace les réglages actuels, sauf le jeton de connexion"
 
-#: prefs.js:1323
+#: prefs.js:1329
 msgid "About"
 msgstr "À propos"
 
-#: prefs.js:1327
+#: prefs.js:1333
 #, javascript-format
 msgid "Version %s"
 msgstr "Version %s"
 
-#: prefs.js:1330
+#: prefs.js:1336
 msgid "Website"
 msgstr "Site web"
 
-#: prefs.js:1341
+#: prefs.js:1347
 msgid "Settings (JSON)"
 msgstr "Réglages (JSON)"
 
-#: prefs.js:1365
+#: prefs.js:1371
 msgid "Settings exported"
 msgstr "Réglages exportés"
 
-#: prefs.js:1367
+#: prefs.js:1373
 #, javascript-format
 msgid "Could not export the settings: %s"
 msgstr "Impossible d’exporter les réglages : %s"
 
-#: prefs.js:1388
+#: prefs.js:1394
 #, javascript-format
 msgid "%d settings imported"
 msgstr "%d réglages importés"
 
-#: prefs.js:1390
+#: prefs.js:1396
 #, javascript-format
 msgid "Could not import the settings: %s"
 msgstr "Impossible d’importer les réglages : %s"
@@ -1654,10 +1680,6 @@ msgstr "Exceptionnel"
 
 #~ msgid "Entities listed when the indicator is clicked"
 #~ msgstr "Entités listées au clic sur l’indicateur"
-
-#, javascript-format
-#~ msgid "%s in the menu"
-#~ msgstr "%s dans le menu"
 
 #~ msgid "Colors in the top bar"
 #~ msgstr "Couleurs dans la barre"

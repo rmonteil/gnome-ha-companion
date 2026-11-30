@@ -110,3 +110,20 @@
     margin: 0 6px;
     color: #62a0ea;
 }
+
+.ha-companion-assist-item {
+    spacing: 6px;
+    padding: 6px 12px;
+}
+
+.ha-companion-assist-entry {
+    min-width: 280px;
+}
+
+.ha-companion-assist-reply {
+    padding: 0 4px;
+}
+
+.ha-companion-assist-error {
+    color: #ff7b63;
+}

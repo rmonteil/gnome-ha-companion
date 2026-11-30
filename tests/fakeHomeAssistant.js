@@ -259,6 +259,18 @@ export class FakeHomeAssistant {
             this.pushConfirms.push(m.confirm_id);
             ok(null);
             break;
+        case 'conversation/process': {
+            this.conversations = [...this.conversations ?? [], m];
+            const kitchen = /kitchen/i.test(m.text);
+            ok({
+                conversation_id: m.conversation_id ?? `conv-${this.conversations.length}`,
+                response: {
+                    response_type: kitchen ? 'action_done' : 'error',
+                    speech: {plain: {speech: kitchen ? 'Turned off the kitchen' : 'Sorry, I couldn\'t understand that'}},
+                },
+            });
+            break;
+        }
         case 'call_service': {
             this.calls.push(m);
             const ids = [].concat(m.target?.entity_id ?? []);
