@@ -1,6 +1,6 @@
 # Home Assistant Companion pour GNOME
 
-Extension GNOME Shell (45 à 49) qui affiche les données de
+Extension GNOME Shell (45 à 50) qui affiche les données de
 [Home Assistant](https://www.home-assistant.io/) dans la barre supérieure et
 permet de piloter les entités depuis un menu.
 
@@ -132,7 +132,7 @@ gjs -m tests/runFakeServer.js 8123   # URL http://127.0.0.1:8123, jeton « test-
 
 Pour tester dans une session imbriquée :
 `dbus-run-session -- gnome-shell --nested --wayland` (GNOME 45 à 48) ou
-`dbus-run-session -- gnome-shell --devkit --wayland` (GNOME 49).
+`dbus-run-session -- gnome-shell --devkit --wayland` (GNOME 49 et plus).
 
 ### Organisation du code
 
