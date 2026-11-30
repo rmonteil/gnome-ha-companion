@@ -12,6 +12,7 @@ import {NetworkMonitor, resolveUrl} from './lib/network.js';
 import {lookupToken} from './lib/tokenStore.js';
 import {parseOverrides, setGettext} from './lib/entities.js';
 import {getConditionEntities} from './lib/conditions.js';
+import {setMdiDir, unloadMdi} from './lib/mdi.js';
 import {HAIndicator} from './indicator.js';
 import {Notifier} from './notifier.js';
 
@@ -25,6 +26,7 @@ const POSITION_KEYS = ['panel-position', 'panel-index'];
 export default class HACompanionExtension extends Extension {
     enable() {
         setGettext(_);
+        setMdiDir(this.dir.get_child('icons').get_child('mdi').get_path());
         this._settings = this.getSettings();
         this._token = '';
         this._connectionInfo = {url: '', location: 'none', atHome: false};
@@ -80,6 +82,7 @@ export default class HACompanionExtension extends Extension {
 
         this._settings = null;
         this._token = '';
+        unloadMdi();
     }
 
     _createIndicator() {
