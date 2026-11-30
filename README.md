@@ -1,0 +1,110 @@
+# Home Assistant Companion pour GNOME
+
+Extension GNOME Shell (45 à 49) qui affiche les données de
+[Home Assistant](https://www.home-assistant.io/) dans la barre supérieure et
+permet de piloter les entités depuis un menu.
+
+<p>
+  <img src="docs/menu.png" alt="Menu de l’extension" width="320">
+  <img src="docs/prefs-connection.png" alt="Préférences : connexion" width="420">
+</p>
+
+## Fonctionnalités
+
+- **Temps réel** : connexion à l’API WebSocket de Home Assistant
+  (`subscribe_entities`), sans interrogation périodique. Reconnexion
+  automatique avec délai progressif et détection des connexions mortes
+  (ping toutes les 30 s).
+- **Barre supérieure** : les entités de votre choix, avec icône et format
+  de texte personnalisable (`{value}`, `{state}`, `{unit}`, `{name}`).
+- **Menu** : les entités de votre choix, regroupées par domaine, avec leur
+  état traduit (« Ouvert », « Détecté », « Verrouillé »…) et, en option, la
+  date de dernière modification. Un sous-menu optionnel liste **toutes** les
+  entités de Home Assistant par domaine.
+- **Actions** : allumer ou éteindre lumières, interrupteurs, ventilateurs,
+  automatisations ; verrouiller ou déverrouiller ; ouvrir ou fermer les volets ;
+  lancer scènes et scripts ; appuyer sur les boutons. Un clic sur un capteur
+  ouvre son historique dans Home Assistant.
+- **URL interne / externe selon le réseau**, comme l’application Android
+  officielle : l’URL interne est utilisée quand l’ordinateur est connecté à un
+  des réseaux Wi-Fi du domicile (détection par NetworkManager), l’URL externe
+  partout ailleurs. Option pour considérer les connexions filaires comme
+  « au domicile », ou pour forcer une URL.
+- **Jeton d’accès dans le trousseau GNOME** (libsecret). Repli sur les
+  paramètres de l’extension si le trousseau n’est pas disponible.
+- **Préférences libadwaita** : connexion (avec test), réseaux du domicile
+  (bouton « Ajouter comme réseau du domicile »), choix et ordre des entités,
+  nom et icône personnalisés par entité, position dans la barre, décimales…
+- Traduit en français.
+
+<p>
+  <img src="docs/prefs-entities.png" alt="Préférences : entités" width="380">
+  <img src="docs/prefs-appearance.png" alt="Préférences : apparence" width="380">
+</p>
+
+## Installation
+
+Dépendances : GNOME Shell 45 ou plus récent, `gettext` et `glib-compile-schemas`
+pour la construction. NetworkManager (libnm) et libsecret sont présents sur
+toutes les installations GNOME standard.
+
+```sh
+git clone https://github.com/rmonteil/gnome-ha-companion.git
+cd gnome-ha-companion
+make install
+```
+
+Puis déconnectez-vous et reconnectez-vous (Wayland), et activez l’extension :
+
+```sh
+gnome-extensions enable ha-companion@rmonteil.github.io
+```
+
+## Configuration
+
+1. Dans Home Assistant, ouvrez votre profil, onglet **Sécurité**, et créez un
+   **jeton d’accès longue durée**.
+2. Ouvrez les préférences de l’extension (application Extensions, ou
+   `gnome-extensions prefs ha-companion@rmonteil.github.io`).
+3. Onglet **Connexion** : renseignez l’URL interne (par exemple
+   `http://192.168.1.10:8123`), l’URL externe (par exemple
+   `https://maison.example.org`) et le jeton, puis cliquez sur **Tester**.
+4. Ajoutez vos réseaux Wi-Fi du domicile (le bouton « Ajouter comme réseau du
+   domicile » ajoute le réseau actuel).
+5. Onglet **Entités** : cherchez vos entités et ajoutez-les à la barre ou au
+   menu avec les boutons **Barre** et **Menu**.
+
+## Développement
+
+```sh
+make test   # tests des modules (client WebSocket contre un faux Home Assistant, choix d’URL, formatage)
+make pot    # met à jour po/*.pot et po/*.po
+make pack   # construit build/ha-companion@rmonteil.github.io.shell-extension.zip
+```
+
+Un faux serveur Home Assistant est fourni pour essayer l’extension sans
+installation réelle :
+
+```sh
+gjs -m tests/runFakeServer.js 8123   # URL http://127.0.0.1:8123, jeton « test-token »
+```
+
+Pour tester dans une session imbriquée :
+`dbus-run-session -- gnome-shell --nested --wayland` (GNOME 45 à 48) ou
+`dbus-run-session -- gnome-shell --devkit --wayland` (GNOME 49).
+
+### Organisation du code
+
+| Fichier | Rôle |
+| --- | --- |
+| `extension.js` | Point d’entrée : réglages, choix de l’URL, cycle de vie |
+| `indicator.js` | Indicateur de la barre et menu |
+| `prefs.js` | Fenêtre de préférences (libadwaita) |
+| `lib/haClient.js` | Client WebSocket Home Assistant (Soup 3) |
+| `lib/network.js` | Détection du Wi-Fi (libnm) et choix URL interne/externe |
+| `lib/tokenStore.js` | Stockage du jeton dans le trousseau (libsecret) |
+| `lib/entities.js` | Noms, états traduits, icônes, actions |
+
+## Licence
+
+GPL-2.0-or-later

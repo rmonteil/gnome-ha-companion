@@ -1,0 +1,985 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the ha-companion package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: ha-companion\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-11-29 23:01+0000\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: indicator.js:269
+#, javascript-format
+msgid "Could not run the action on %s"
+msgstr ""
+
+#: indicator.js:318
+msgid "All entities"
+msgstr ""
+
+#: indicator.js:325
+msgid "Open Home Assistant"
+msgstr ""
+
+#: indicator.js:327
+msgid "Reconnect"
+msgstr ""
+
+#: indicator.js:329
+msgid "Settings"
+msgstr ""
+
+#: indicator.js:375
+msgid "Choose entities to show…"
+msgstr ""
+
+#: indicator.js:429
+msgid "No entities"
+msgstr ""
+
+#: indicator.js:429
+msgid "Not connected"
+msgstr ""
+
+#: indicator.js:542
+#, javascript-format
+msgid "Connected to %s"
+msgstr ""
+
+#: indicator.js:547
+msgid "Connecting…"
+msgstr ""
+
+#: indicator.js:551
+msgid "Authentication failed, check the access token"
+msgstr ""
+
+#: indicator.js:555
+msgid "Invalid Home Assistant URL"
+msgstr ""
+
+#: indicator.js:559
+msgid "Not configured"
+msgstr ""
+
+#: indicator.js:563
+msgid "Connection lost, retrying…"
+msgstr ""
+
+#: indicator.js:567 lib/entities.js:135
+msgid "Disconnected"
+msgstr ""
+
+#: indicator.js:573
+msgid "Set the URL and the access token in the settings"
+msgstr ""
+
+#: indicator.js:576
+msgid "Home network · internal URL"
+msgstr ""
+
+#: indicator.js:577 prefs.js:312
+msgid "Internal URL"
+msgstr ""
+
+#: indicator.js:580
+msgid "Home network · external URL"
+msgstr ""
+
+#: indicator.js:581
+msgid "Away from home · external URL"
+msgstr ""
+
+#: indicator.js:583 prefs.js:316 prefs.js:479
+msgid "No URL configured"
+msgstr ""
+
+#: prefs.js:114
+msgid "Connection"
+msgstr ""
+
+#: prefs.js:121
+msgid "Home Assistant Server"
+msgstr ""
+
+#: prefs.js:122
+msgid ""
+"Create a long-lived access token from your Home Assistant profile page, in "
+"the Security tab."
+msgstr ""
+
+#: prefs.js:126
+msgid "Internal URL (home network)"
+msgstr ""
+
+#: prefs.js:131
+msgid "External URL (everywhere else)"
+msgstr ""
+
+#: prefs.js:137
+msgid "Long-lived access token"
+msgstr ""
+
+#: prefs.js:144
+msgid "Access token removed"
+msgstr ""
+
+#: prefs.js:146
+msgid "Access token saved in the GNOME keyring"
+msgstr ""
+
+#: prefs.js:148
+msgid "Access token saved in the extension settings"
+msgstr ""
+
+#: prefs.js:153
+msgid "Long-lived access token (keyring unavailable)"
+msgstr ""
+
+#: prefs.js:158
+msgid "Accept invalid certificates"
+msgstr ""
+
+#: prefs.js:159
+msgid "Only enable this for self-signed certificates you trust"
+msgstr ""
+
+#: prefs.js:165
+msgid "Test the connection"
+msgstr ""
+
+#: prefs.js:166
+msgid "Checks the internal and the external URL"
+msgstr ""
+
+#: prefs.js:169
+msgid "Test"
+msgstr ""
+
+#: prefs.js:179
+msgid "Network Detection"
+msgstr ""
+
+#: prefs.js:180
+msgid ""
+"Like the official Android app, the internal URL is used while connected to "
+"one of your home Wi-Fi networks, and the external URL everywhere else."
+msgstr ""
+
+#: prefs.js:185
+msgid "URL to use"
+msgstr ""
+
+#: prefs.js:187
+msgid "Automatic"
+msgstr ""
+
+#: prefs.js:188
+msgid "Always the internal URL"
+msgstr ""
+
+#: prefs.js:189
+msgid "Always the external URL"
+msgstr ""
+
+#: prefs.js:196
+msgid "Current network"
+msgstr ""
+
+#: prefs.js:197
+msgid "Detecting…"
+msgstr ""
+
+#: prefs.js:200
+msgid "Add as home network"
+msgstr ""
+
+#: prefs.js:215
+msgid "URL in use"
+msgstr ""
+
+#: prefs.js:220
+msgid "Wired connections are at home"
+msgstr ""
+
+#: prefs.js:221
+msgid "Use the internal URL whenever an Ethernet cable is plugged in"
+msgstr ""
+
+#: prefs.js:228
+msgid "Home Wi-Fi Networks"
+msgstr ""
+
+#: prefs.js:229
+msgid "Network names (SSID), case sensitive"
+msgstr ""
+
+#: prefs.js:235
+msgid "Add a network"
+msgstr ""
+
+#: prefs.js:249
+msgid "Advanced"
+msgstr ""
+
+#: prefs.js:252
+msgid "Maximum delay between reconnection attempts"
+msgstr ""
+
+#: prefs.js:253
+msgid "In seconds"
+msgstr ""
+
+#: prefs.js:279 prefs.js:566
+msgid "Remove"
+msgstr ""
+
+#: prefs.js:299
+msgid "NetworkManager is not available"
+msgstr ""
+
+#: prefs.js:301
+#, javascript-format
+msgid "Wi-Fi: %s"
+msgstr ""
+
+#: prefs.js:303
+msgid "Wired connection"
+msgstr ""
+
+#: prefs.js:305
+msgid "Not connected to a Wi-Fi network"
+msgstr ""
+
+#: prefs.js:314
+msgid "External URL"
+msgstr ""
+
+#: prefs.js:317
+msgid "at home"
+msgstr ""
+
+#: prefs.js:317
+msgid "away from home"
+msgstr ""
+
+#: prefs.js:327 prefs.js:469
+msgid "Save an access token first"
+msgstr ""
+
+#: prefs.js:332
+msgid "Internal"
+msgstr ""
+
+#: prefs.js:333
+msgid "External"
+msgstr ""
+
+#: prefs.js:336
+msgid "Enter at least one URL"
+msgstr ""
+
+#: prefs.js:341
+msgid "Testing…"
+msgstr ""
+
+#: prefs.js:348
+#, javascript-format
+msgid "%s: connected to %s (%s)"
+msgstr ""
+
+#: prefs.js:351
+#, javascript-format
+msgid "%s: %s"
+msgstr ""
+
+#: prefs.js:370
+msgid "invalid access token"
+msgstr ""
+
+#: prefs.js:372
+msgid "invalid URL"
+msgstr ""
+
+#: prefs.js:374
+msgid "no answer"
+msgstr ""
+
+#: prefs.js:387
+msgid "Entities"
+msgstr ""
+
+#: prefs.js:393 prefs.js:685
+msgid "Top Bar"
+msgstr ""
+
+#: prefs.js:394
+msgid "Entities shown next to the icon in the top bar"
+msgstr ""
+
+#: prefs.js:400 prefs.js:643 prefs.js:737
+msgid "Menu"
+msgstr ""
+
+#: prefs.js:401
+msgid "Entities listed when the indicator is clicked"
+msgstr ""
+
+#: prefs.js:406
+msgid "Options"
+msgstr ""
+
+#: prefs.js:409
+msgid "Control entities from the menu"
+msgstr ""
+
+#: prefs.js:410
+msgid ""
+"Toggle lights and switches, lock or unlock, activate scenes and scripts, "
+"press buttons"
+msgstr ""
+
+#: prefs.js:415
+msgid "Show all entities"
+msgstr ""
+
+#: prefs.js:416
+msgid "Adds a submenu per domain listing every entity of Home Assistant"
+msgstr ""
+
+#: prefs.js:423
+msgid "Add Entities"
+msgstr ""
+
+#: prefs.js:424
+msgid "Entities are loaded from Home Assistant"
+msgstr ""
+
+#: prefs.js:426
+msgid "Reload entities"
+msgstr ""
+
+#: prefs.js:432
+msgid "Search by name or entity id"
+msgstr ""
+
+#: prefs.js:472
+msgid "Loading entities…"
+msgstr ""
+
+#: prefs.js:494
+#, javascript-format
+msgid "%d entities loaded"
+msgstr ""
+
+#: prefs.js:502
+#, javascript-format
+msgid "Could not load the entities: %s"
+msgstr ""
+
+#: prefs.js:538
+msgid "No entities yet, add some below"
+msgstr ""
+
+#: prefs.js:562
+msgid "Move up"
+msgstr ""
+
+#: prefs.js:564
+msgid "Move down"
+msgstr ""
+
+#: prefs.js:576
+msgid "Custom name"
+msgstr ""
+
+#: prefs.js:587
+msgid "Custom icon (icon name or absolute path)"
+msgstr ""
+
+#: prefs.js:607
+msgid ""
+"No entities loaded yet. Check the connection, then press the reload button."
+msgstr ""
+
+#: prefs.js:608
+msgid "Configure the connection first, then press the reload button."
+msgstr ""
+
+#: prefs.js:626
+#, javascript-format
+msgid "%d entities match, showing the first %d. Refine the search."
+msgstr ""
+
+#: prefs.js:627
+#, javascript-format
+msgid "%d entities"
+msgstr ""
+
+#: prefs.js:642
+msgid "Top bar"
+msgstr ""
+
+#: prefs.js:642
+msgid "Show in the top bar"
+msgstr ""
+
+#: prefs.js:643
+msgid "Show in the menu"
+msgstr ""
+
+#: prefs.js:680
+msgid "Appearance"
+msgstr ""
+
+#: prefs.js:689
+msgid "Position"
+msgstr ""
+
+#: prefs.js:690
+msgid "Left"
+msgstr ""
+
+#: prefs.js:690
+msgid "Center"
+msgstr ""
+
+#: prefs.js:690
+msgid "Right"
+msgstr ""
+
+#: prefs.js:696
+msgid "Order"
+msgstr ""
+
+#: prefs.js:697
+msgid "0 places the indicator first in its area"
+msgstr ""
+
+#: prefs.js:704
+msgid "Show the Home Assistant icon"
+msgstr ""
+
+#: prefs.js:705
+msgid "Always shown when no entity is selected for the top bar"
+msgstr ""
+
+#: prefs.js:710
+msgid "Show entity icons"
+msgstr ""
+
+#: prefs.js:714
+msgid "Text format"
+msgstr ""
+
+#: prefs.js:719
+msgid "Available placeholders"
+msgstr ""
+
+#: prefs.js:720
+msgid ""
+"{value}: state with its unit, {state}: state only, {unit}: unit, {name}: "
+"entity name. Example: {name} {value}"
+msgstr ""
+
+#: prefs.js:725
+msgid "Separator between entities"
+msgstr ""
+
+#: prefs.js:730
+msgid "Decimal places"
+msgstr ""
+
+#: prefs.js:731
+msgid "-1 keeps the value sent by Home Assistant"
+msgstr ""
+
+#: prefs.js:740
+msgid "Group entities by domain"
+msgstr ""
+
+#: prefs.js:745
+msgid "Show when entities last changed"
+msgstr ""
+
+#: prefs.js:751
+msgid "About"
+msgstr ""
+
+#: prefs.js:755
+#, javascript-format
+msgid "Version %s"
+msgstr ""
+
+#: prefs.js:758
+msgid "Website"
+msgstr ""
+
+#: lib/entities.js:56
+msgid "Alarm panels"
+msgstr ""
+
+#: lib/entities.js:57
+msgid "Automations"
+msgstr ""
+
+#: lib/entities.js:58
+msgid "Binary sensors"
+msgstr ""
+
+#: lib/entities.js:59
+msgid "Buttons"
+msgstr ""
+
+#: lib/entities.js:60
+msgid "Calendars"
+msgstr ""
+
+#: lib/entities.js:61
+msgid "Cameras"
+msgstr ""
+
+#: lib/entities.js:62
+msgid "Climate"
+msgstr ""
+
+#: lib/entities.js:63
+msgid "Covers"
+msgstr ""
+
+#: lib/entities.js:64
+msgid "Device trackers"
+msgstr ""
+
+#: lib/entities.js:65
+msgid "Events"
+msgstr ""
+
+#: lib/entities.js:66
+msgid "Fans"
+msgstr ""
+
+#: lib/entities.js:67
+msgid "Humidifiers"
+msgstr ""
+
+#: lib/entities.js:68
+msgid "Images"
+msgstr ""
+
+#: lib/entities.js:69
+msgid "Input booleans"
+msgstr ""
+
+#: lib/entities.js:70
+msgid "Input buttons"
+msgstr ""
+
+#: lib/entities.js:71
+msgid "Input date/time"
+msgstr ""
+
+#: lib/entities.js:72
+msgid "Input numbers"
+msgstr ""
+
+#: lib/entities.js:73
+msgid "Input selects"
+msgstr ""
+
+#: lib/entities.js:74
+msgid "Input texts"
+msgstr ""
+
+#: lib/entities.js:75
+msgid "Lights"
+msgstr ""
+
+#: lib/entities.js:76
+msgid "Locks"
+msgstr ""
+
+#: lib/entities.js:77
+msgid "Media players"
+msgstr ""
+
+#: lib/entities.js:78
+msgid "Numbers"
+msgstr ""
+
+#: lib/entities.js:79
+msgid "People"
+msgstr ""
+
+#: lib/entities.js:80
+msgid "Remotes"
+msgstr ""
+
+#: lib/entities.js:81
+msgid "Scenes"
+msgstr ""
+
+#: lib/entities.js:82
+msgid "Scripts"
+msgstr ""
+
+#: lib/entities.js:83
+msgid "Selects"
+msgstr ""
+
+#: lib/entities.js:84
+msgid "Sensors"
+msgstr ""
+
+#: lib/entities.js:85
+msgid "Sirens"
+msgstr ""
+
+#: lib/entities.js:86
+msgid "Sun"
+msgstr ""
+
+#: lib/entities.js:87
+msgid "Switches"
+msgstr ""
+
+#: lib/entities.js:88
+msgid "Timers"
+msgstr ""
+
+#: lib/entities.js:89
+msgid "Updates"
+msgstr ""
+
+#: lib/entities.js:90
+msgid "Vacuums"
+msgstr ""
+
+#: lib/entities.js:91
+msgid "Valves"
+msgstr ""
+
+#: lib/entities.js:92
+msgid "Water heaters"
+msgstr ""
+
+#: lib/entities.js:93
+msgid "Weather"
+msgstr ""
+
+#: lib/entities.js:94
+msgid "Zones"
+msgstr ""
+
+#: lib/entities.js:102
+msgid "Unavailable"
+msgstr ""
+
+#: lib/entities.js:103
+msgid "Unknown"
+msgstr ""
+
+#: lib/entities.js:117 lib/entities.js:156
+msgid "Open"
+msgstr ""
+
+#: lib/entities.js:117 lib/entities.js:158
+msgid "Closed"
+msgstr ""
+
+#: lib/entities.js:127
+msgid "Detected"
+msgstr ""
+
+#: lib/entities.js:127
+msgid "Clear"
+msgstr ""
+
+#: lib/entities.js:129
+msgid "Wet"
+msgstr ""
+
+#: lib/entities.js:129 lib/entities.js:177
+msgid "Dry"
+msgstr ""
+
+#: lib/entities.js:131
+msgid "Low"
+msgstr ""
+
+#: lib/entities.js:131
+msgid "Normal"
+msgstr ""
+
+#: lib/entities.js:133
+msgid "Charging"
+msgstr ""
+
+#: lib/entities.js:133
+msgid "Not charging"
+msgstr ""
+
+#: lib/entities.js:135
+msgid "Connected"
+msgstr ""
+
+#: lib/entities.js:137 lib/entities.js:162
+msgid "Unlocked"
+msgstr ""
+
+#: lib/entities.js:137 lib/entities.js:161
+msgid "Locked"
+msgstr ""
+
+#: lib/entities.js:139
+msgid "Plugged in"
+msgstr ""
+
+#: lib/entities.js:139
+msgid "Unplugged"
+msgstr ""
+
+#: lib/entities.js:141
+msgid "Problem"
+msgstr ""
+
+#: lib/entities.js:141
+msgid "OK"
+msgstr ""
+
+#: lib/entities.js:143
+msgid "Unsafe"
+msgstr ""
+
+#: lib/entities.js:143
+msgid "Safe"
+msgstr ""
+
+#: lib/entities.js:145
+msgid "Running"
+msgstr ""
+
+#: lib/entities.js:145
+msgid "Not running"
+msgstr ""
+
+#: lib/entities.js:147
+msgid "Update available"
+msgstr ""
+
+#: lib/entities.js:147
+msgid "Up to date"
+msgstr ""
+
+#: lib/entities.js:149 lib/entities.js:154
+msgid "On"
+msgstr ""
+
+#: lib/entities.js:149 lib/entities.js:155
+msgid "Off"
+msgstr ""
+
+#: lib/entities.js:157
+msgid "Opening"
+msgstr ""
+
+#: lib/entities.js:159
+msgid "Closing"
+msgstr ""
+
+#: lib/entities.js:160
+msgid "Stopped"
+msgstr ""
+
+#: lib/entities.js:163
+msgid "Locking"
+msgstr ""
+
+#: lib/entities.js:164
+msgid "Unlocking"
+msgstr ""
+
+#: lib/entities.js:165
+msgid "Jammed"
+msgstr ""
+
+#: lib/entities.js:166
+msgid "Home"
+msgstr ""
+
+#: lib/entities.js:167
+msgid "Away"
+msgstr ""
+
+#: lib/entities.js:168
+msgid "Playing"
+msgstr ""
+
+#: lib/entities.js:169
+msgid "Paused"
+msgstr ""
+
+#: lib/entities.js:170
+msgid "Idle"
+msgstr ""
+
+#: lib/entities.js:171
+msgid "Standby"
+msgstr ""
+
+#: lib/entities.js:172
+msgid "Buffering"
+msgstr ""
+
+#: lib/entities.js:173
+msgid "Heat"
+msgstr ""
+
+#: lib/entities.js:174
+msgid "Cool"
+msgstr ""
+
+#: lib/entities.js:175
+msgid "Heat/Cool"
+msgstr ""
+
+#: lib/entities.js:176
+msgid "Auto"
+msgstr ""
+
+#: lib/entities.js:178
+msgid "Fan only"
+msgstr ""
+
+#: lib/entities.js:179
+msgid "Cleaning"
+msgstr ""
+
+#: lib/entities.js:180
+msgid "Docked"
+msgstr ""
+
+#: lib/entities.js:181
+msgid "Returning"
+msgstr ""
+
+#: lib/entities.js:182
+msgid "Error"
+msgstr ""
+
+#: lib/entities.js:183
+msgid "Active"
+msgstr ""
+
+#: lib/entities.js:184
+msgid "Armed away"
+msgstr ""
+
+#: lib/entities.js:185
+msgid "Armed home"
+msgstr ""
+
+#: lib/entities.js:186
+msgid "Armed night"
+msgstr ""
+
+#: lib/entities.js:187
+msgid "Armed vacation"
+msgstr ""
+
+#: lib/entities.js:188
+msgid "Armed custom bypass"
+msgstr ""
+
+#: lib/entities.js:189
+msgid "Disarmed"
+msgstr ""
+
+#: lib/entities.js:190
+msgid "Arming"
+msgstr ""
+
+#: lib/entities.js:191
+msgid "Disarming"
+msgstr ""
+
+#: lib/entities.js:192
+msgid "Pending"
+msgstr ""
+
+#: lib/entities.js:193
+msgid "Triggered"
+msgstr ""
+
+#: lib/entities.js:194
+msgid "Above horizon"
+msgstr ""
+
+#: lib/entities.js:195
+msgid "Below horizon"
+msgstr ""
+
+#: lib/entities.js:196
+msgid "Sunny"
+msgstr ""
+
+#: lib/entities.js:197
+msgid "Clear night"
+msgstr ""
+
+#: lib/entities.js:198
+msgid "Cloudy"
+msgstr ""
+
+#: lib/entities.js:199
+msgid "Partly cloudy"
+msgstr ""
+
+#: lib/entities.js:200
+msgid "Rainy"
+msgstr ""
+
+#: lib/entities.js:201
+msgid "Pouring"
+msgstr ""
+
+#: lib/entities.js:202
+msgid "Snowy"
+msgstr ""
+
+#: lib/entities.js:203
+msgid "Snowy, rainy"
+msgstr ""
+
+#: lib/entities.js:204
+msgid "Fog"
+msgstr ""
+
+#: lib/entities.js:205
+msgid "Hail"
+msgstr ""
+
+#: lib/entities.js:206
+msgid "Lightning"
+msgstr ""
+
+#: lib/entities.js:207
+msgid "Lightning, rainy"
+msgstr ""
+
+#: lib/entities.js:208 lib/entities.js:209
+msgid "Windy"
+msgstr ""
+
+#: lib/entities.js:210
+msgid "Exceptional"
+msgstr ""
