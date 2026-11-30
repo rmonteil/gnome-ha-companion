@@ -136,6 +136,24 @@ async function clientTests() {
     await until(() => client.state === ConnectionState.CONNECTED && client.entities.size > 0, 6000);
     eq('reconnected', client.state, ConnectionState.CONNECTED);
 
+    // Areas (directly or through the device)
+    await until(() => client.areas.size > 0);
+    eq('area direct', client.areas.get('light.kitchen'), 'Cuisine');
+    eq('area via device', client.areas.get('camera.entrance'), 'Entrée');
+    eq('no area', client.areas.get('lock.front'), undefined);
+
+    // Persistent notifications
+    await until(() => client.notifications.size > 0);
+    eq('notifications current', [...client.notifications.keys()], ['welcome']);
+    let lastNotificationEvent = null;
+    client.connect('notifications-changed', (_c, e) => (lastNotificationEvent = e));
+    fake.addNotification('Porte', 'La porte est ouverte');
+    await until(() => lastNotificationEvent?.type === 'added');
+    eq('notification added', client.notifications.get(lastNotificationEvent.ids[0])?.message, 'La porte est ouverte');
+    await client.callService('persistent_notification', 'dismiss', undefined, {notification_id: 'welcome'});
+    await until(() => !client.notifications.has('welcome'));
+    eq('notification dismissed', client.notifications.has('welcome'), false);
+
     // Camera image through the HTTP API with the token
     const image = await client.fetchBinary('/api/camera_proxy/camera.entrance');
     eq('camera content type', image.contentType, 'image/jpeg');

@@ -13,6 +13,7 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
+import * as Slider from 'resource:///org/gnome/shell/ui/slider.js';
 import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import {ConnectionState} from './lib/haClient.js';
@@ -27,13 +28,14 @@ import {
 const APPEARANCE_KEYS = [
     'panel-entities', 'menu-entities', 'entity-overrides', 'show-all-entities',
     'enable-actions', 'show-panel-icon', 'show-entity-icons', 'panel-format',
-    'panel-separator', 'decimal-places', 'menu-group-by-domain',
+    'panel-separator', 'decimal-places', 'menu-group-by', 'show-rich-controls',
+    'relay-notifications',
     'menu-show-last-changed', 'camera-refresh-interval', 'camera-width',
 ];
 
 const EntityMenuItem = GObject.registerClass(
 class EntityMenuItem extends PopupMenu.PopupBaseMenuItem {
-    _init(entityId, indicator) {
+    _init(entityId, indicator, {favoriteButton = false} = {}) {
         super._init({style_class: 'ha-companion-entity-item'});
         this._entityId = entityId;
         this._indicator = indicator;
@@ -62,6 +64,22 @@ class EntityMenuItem extends PopupMenu.PopupBaseMenuItem {
         this._switch = new PopupMenu.Switch(false);
         this._switch.y_align = Clutter.ActorAlign.CENTER;
         this.add_child(this._switch);
+
+        // In the "all entities" submenus: add to / remove from the menu.
+        this._favoriteButton = null;
+        if (favoriteButton) {
+            this._favoriteIcon = new St.Icon({icon_size: 16});
+            this._favoriteButton = new St.Button({
+                style_class: 'icon-button ha-companion-favorite-button',
+                child: this._favoriteIcon,
+                y_align: Clutter.ActorAlign.CENTER,
+            });
+            this._favoriteButton.connect('clicked', () => {
+                indicator.toggleFavorite(entityId);
+                this.update();
+            });
+            this.add_child(this._favoriteButton);
+        }
 
         this._action = null;
         this.update();
@@ -106,6 +124,14 @@ class EntityMenuItem extends PopupMenu.PopupBaseMenuItem {
             this.remove_style_class_name('ha-companion-unavailable');
 
         this.accessible_name = `${this._nameLabel.text} ${value}`;
+
+        if (this._favoriteButton) {
+            const favorite = indicator.isFavorite(this._entityId);
+            this._favoriteIcon.icon_name = favorite ? 'starred-symbolic' : 'non-starred-symbolic';
+            this._favoriteButton.accessible_name = favorite
+                ? _('Remove from the menu')
+                : _('Add to the menu');
+        }
     }
 
     activate(event) {
@@ -298,6 +324,233 @@ class CameraMenuItem extends PopupMenu.PopupBaseMenuItem {
     }
 });
 
+const CONTROL_DOMAINS = new Set([
+    'light', 'media_player', 'cover', 'fan', 'climate', 'input_number', 'number',
+]);
+const USER_CHANGE_GRACE = 1500; // ms during which incoming states don't move the control
+
+/**
+ * Rich control shown below an entity of the menu: a slider (brightness,
+ * volume, position, speed, number) or buttons (thermostat temperature).
+ */
+const ControlMenuItem = GObject.registerClass(
+class ControlMenuItem extends PopupMenu.PopupBaseMenuItem {
+    static supports(entityId) {
+        return CONTROL_DOMAINS.has(getDomain(entityId));
+    }
+
+    _init(entityId, indicator) {
+        super._init({activate: false, style_class: 'ha-companion-control-item'});
+        this._entityId = entityId;
+        this._indicator = indicator;
+        this._domain = getDomain(entityId);
+        this._available = false;
+        this._sendTimeoutId = 0;
+        this._lastUserChange = 0;
+        this._syncing = false;
+
+        this._icon = new St.Icon({style_class: 'popup-menu-icon'});
+        this.add_child(this._icon);
+
+        if (this._domain === 'climate') {
+            const minus = new St.Button({
+                style_class: 'icon-button ha-companion-step-button',
+                child: new St.Icon({icon_name: 'list-remove-symbolic'}),
+                accessible_name: _('Decrease'),
+                y_align: Clutter.ActorAlign.CENTER,
+            });
+            const plus = new St.Button({
+                style_class: 'icon-button ha-companion-step-button',
+                child: new St.Icon({icon_name: 'list-add-symbolic'}),
+                accessible_name: _('Increase'),
+                y_align: Clutter.ActorAlign.CENTER,
+            });
+            this._targetLabel = new St.Label({
+                style_class: 'ha-companion-control-value',
+                x_expand: true,
+                x_align: Clutter.ActorAlign.CENTER,
+                y_align: Clutter.ActorAlign.CENTER,
+            });
+            minus.connect('clicked', () => this._step(-1));
+            plus.connect('clicked', () => this._step(1));
+            this.add_child(minus);
+            this.add_child(this._targetLabel);
+            this.add_child(plus);
+        } else {
+            this._slider = new Slider.Slider(0);
+            this._slider.x_expand = true;
+            this._slider.accessible_name = getEntityName(entityId, indicator.getEntity(entityId), indicator.overrides);
+            this._slider.connect('notify::value', () => {
+                if (this._syncing)
+                    return;
+                this._lastUserChange = Date.now();
+                this._updateValueLabel(this._slider.value);
+                this._queueSend(300);
+            });
+            this._slider.connect('drag-end', () => this._queueSend(0));
+            this.add_child(this._slider);
+            this._valueLabel = new St.Label({
+                style_class: 'ha-companion-control-value',
+                y_align: Clutter.ActorAlign.CENTER,
+            });
+            this.add_child(this._valueLabel);
+        }
+
+        this.connect('destroy', () => {
+            if (this._sendTimeoutId)
+                GLib.source_remove(this._sendTimeoutId);
+            this._sendTimeoutId = 0;
+        });
+        this.update();
+    }
+
+    get entityId() {
+        return this._entityId;
+    }
+
+    /** False when the entity offers nothing to control right now. */
+    get available() {
+        return this._available;
+    }
+
+    _entity() {
+        return this._indicator.getEntity(this._entityId);
+    }
+
+    /** Current value of the control between 0 and 1, or null. */
+    _readValue(entity) {
+        const a = entity?.attributes ?? {};
+        switch (this._domain) {
+        case 'light': {
+            if (entity?.state !== 'on' || a.brightness === undefined || a.brightness === null)
+                return null;
+            return a.brightness / 255;
+        }
+        case 'media_player':
+            return typeof a.volume_level === 'number' ? a.volume_level : null;
+        case 'cover':
+            return typeof a.current_position === 'number' ? a.current_position / 100 : null;
+        case 'fan':
+            return entity?.state === 'on' && typeof a.percentage === 'number' ? a.percentage / 100 : null;
+        case 'input_number':
+        case 'number': {
+            const value = Number(entity?.state);
+            const {min, max} = a;
+            if (!Number.isFinite(value) || typeof min !== 'number' || typeof max !== 'number' || max <= min)
+                return null;
+            return (value - min) / (max - min);
+        }
+        default:
+            return null;
+        }
+    }
+
+    _numberValue(fraction) {
+        const a = this._entity()?.attributes ?? {};
+        const step = a.step || 1;
+        const raw = a.min + fraction * (a.max - a.min);
+        const value = Math.round(raw / step) * step;
+        return Number(value.toFixed(6));
+    }
+
+    _updateValueLabel(fraction) {
+        if (this._domain === 'input_number' || this._domain === 'number') {
+            const unit = this._entity()?.attributes?.unit_of_measurement;
+            const value = this._numberValue(fraction);
+            this._valueLabel.text = unit ? `${value}\u00a0${unit}` : String(value);
+        } else {
+            this._valueLabel.text = `${Math.round(fraction * 100)}\u202f%`;
+        }
+    }
+
+    update() {
+        const entity = this._entity();
+        this._icon.gicon = getEntityIcon(this._entityId, entity, this._indicator.overrides);
+        this._icon.opacity = 0; // keeps the alignment with the entity above
+
+        const connected = this._indicator.connected && this._indicator.actionsEnabled;
+        if (this._domain === 'climate') {
+            const target = entity?.attributes?.temperature;
+            this._available = connected && typeof target === 'number' && entity.state !== 'off';
+            if (this._available && Date.now() - this._lastUserChange > USER_CHANGE_GRACE) {
+                this._target = target;
+                this._updateTargetLabel();
+            }
+            return;
+        }
+
+        const value = this._readValue(entity);
+        this._available = connected && value !== null && entity?.state !== 'unavailable';
+        if (value === null || this._slider.dragging ||
+            Date.now() - this._lastUserChange < USER_CHANGE_GRACE)
+            return;
+        this._syncing = true;
+        this._slider.value = Math.min(1, Math.max(0, value));
+        this._syncing = false;
+        this._updateValueLabel(this._slider.value);
+    }
+
+    _updateTargetLabel() {
+        const unit = this._entity()?.attributes?.temperature_unit ??
+            this._indicator.temperatureUnit;
+        this._targetLabel.text = fmt(_('Target: %s'),
+            `${formatEntityState({state: String(this._target)}, 'sensor.x').state}\u00a0${unit}`);
+    }
+
+    _step(direction) {
+        const a = this._entity()?.attributes ?? {};
+        const step = a.target_temp_step || 0.5;
+        const min = a.min_temp ?? 5;
+        const max = a.max_temp ?? 35;
+        this._target = Math.min(max, Math.max(min,
+            Math.round(((this._target ?? a.temperature) + direction * step) / step) * step));
+        this._lastUserChange = Date.now();
+        this._updateTargetLabel();
+        this._queueSend(600);
+    }
+
+    _queueSend(delay) {
+        if (this._sendTimeoutId)
+            GLib.source_remove(this._sendTimeoutId);
+        this._sendTimeoutId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, delay, () => {
+            this._sendTimeoutId = 0;
+            this._send();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    _send() {
+        const id = this._entityId;
+        const run = (service, data) => this._indicator.runAction(id,
+            {domain: this._domain, service}, data);
+
+        switch (this._domain) {
+        case 'climate':
+            run('set_temperature', {temperature: this._target});
+            return;
+        case 'light': {
+            const pct = Math.round(this._slider.value * 100);
+            if (pct === 0)
+                run('turn_off');
+            else
+                run('turn_on', {brightness_pct: pct});
+            return;
+        }
+        case 'media_player':
+            run('volume_set', {volume_level: Number(this._slider.value.toFixed(2))});
+            return;
+        case 'cover':
+            run('set_cover_position', {position: Math.round(this._slider.value * 100)});
+            return;
+        case 'fan':
+            run('set_percentage', {percentage: Math.round(this._slider.value * 100)});
+            return;
+        default:
+            run('set_value', {value: this._numberValue(this._slider.value)});
+        }
+    }
+});
+
 const PanelEntity = GObject.registerClass(
 class PanelEntity extends St.BoxLayout {
     _init(entityId, indicator) {
@@ -346,7 +599,7 @@ class HAIndicator extends PanelMenu.Button {
      * @param {import('./lib/haClient.js').HAClient} params.client
      * @param {Function} params.getConnectionInfo returns {url, location, atHome, ssids}
      */
-    _init({extension, settings, client, getConnectionInfo}) {
+    _init({extension, settings, client, notifier, getConnectionInfo}) {
         super._init(0.5, extension.metadata.name, false);
         this.add_style_class_name('ha-companion-indicator');
 
@@ -354,6 +607,7 @@ class HAIndicator extends PanelMenu.Button {
         this._settings = settings;
         this._client = client;
         this._getConnectionInfo = getConnectionInfo;
+        this._notifier = notifier;
 
         this._panelItems = new Map();
         this._menuItems = new Map();
@@ -365,6 +619,8 @@ class HAIndicator extends PanelMenu.Button {
         this._groupHeaders = [];
         this._lastVisible = new Map();
         this._notifyReady = false;
+        this._statusTimerId = 0;
+        this._showPanelIcon = true;
 
         this._box = new St.BoxLayout({style_class: 'panel-status-menu-box ha-companion-box'});
         this.add_child(this._box);
@@ -387,18 +643,32 @@ class HAIndicator extends PanelMenu.Button {
         this._settingsIds = APPEARANCE_KEYS.map(key =>
             settings.connect(`changed::${key}`, () => {
                 this._loadSettings();
-                this._rebuild();
+                if (key === 'menu-entities') {
+                    // Keep the "all entities" submenus open (favorite stars).
+                    this._rebuildEntitiesSection();
+                    this._applyVisibility();
+                    if (this.menu.isOpen)
+                        this._setCamerasActive(true);
+                } else {
+                    this._rebuild();
+                }
             }));
 
         this._clientIds = [
             client.connect('state-changed', () => this._onStateChanged()),
             client.connect('entities-changed', (_c, ids) => this._queueUpdate(ids)),
+            client.connect('notifications-changed', (_c, event) => this._onNotificationsChanged(event)),
+            client.connect('areas-changed', () => {
+                if (this._settings.get_string('menu-group-by') === 'area')
+                    this._rebuild();
+            }),
         ];
 
         this.menu.connect('open-state-changed', (_m, open) => {
             if (open)
                 this._refreshAll();
             this._setCamerasActive(open);
+            this._setStatusTimer(open);
         });
 
         this.connect('destroy', () => this._onDestroy());
@@ -450,13 +720,28 @@ class HAIndicator extends PanelMenu.Button {
         return this._client.fetchBinary(path, cancellable);
     }
 
+    isFavorite(entityId) {
+        return this._settings.get_strv('menu-entities').includes(entityId);
+    }
+
+    toggleFavorite(entityId) {
+        const ids = this._settings.get_strv('menu-entities');
+        this._settings.set_strv('menu-entities', ids.includes(entityId)
+            ? ids.filter(id => id !== entityId)
+            : [...ids, entityId]);
+    }
+
     /** Whether the display conditions of the entity are met. */
     isVisible(entityId) {
         return isEntityVisible(this._overrides[entityId], id => this.getEntity(id));
     }
 
-    runAction(entityId, action) {
-        this._client.callService(action.domain, action.service, entityId)
+    get temperatureUnit() {
+        return this._client.config?.unit_system?.temperature ?? '°C';
+    }
+
+    runAction(entityId, action, data = {}) {
+        this._client.callService(action.domain, action.service, entityId, data)
             .catch(e => {
                 console.warn(`[ha-companion] ${action.domain}.${action.service} failed for ${entityId}: ${e.message}`);
                 Main.notifyError(this._extension.metadata.name,
@@ -506,6 +791,9 @@ class HAIndicator extends PanelMenu.Button {
         this._statusItem.add_child(statusBox);
         this.menu.addMenuItem(this._statusItem);
 
+        this._notificationsSection = new PopupMenu.PopupMenuSection();
+        this.menu.addMenuItem(this._notificationsSection);
+
         this._entitiesSeparator = new PopupMenu.PopupSeparatorMenuItem();
         this.menu.addMenuItem(this._entitiesSeparator);
 
@@ -529,6 +817,7 @@ class HAIndicator extends PanelMenu.Button {
 
     _rebuild() {
         this._rebuildPanel();
+        this._rebuildNotifications();
         this._rebuildEntitiesSection();
         this._rebuildAllSection();
         this._applyVisibility();
@@ -546,10 +835,14 @@ class HAIndicator extends PanelMenu.Button {
 
         const ids = this._settings.get_strv('panel-entities');
         const separator = this._settings.get_string('panel-separator');
-        const showIcon = this._settings.get_boolean('show-panel-icon') || ids.length === 0;
-
-        if (showIcon)
-            this._box.add_child(this._haIcon);
+        this._showPanelIcon = this._settings.get_boolean('show-panel-icon') || ids.length === 0;
+        this._box.add_child(this._haIcon);
+        this._badge = new St.Label({
+            style_class: 'ha-companion-badge',
+            y_align: Clutter.ActorAlign.CENTER,
+            visible: false,
+        });
+        this._box.add_child(this._badge);
 
         ids.forEach((entityId, index) => {
             let separatorLabel = null;
@@ -583,35 +876,52 @@ class HAIndicator extends PanelMenu.Button {
             return;
         }
 
-        const addItem = (section, entityId) => {
+        const richControls = this._settings.get_boolean('show-rich-controls');
+        const register = (entityId, item) => {
+            this._menuItems.set(entityId, [...this._menuItems.get(entityId) ?? [], item]);
+            this._entitiesSection.addMenuItem(item);
+        };
+        const addItem = entityId => {
             const item = getDomain(entityId) === 'camera'
                 ? new CameraMenuItem(entityId, this)
                 : new EntityMenuItem(entityId, this);
-            this._menuItems.set(entityId, [...this._menuItems.get(entityId) ?? [], item]);
-            section.addMenuItem(item);
+            register(entityId, item);
+            if (richControls && ControlMenuItem.supports(entityId))
+                register(entityId, new ControlMenuItem(entityId, this));
             return item;
         };
 
-        if (!this._settings.get_boolean('menu-group-by-domain')) {
-            ids.forEach(id => addItem(this._entitiesSection, id));
+        const grouping = this._settings.get_string('menu-group-by');
+        if (grouping === 'none') {
+            ids.forEach(id => addItem(id));
             return;
         }
 
+        const other = _('Other');
+        const groupName = id => grouping === 'area'
+            ? this._client.areas.get(id) ?? other
+            : getDomainName(getDomain(id));
         const groups = new Map();
         for (const id of ids) {
-            const domain = getDomain(id);
-            groups.set(domain, [...groups.get(domain) ?? [], id]);
+            const name = groupName(id);
+            groups.set(name, [...groups.get(name) ?? [], id]);
+        }
+        // Areas sorted by name, entities without area last.
+        let entries = [...groups];
+        if (grouping === 'area') {
+            entries = entries.sort(([a], [b]) =>
+                (a === other) - (b === other) || a.localeCompare(b));
         }
         const showHeaders = groups.size > 1;
         this._entitiesSeparator.visible = !showHeaders;
-        for (const [domain, domainIds] of groups) {
+        for (const [name, groupIds] of entries) {
             let header = null;
             if (showHeaders) {
-                header = new PopupMenu.PopupSeparatorMenuItem(getDomainName(domain));
+                header = new PopupMenu.PopupSeparatorMenuItem(name);
                 header.add_style_class_name('ha-companion-domain-header');
                 this._entitiesSection.addMenuItem(header);
             }
-            const items = domainIds.map(id => addItem(this._entitiesSection, id));
+            const items = groupIds.map(id => addItem(id));
             if (header)
                 this._groupHeaders.push({header, items});
         }
@@ -654,6 +964,7 @@ class HAIndicator extends PanelMenu.Button {
                 else
                     this._clearDomain(sub);
             });
+            this._clearDomain(sub);
             this._allSection.addMenuItem(sub);
         }
     }
@@ -666,19 +977,19 @@ class HAIndicator extends PanelMenu.Button {
     }
 
     _populateDomain(sub, domain) {
-        this._clearDomain(sub);
+        this._clearDomain(sub, {placeholder: false});
         const ids = [...this._client.entities.keys()]
             .filter(id => getDomain(id) === domain)
             .sort((a, b) => getEntityName(a, this.getEntity(a), this._overrides)
                 .localeCompare(getEntityName(b, this.getEntity(b), this._overrides)));
         for (const id of ids) {
-            const item = new EntityMenuItem(id, this);
+            const item = new EntityMenuItem(id, this, {favoriteButton: true});
             this._allItems.set(id, [...this._allItems.get(id) ?? [], item]);
             sub.menu.addMenuItem(item);
         }
     }
 
-    _clearDomain(sub) {
+    _clearDomain(sub, {placeholder = true} = {}) {
         for (const item of sub.menu._getMenuItems()) {
             if (item instanceof EntityMenuItem) {
                 const list = (this._allItems.get(item.entityId) ?? []).filter(i => i !== item);
@@ -689,6 +1000,11 @@ class HAIndicator extends PanelMenu.Button {
             }
         }
         sub.menu.removeAll();
+        // A submenu only opens when it has items: keep one until populated.
+        if (placeholder) {
+            sub.menu.addMenuItem(new PopupMenu.PopupMenuItem(_('Loading…'),
+                {reactive: false, can_focus: false}));
+        }
     }
 
     // --- Updates ---------------------------------------------------------
@@ -742,12 +1058,14 @@ class HAIndicator extends PanelMenu.Button {
         for (const map of [this._panelItems, this._menuItems]) {
             for (const [id, items] of map) {
                 const visible = this.isVisible(id);
-                items.forEach(item => (item.visible = visible));
+                items.forEach(item => (item.visible = visible && (item.available ?? true)));
             }
         }
 
         for (const {header, items} of this._groupHeaders)
             header.visible = items.some(item => item.visible);
+        this._entitiesSeparator.visible = this._groupHeaders.length === 0 ||
+            !this._groupHeaders.some(g => g.header.visible);
 
         let anyBefore = false;
         for (const {separator, item} of this._panelSeparators) {
@@ -780,6 +1098,106 @@ class HAIndicator extends PanelMenu.Button {
         this._notifyReady = true;
     }
 
+    // --- Home Assistant notifications -------------------------------------
+
+    _onNotificationsChanged(event) {
+        this._rebuildNotifications();
+        if (event.type !== 'added' || !this._settings.get_boolean('relay-notifications'))
+            return;
+        for (const id of event.ids) {
+            const notification = this._client.notifications.get(id);
+            if (notification)
+                this._notify(notification.title || 'Home Assistant', notification.message ?? '');
+        }
+    }
+
+    _rebuildNotifications() {
+        this._notificationsSection.removeAll();
+        const enabled = this._settings.get_boolean('relay-notifications');
+        const notifications = enabled
+            ? [...this._client.notifications.values()]
+                .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))
+            : [];
+
+        if (this._badge) {
+            this._badge.text = String(notifications.length);
+            this._badge.visible = notifications.length > 0;
+        }
+        if (notifications.length === 0)
+            return;
+
+        this._notificationsSection.addMenuItem(new PopupMenu.PopupSeparatorMenuItem(
+            fmt(_('Notifications (%d)'), notifications.length)));
+
+        for (const notification of notifications.slice(0, 5)) {
+            const item = new PopupMenu.PopupBaseMenuItem({style_class: 'ha-companion-notification-item'});
+            item.add_child(new St.Icon({
+                icon_name: 'preferences-system-notifications-symbolic',
+                style_class: 'popup-menu-icon',
+                y_align: Clutter.ActorAlign.START,
+            }));
+            const box = new St.BoxLayout({vertical: true, x_expand: true});
+            if (notification.title) {
+                box.add_child(new St.Label({
+                    text: notification.title,
+                    style_class: 'ha-companion-notification-title',
+                }));
+            }
+            const message = String(notification.message ?? '').replace(/\s+/g, ' ');
+            const body = new St.Label({
+                text: message.length > 160 ? `${message.slice(0, 159)}…` : message,
+                style_class: 'ha-companion-notification-body',
+            });
+            body.clutter_text.line_wrap = true;
+            box.add_child(body);
+            item.add_child(box);
+
+            const dismiss = new St.Button({
+                style_class: 'icon-button',
+                child: new St.Icon({icon_name: 'window-close-symbolic', icon_size: 16}),
+                accessible_name: _('Dismiss'),
+                y_align: Clutter.ActorAlign.START,
+            });
+            dismiss.connect('clicked', () => this._dismissNotification(notification.notification_id));
+            item.add_child(dismiss);
+            item.connect('activate', () => this._openUrl('/'));
+            this._notificationsSection.addMenuItem(item);
+        }
+
+        if (notifications.length > 1) {
+            const clearItem = new PopupMenu.PopupMenuItem(_('Dismiss all notifications'));
+            clearItem.connect('activate', () => {
+                this._client.callService('persistent_notification', 'dismiss_all', undefined)
+                    .catch(e => console.warn(`[ha-companion] dismiss_all failed: ${e.message}`));
+            });
+            this._notificationsSection.addMenuItem(clearItem);
+        }
+    }
+
+    _dismissNotification(id) {
+        this._client.callService('persistent_notification', 'dismiss', undefined,
+            {notification_id: id})
+            .catch(e => console.warn(`[ha-companion] dismiss failed: ${e.message}`));
+    }
+
+    _notify(title, body) {
+        this._notifier.notify(title, body, () => this._openUrl('/'));
+    }
+
+    _setStatusTimer(enabled) {
+        if (this._statusTimerId)
+            GLib.source_remove(this._statusTimerId);
+        this._statusTimerId = 0;
+        if (!enabled)
+            return;
+        // Refreshes the reconnection countdown while the menu is open.
+        this._statusTimerId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 1, () => {
+            if (this._client.state !== ConnectionState.CONNECTED)
+                this._updateStatus();
+            return GLib.SOURCE_CONTINUE;
+        });
+    }
+
     _onEntityAppeared(entityId, override) {
         const name = getEntityName(entityId, this.getEntity(entityId), this._overrides);
         if (override.notify) {
@@ -789,7 +1207,7 @@ class HAIndicator extends PanelMenu.Button {
                     getEntityName(condition.entity, entity, this._overrides),
                     formatEntityState(entity, condition.entity, {decimals: this._decimals}).value);
             });
-            Main.notify(name, reasons.join('\n'));
+            this._notify(name, reasons.join('\n'));
         }
         if (override.popup && !this.menu.isOpen &&
             this._menuItems.has(entityId) && !Main.sessionMode.isLocked)
@@ -873,12 +1291,19 @@ class HAIndicator extends PanelMenu.Button {
         }
         if (state === ConnectionState.ERROR && this._client.lastError)
             subtitle = `${subtitle}\n${this._client.lastError}`;
+        const retryAt = this._client.nextRetryAt;
+        if (retryAt) {
+            const seconds = Math.max(0, Math.ceil((retryAt - Date.now()) / 1000));
+            subtitle = `${subtitle}\n${fmt(_('Retrying in %d s'), seconds)}`;
+        }
 
         this._statusLabel.text = title;
         this._statusSubtitle.text = subtitle;
         this._statusIcon.icon_name = icon;
 
         const connected = state === ConnectionState.CONNECTED;
+        // Always show the icon while disconnected, so the state is visible.
+        this._haIcon.visible = this._showPanelIcon || !connected;
         if (connected)
             this.remove_style_class_name('ha-companion-offline');
         else
@@ -904,6 +1329,7 @@ class HAIndicator extends PanelMenu.Button {
         if (this._updateIdleId)
             GLib.source_remove(this._updateIdleId);
         this._updateIdleId = 0;
+        this._setStatusTimer(false);
         this._settingsIds.forEach(id => this._settings.disconnect(id));
         this._settingsIds = [];
         this._clientIds.forEach(id => this._client.disconnect(id));
