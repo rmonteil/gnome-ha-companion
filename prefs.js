@@ -515,6 +515,19 @@ export default class HACompanionPreferences extends ExtensionPreferences {
         });
         s.bind('show-assist', assistRow, 'active', Gio.SettingsBindFlags.DEFAULT);
         options.add(assistRow);
+        this._pipelineRow = new Adw.ComboRow({
+            title: _('Assistant'),
+            subtitle: _('Assist pipeline of Home Assistant used by the menu and the shortcuts'),
+        });
+        this._pipelineRow.connect('notify::selected', () => {
+            if (this._syncingPipelines)
+                return;
+            const id = this._pipelineIds?.[this._pipelineRow.selected];
+            if (id !== undefined)
+                s.set_string('assist-pipeline', id);
+        });
+        this._setPipelines(null);
+        options.add(this._pipelineRow);
 
         // --- Search (shown in the "Add Entities" window) -----------------
         this._searchGroup = new Adw.PreferencesGroup({
@@ -623,6 +636,9 @@ export default class HACompanionPreferences extends ExtensionPreferences {
                 // eslint-disable-next-line no-await-in-loop
                 const states = await result.client.fetchStates();
                 this._states = new Map(states.map(state => [state.entity_id, state]));
+                // eslint-disable-next-line no-await-in-loop
+                this._setPipelines(await result.client.sendCommand(
+                    {type: 'assist_pipeline/pipeline/list'}).catch(() => null));
                 this._rebuildList();
                 this._updateSearch();
                 if (!silent)
@@ -635,6 +651,27 @@ export default class HACompanionPreferences extends ExtensionPreferences {
             }
         }
         this._searchStatus.label = fmt(_('Could not load the entities: %s'), lastError);
+    }
+
+    /** Fills the choice of Assist pipeline, from assist_pipeline/pipeline/list. */
+    _setPipelines(result) {
+        const current = this._settings.get_string('assist-pipeline');
+        const pipelines = result?.pipelines ?? [];
+        const preferred = pipelines.find(p => p.id === result?.preferred_pipeline);
+        const ids = ['', ...pipelines.map(p => p.id)];
+        const names = [
+            preferred ? fmt(_('Preferred (%s)'), preferred.name) : _('Preferred'),
+            ...pipelines.map(p => p.name || p.id),
+        ];
+        if (!ids.includes(current)) {
+            ids.push(current);
+            names.push(current);
+        }
+        this._syncingPipelines = true;
+        this._pipelineIds = ids;
+        this._pipelineRow.model = Gtk.StringList.new(names);
+        this._pipelineRow.selected = ids.indexOf(current);
+        this._syncingPipelines = false;
     }
 
     _getOverrides() {
@@ -1254,7 +1291,7 @@ export default class HACompanionPreferences extends ExtensionPreferences {
 
         const decimalsRow = new Adw.SpinRow({
             title: _('Decimal places'),
-            subtitle: _('-1 keeps the value sent by Home Assistant'),
+            subtitle: _('-1 uses the display precision set in Home Assistant'),
             adjustment: new Gtk.Adjustment({lower: -1, upper: 6, step_increment: 1}),
         });
         s.bind('decimal-places', decimalsRow, 'value', Gio.SettingsBindFlags.DEFAULT);

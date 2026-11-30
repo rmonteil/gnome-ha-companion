@@ -64,8 +64,19 @@ controls entities from a menu.
   Assistant, directly or through the device).
 - **Assist**: type a sentence in the menu ("turn off the kitchen", "what is
   the temperature in the living room?") and read the answer of the
-  conversation agent of Home Assistant. A conversation continues for 5
-  minutes.
+  conversation agent of Home Assistant. The sentence runs through an Assist
+  pipeline, like the Assist dialog of Home Assistant: the preferred
+  assistant, or the one chosen in the preferences (Entities → Options →
+  Assistant), with its agent, language and "prefer handling commands
+  locally" option. When the computer is registered (see below) and given an
+  area in Home Assistant, sentences without a room use that area: "turn on
+  the light" turns on the light of the office. When Home Assistant found no
+  matching device, the menu says what to check (exposed to Assist, name,
+  area). Up and Down recall the previous sentences. A conversation continues
+  for 5 minutes.
+- **Display precision**: numbers use the display precision set for the
+  entity in Home Assistant (unless a number of decimal places is set in the
+  preferences).
 - **Keyboard shortcuts** (Shortcuts tab): up to 10 shortcuts that work
   anywhere in GNOME, to toggle an entity, run any Home Assistant action (for
   example `light.turn_off` on `all` to turn off everything, or a script),

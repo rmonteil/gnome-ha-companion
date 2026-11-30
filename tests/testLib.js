@@ -21,7 +21,10 @@ import {
 import {
     PcSensors, SENSORS, batteryStateName, registerSensorData, updateSensorData,
 } from '../lib/pcSensors.js';
-import {CONVERSATION_TIMEOUT_MS, Conversation, preferredAgent} from '../lib/assist.js';
+import {
+    CONVERSATION_TIMEOUT_MS, Conversation, findRegisteredDevice, pipelineEventResult, pipelineRunCommand,
+    preferredAgent,
+} from '../lib/assist.js';
 import {historyCommand, isNumericEntity, paintSparkline, parseHistory} from '../lib/history.js';
 import {getEntityColors} from '../lib/colors.js';
 import {
@@ -167,6 +170,7 @@ async function clientTests() {
     eq('area direct', client.areas.get('light.kitchen'), 'Kitchen');
     eq('area via device', client.areas.get('camera.entrance'), 'Entrance');
     eq('no area', client.areas.get('lock.front'), undefined);
+    eq('display precision', [client.precisions.get('sensor.living_room_temperature'), client.precisions.has('lock.front')], [1, false]);
 
     // Persistent notifications
     await until(() => client.notifications.size > 0);
@@ -223,17 +227,52 @@ async function clientTests() {
     }
     eq('camera 404', cameraError, 'HTTP 404');
 
-    // Assist
-    const conversation = new Conversation(command => client.sendCommand(command));
+    // Assist: runs the intent stage of a pipeline
+    let appDeviceId = null;
+    let pipelineId = '';
+    const conversation = new Conversation({
+        send: command => client.sendCommand(command),
+        stream: (command, onEvent) => client.streamCommand(command, onEvent),
+        pipelineId: () => pipelineId,
+        appDeviceId: () => appDeviceId,
+    });
     const first = await conversation.ask('turn off the kitchen', 1000);
-    eq('assist answer', [first.speech, first.error], ['Turned off the kitchen', false]);
+    eq('assist answer', [first.speech, first.error, first.code], ['Turned off the kitchen', false, null]);
+    eq('assist pipeline run', [fake.pipelineRuns[0].start_stage, fake.pipelineRuns[0].end_stage,
+        fake.pipelineRuns[0].input, fake.pipelineRuns[0].pipeline, fake.pipelineRuns[0].device_id],
+    ['intent', 'intent', {text: 'turn off the kitchen'}, undefined, undefined]);
     const second = await conversation.ask('blah', 2000);
-    eq('assist error', second.error, true);
-    eq('conversation continued', fake.conversations[1].conversation_id, 'conv-1');
-    eq('preferred pipeline used', [fake.conversations[0].agent_id, fake.conversations[0].language],
+    eq('assist error', [second.error, second.code], [true, 'no_intent_match']);
+    eq('conversation continued', fake.pipelineRuns[1].conversation_id, 'run-1');
+    const light = await conversation.ask('turn on the light', 3000);
+    eq('no area without device', [light.error, light.code], [true, 'no_valid_targets']);
+
+    // A new conversation from the registered computer, with a chosen pipeline.
+    appDeviceId = 'app-device-1';
+    pipelineId = 'p1';
+    const fromDevice = await conversation.ask('turn on the light', 3000 + CONVERSATION_TIMEOUT_MS + 1);
+    const lastRun = () => fake.pipelineRuns[fake.pipelineRuns.length - 1];
+    check('conversation restarted', lastRun().conversation_id === undefined);
+    eq('device and pipeline sent', [lastRun().device_id, lastRun().pipeline], ['dev-computer', 'p1']);
+    eq('area of the device', fromDevice.error, false);
+
+    // A deleted pipeline falls back to the preferred one.
+    pipelineId = 'deleted';
+    await conversation.ask('kitchen', 4000 + 2 * CONVERSATION_TIMEOUT_MS);
+    eq('deleted pipeline', lastRun().pipeline, undefined);
+
+    // Without assist_pipeline: conversation/process with the pipeline agent.
+    fake.noPipelineRun = true;
+    pipelineId = '';
+    const legacy = new Conversation({
+        send: command => client.sendCommand(command),
+        stream: (command, onEvent) => client.streamCommand(command, onEvent),
+    });
+    const old = await legacy.ask('turn off the kitchen', 1000);
+    eq('legacy answer', [old.speech, old.error], ['Turned off the kitchen', false]);
+    eq('legacy preferred pipeline used', [fake.conversations[0].agent_id, fake.conversations[0].language],
         ['conversation.maison', 'fr']);
-    await conversation.ask('kitchen', 2000 + CONVERSATION_TIMEOUT_MS + 1);
-    check('conversation restarted', fake.conversations[2].conversation_id === undefined);
+    fake.noPipelineRun = false;
 
     // History
     const history = await client.fetchHistory(['sensor.living_room_temperature', 'light.kitchen'], 24);
@@ -316,6 +355,28 @@ function assistTests() {
         preferred_pipeline: 'b',
     }), {agentId: 'conversation.openai', language: null});
     eq('no pipeline', preferredAgent(null), {agentId: null, language: null});
+    eq('agent of a chosen pipeline', preferredAgent({
+        pipelines: [{id: 'a', conversation_engine: 'conversation.x', conversation_language: 'en'}],
+        preferred_pipeline: 'b',
+    }, 'a'), {agentId: 'conversation.x', language: 'en'});
+    eq('registered device', findRegisteredDevice([
+        {id: 'd1', identifiers: [['zha', 'x']]},
+        {id: 'd2', identifiers: [['mobile_app', 'abc']]},
+    ], 'abc'), 'd2');
+    eq('unregistered device', findRegisteredDevice([{id: 'd1'}], 'abc'), null);
+    eq('pipeline command', pipelineRunCommand('hi', {deviceId: 'd', conversationId: 'c'}), {
+        type: 'assist_pipeline/run', start_stage: 'intent', end_stage: 'intent',
+        input: {text: 'hi'}, conversation_id: 'c', device_id: 'd',
+    });
+    eq('pipeline event ignored', pipelineEventResult({type: 'intent-start'}), undefined);
+    eq('pipeline intent end', pipelineEventResult({type: 'intent-end', data: {intent_output: {a: 1}}}), {a: 1});
+    let pipelineError = null;
+    try {
+        pipelineEventResult({type: 'error', data: {code: 'intent-failed', message: 'Boom'}});
+    } catch (e) {
+        pipelineError = [e.code, e.message];
+    }
+    eq('pipeline error', pipelineError, ['intent-failed', 'Boom']);
 }
 
 function shortcutTests() {
