@@ -44,6 +44,11 @@ controls entities from a menu.
   camera without a video stream falls back to refreshed images by itself. The
   `image.*` entities (for example the last snapshot of a detection, from
   Frigate, Reolink…) show their image.
+- **Action on click**, set separately for the top bar and the menu: open
+  the menu (default in the top bar), toggle the entity, show its history,
+  open a page of Home Assistant (`/lovelace/energy`) or a URL, run any action
+  (for example `input_number.set_value` with `{"value": 20}`) on this entity,
+  another one or none, or do nothing.
 - **Text depending on the state**: per entity, replace the state shown (for
   example "on" → "Enabled", or "Hot ({value})" above 25).
 - **Colors**: color of the icon and of the text per entity, with rules
@@ -253,6 +258,7 @@ and translated in `po/`.
 | `lib/network.js` | Wi-Fi detection (libnm) and internal/external URL choice |
 | `lib/tokenStore.js` | Token storage in the keyring (libsecret) |
 | `lib/entities.js` | Names, translated states, icons, actions |
+| `lib/clickActions.js` | Actions on click of the entities |
 | `lib/conditions.js` | Display conditions |
 | `lib/assist.js` | Assist conversations |
 | `lib/configFile.js` | Export and import of the settings |

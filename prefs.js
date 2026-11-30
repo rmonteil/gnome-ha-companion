@@ -13,8 +13,9 @@ import {ExtensionPreferences, gettext as _} from 'resource:///org/gnome/Shell/Ex
 import {pickIcon} from './iconPicker.js';
 import {ShortcutsPage} from './prefsShortcuts.js';
 import {
-    addColorRows, addConditionRows, addEffectRuleRows, addStateLabelRows, colorsSummary,
-    conditionsSummary, effectLabels, effectRulesSummary, stateLabelsSummary,
+    addClickActionRows, addColorRows, addConditionRows, addEffectRuleRows, addStateLabelRows,
+    clickActionSummary, colorsSummary, conditionsSummary, effectLabels, effectRulesSummary,
+    stateLabelsSummary,
 } from './prefsEditors.js';
 import {forPlace} from './lib/conditions.js';
 import {exportConfig, importConfig} from './lib/configFile.js';
@@ -1103,10 +1104,15 @@ export default class HACompanionPreferences extends ExtensionPreferences {
             return row;
         };
 
+        const clickRow = place => this._editorRow(_('Action on click'),
+            clickActionSummary(entry, place), entityName,
+            group => addClickActionRows(ctx, group, entityId, place));
+
         const panel = new Adw.PreferencesGroup({title: _('Top Bar')});
         panel.add(placementRow('panel', _('Show in the top bar')));
         if (inPanel) {
             panel.add(displayRow('panel'));
+            panel.add(clickRow('panel'));
             panel.add(colorsRow(false));
             panel.add(conditionsRow(false));
             this._addEffectRows(panel, entityId, entry, refill);
@@ -1116,6 +1122,7 @@ export default class HACompanionPreferences extends ExtensionPreferences {
         menu.add(placementRow('menu', _('Show in the menu')));
         if (inMenu) {
             menu.add(displayRow('menu'));
+            menu.add(clickRow('menu'));
             if (inPanel) {
                 const sameRow = new Adw.SwitchRow({
                     title: _('Same settings as in the top bar'),
