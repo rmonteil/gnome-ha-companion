@@ -18,7 +18,9 @@ import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js'
 
 import {ConnectionState} from './lib/haClient.js';
 import {UrlLocation} from './lib/network.js';
-import {getConditionEntities, getConditions, isEntityVisible} from './lib/conditions.js';
+import {
+    DisplayTimer, getConditionEntities, getConditions, getVisibleFor, isEntityVisible,
+} from './lib/conditions.js';
 import {colorStyle, getEntityColors} from './lib/colors.js';
 import {MjpegParser} from './lib/mjpeg.js';
 import {
@@ -756,6 +758,8 @@ class HAIndicator extends PanelMenu.Button {
         this._panelSeparators = [];
         this._groupHeaders = [];
         this._lastVisible = new Map();
+        this._displayTimer = new DisplayTimer();
+        this._expiryTimeouts = new Map();
         this._notifyReady = false;
         this._statusTimerId = 0;
         this._showPanelIcon = true;
@@ -781,6 +785,7 @@ class HAIndicator extends PanelMenu.Button {
         this._settingsIds = APPEARANCE_KEYS.map(key =>
             settings.connect(`changed::${key}`, () => {
                 this._loadSettings();
+                this._clearExpiryTimeouts();
                 if (key === 'menu-entities') {
                     // Keep the "all entities" submenus open (favorite stars).
                     this._rebuildEntitiesSection();
@@ -914,7 +919,25 @@ class HAIndicator extends PanelMenu.Button {
 
     /** Whether the display conditions of the entity are met. */
     isVisible(entityId) {
-        return isEntityVisible(this._overrides[entityId], id => this.getEntity(id));
+        const override = this._overrides[entityId];
+        const met = isEntityVisible(override, id => this.getEntity(id));
+        const {visible, remaining} = this._displayTimer.check(entityId, met,
+            getVisibleFor(override), GLib.get_monotonic_time());
+        if (remaining > 0 && !this._expiryTimeouts.has(entityId)) {
+            // Hide it when its display time is over.
+            this._expiryTimeouts.set(entityId, GLib.timeout_add(GLib.PRIORITY_DEFAULT,
+                Math.ceil(remaining / 1000) + 10, () => {
+                    this._expiryTimeouts.delete(entityId);
+                    this._applyVisibility();
+                    return GLib.SOURCE_REMOVE;
+                }));
+        }
+        return visible;
+    }
+
+    _clearExpiryTimeouts() {
+        this._expiryTimeouts.forEach(id => GLib.source_remove(id));
+        this._expiryTimeouts.clear();
     }
 
     get temperatureUnit() {
@@ -1516,6 +1539,7 @@ class HAIndicator extends PanelMenu.Button {
             GLib.source_remove(this._updateIdleId);
         this._updateIdleId = 0;
         this._setStatusTimer(false);
+        this._clearExpiryTimeouts();
         this._settingsIds.forEach(id => this._settings.disconnect(id));
         this._settingsIds = [];
         this._clientIds.forEach(id => this._client.disconnect(id));
