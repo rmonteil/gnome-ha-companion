@@ -11,7 +11,7 @@ import {Extension, gettext as _} from 'resource:///org/gnome/shell/extensions/ex
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {HAClient} from './lib/haClient.js';
-import {NetworkMonitor, resolveUrl} from './lib/network.js';
+import {NetworkMonitor, UrlLocation, resolveUrl} from './lib/network.js';
 import {lookupToken} from './lib/tokenStore.js';
 import {fmt, parseOverrides, setGettext} from './lib/entities.js';
 import {getConditionEntities} from './lib/conditions.js';
@@ -20,6 +20,8 @@ import {HAIndicator} from './indicator.js';
 import {Notifier} from './notifier.js';
 import {MobileApp} from './lib/mobileApp.js';
 import {PcSensors} from './lib/pcSensors.js';
+import {SleepMonitor} from './lib/sleepMonitor.js';
+import {renameEntityInSettings} from './lib/entityList.js';
 import {
     isActionComplete, parseShortcutActions, serviceCall, slotKey,
 } from './lib/shortcuts.js';
@@ -44,6 +46,12 @@ export default class HACompanionExtension extends Extension {
         this._client = new HAClient();
         this._client.maxReconnectDelay = this._settings.get_int('reconnect-max-delay');
         this._updateFilter();
+        // An entity id renamed in Home Assistant stays in the top bar and
+        // the menu.
+        this._client.connect('entity-renamed', (_c, oldId, newId) => {
+            if (renameEntityInSettings(this._settings, oldId, newId))
+                console.log(`[ha-companion] ${oldId} renamed to ${newId}`);
+        });
 
         this._network = new NetworkMonitor();
         this._networkId = this._network.connect('changed',
@@ -72,12 +80,23 @@ export default class HACompanionExtension extends Extension {
             appVersion: this.metadata['version-name'] ?? String(this.metadata.version ?? ''),
         });
 
+        try {
+            this._sleepMonitor = new SleepMonitor();
+            // After resuming, the connection is most likely dead: reconnect
+            // now instead of waiting for the heartbeat to notice it.
+            this._sleepMonitor.onWake(() => this._client?.reconnect());
+        } catch (e) {
+            console.warn(`[ha-companion] Suspend not followed: ${e.message}`);
+            this._sleepMonitor = null;
+        }
+
         this._pcSensors = new PcSensors({
             mobileApp: this._mobileApp,
             client: this._client,
             settings: this._settings,
             screenShield: Main.screenShield ?? null,
             idleMonitor: global.backend?.get_core_idle_monitor?.() ?? null,
+            sleepMonitor: this._sleepMonitor,
         });
 
         this._bindShortcuts();
@@ -118,6 +137,9 @@ export default class HACompanionExtension extends Extension {
 
         this._pcSensors?.destroy();
         this._pcSensors = null;
+
+        this._sleepMonitor?.destroy();
+        this._sleepMonitor = null;
 
         this._mobileApp?.destroy();
         this._mobileApp = null;
@@ -294,10 +316,8 @@ export default class HACompanionExtension extends Extension {
     }
 
     _updateFilter() {
-        if (this._settings.get_boolean('show-all-entities')) {
-            this._client.setEntityFilter(null);
-            return;
-        }
+        // With "show all entities", every entity is followed only while
+        // the menu is open (HAIndicator sets client.fullSubscription).
         // Entities used by display conditions must be followed too.
         const overrides = parseOverrides(this._settings.get_string('entity-overrides'));
         this._client.setEntityFilter([
@@ -325,7 +345,11 @@ export default class HACompanionExtension extends Extension {
         this._client.configure({
             url: this._connectionInfo.url,
             token: this._token,
-            allowInsecure: s.get_boolean('allow-insecure-tls'),
+            // Self-signed certificates are accepted on the home network
+            // only: on the Internet, an invalid certificate may be an
+            // interception of the access token.
+            allowInsecure: s.get_boolean('allow-insecure-tls') &&
+                this._connectionInfo.location === UrlLocation.INTERNAL,
             force: networkChanged && !this._client.isConnected,
         });
         this._indicator?.updateConnectionInfo();

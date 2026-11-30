@@ -9,6 +9,7 @@ import GdkPixbuf from 'gi://GdkPixbuf';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
+import Pango from 'gi://Pango';
 import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
@@ -26,7 +27,7 @@ import {colorStyle, getEntityColors} from './lib/colors.js';
 import {MjpegParser} from './lib/mjpeg.js';
 import {getEffect, hasEffect, paintEffect} from './lib/effects.js';
 import {isNumericEntity, paintSparkline, parseHistory} from './lib/history.js';
-import {Conversation} from './lib/assist.js';
+import {AssistErrorCode, Conversation} from './lib/assist.js';
 import {
     applyTemplate, fmt, formatEntityState, formatRelativeTime, getDomain,
     getDomainName, getEntityAction, getEntityIcon, getEntityName,
@@ -152,7 +153,7 @@ class EntityMenuItem extends PopupMenu.PopupBaseMenuItem {
         this._nameLabel.text = getEntityName(this._entityId, entity, overrides);
 
         const {value} = formatEntityState(entity, this._entityId,
-            {decimals: indicator.decimals, labels: overrides[this._entityId]?.stateLabels});
+            {decimals: indicator.decimalsFor(this._entityId), labels: overrides[this._entityId]?.stateLabels});
 
         this._action = indicator.actionsEnabled && indicator.connected
             ? getEntityAction(this._entityId, entity)
@@ -167,7 +168,7 @@ class EntityMenuItem extends PopupMenu.PopupBaseMenuItem {
         this._textBox.opacity = showText ? 255 : 0;
         // A switch shows on/off by itself, unless a custom text is set.
         const labelled = value !== formatEntityState(entity, this._entityId,
-            {decimals: indicator.decimals}).value;
+            {decimals: indicator.decimalsFor(this._entityId)}).value;
         this._valueLabel.visible = showText &&
             (!isToggle || labelled || !['on', 'off'].includes(entity?.state));
         applyColors(indicator, this._entityId, 'menu', this._icon,
@@ -503,6 +504,7 @@ const IMAGE_DOMAINS = new Set(['camera', 'image']);
 const CONTROL_DOMAINS = new Set([
     'light', 'media_player', 'cover', 'fan', 'climate', 'input_number', 'number',
 ]);
+const FULL_SUBSCRIPTION_LINGER = 60; // s
 const USER_CHANGE_GRACE = 1500; // ms during which incoming states don't move the control
 
 /**
@@ -728,6 +730,22 @@ class ControlMenuItem extends PopupMenu.PopupBaseMenuItem {
     }
 });
 
+/**
+ * What to check when Assist did not do it. Home Assistant answers "Sorry, I
+ * couldn't understand that" in some languages even when it understood the
+ * sentence but found no device to act on.
+ */
+function assistHint(code) {
+    switch (code) {
+    case AssistErrorCode.NO_VALID_TARGETS:
+        return _('Home Assistant understood the sentence but found no matching device. Check that the device is exposed to Assist and that its name and area are right. Without a room in the sentence, the area of this computer is used: register it (Connection tab) and give it an area in Home Assistant.');
+    case AssistErrorCode.NO_INTENT_MATCH:
+        return _('The sentence was not recognized. Check the language of the assistant in Home Assistant (Settings, Voice assistants), or try a sentence such as “turn on the kitchen light”.');
+    default:
+        return '';
+    }
+}
+
 // Not a menu item, which would be drawn as insensitive: a box in a section.
 const AssistBox = GObject.registerClass(
 class AssistBox extends St.BoxLayout {
@@ -758,7 +776,40 @@ class AssistBox extends St.BoxLayout {
             x_expand: true,
         });
         this._reply.clutter_text.line_wrap = true;
+        this._reply.clutter_text.ellipsize = Pango.EllipsizeMode.NONE;
         this.add_child(this._reply);
+
+        // Why Home Assistant did not do it, and what to check.
+        this._hint = new St.Label({
+            style_class: 'ha-companion-assist-hint',
+            visible: false,
+            x_expand: true,
+        });
+        this._hint.clutter_text.line_wrap = true;
+        this._hint.clutter_text.ellipsize = Pango.EllipsizeMode.NONE;
+        this.add_child(this._hint);
+
+        // Sentences already sent, recalled with Up and Down like in a shell.
+        this._history = [];
+        this._historyIndex = 0;
+        this._entry.clutter_text.connect('key-press-event', (_actor, event) => {
+            const key = event.get_key_symbol();
+            if (key === Clutter.KEY_Up)
+                return this._recall(-1);
+            if (key === Clutter.KEY_Down)
+                return this._recall(1);
+            return Clutter.EVENT_PROPAGATE;
+        });
+    }
+
+    _recall(direction) {
+        if (!this._history.length)
+            return Clutter.EVENT_PROPAGATE;
+        this._historyIndex = Math.min(this._history.length,
+            Math.max(0, this._historyIndex + direction));
+        this._entry.text = this._history[this._historyIndex] ?? '';
+        this._entry.clutter_text.set_cursor_position(-1);
+        return Clutter.EVENT_STOP;
     }
 
     async _ask() {
@@ -766,11 +817,13 @@ class AssistBox extends St.BoxLayout {
         if (!text || this._busy)
             return;
         this._busy = true;
+        this._history = [...this._history.filter(t => t !== text), text].slice(-20);
+        this._historyIndex = this._history.length;
         this._showReply(_('…'), false);
         try {
             const answer = await this._indicator.askAssist(text);
             this._entry.text = '';
-            this._showReply(answer.speech || _('Done'), answer.error);
+            this._showReply(answer.speech || _('Done'), answer.error, assistHint(answer.code));
         } catch (e) {
             this._showReply(fmt(_('Assist is not available: %s'), e.message), true);
         } finally {
@@ -778,9 +831,11 @@ class AssistBox extends St.BoxLayout {
         }
     }
 
-    _showReply(text, error) {
+    _showReply(text, error, hint = '') {
         this._reply.text = text;
         this._reply.visible = true;
+        this._hint.text = hint;
+        this._hint.visible = hint !== '';
         if (error)
             this._reply.add_style_class_name('ha-companion-assist-error');
         else
@@ -791,6 +846,8 @@ class AssistBox extends St.BoxLayout {
     reset() {
         this._entry.text = '';
         this._reply.visible = false;
+        this._hint.visible = false;
+        this._historyIndex = this._history.length;
     }
 });
 
@@ -844,7 +901,7 @@ class PanelEntity extends St.Widget {
         this._icon.gicon = getEntityIcon(this._entityId, entity, overrides);
 
         const formatted = formatEntityState(entity, this._entityId,
-            {decimals: indicator.decimals, labels: overrides[this._entityId]?.stateLabels});
+            {decimals: indicator.decimalsFor(this._entityId), labels: overrides[this._entityId]?.stateLabels});
         this._label.text = applyTemplate(indicator.panelFormat, {
             ...formatted,
             name: getEntityName(this._entityId, entity, overrides),
@@ -996,6 +1053,8 @@ class HAIndicator extends PanelMenu.Button {
             client.connect('areas-changed', () => {
                 if (this._settings.get_string('menu-group-by') === 'area')
                     this._rebuild();
+                else
+                    this._queueUpdate(null); // display precisions
             }),
         ];
 
@@ -1013,8 +1072,33 @@ class HAIndicator extends PanelMenu.Button {
             if (!open)
                 this._assistItem.reset();
             this._setStatusTimer(open);
+            this._updateFullSubscription(open);
         });
 
+    }
+
+    /**
+     * "All entities" needs every entity of Home Assistant: follow them all
+     * while the menu is open, and for a minute after it closes (opened
+     * again soon, often).
+     */
+    _updateFullSubscription(open) {
+        if (this._fullSubscriptionTimeoutId)
+            GLib.source_remove(this._fullSubscriptionTimeoutId);
+        this._fullSubscriptionTimeoutId = 0;
+        const showAll = this._settings.get_boolean('show-all-entities');
+        if (open && showAll) {
+            this._client.fullSubscription = true;
+        } else if (!showAll) {
+            this._client.fullSubscription = false;
+        } else if (this._client.fullSubscription) {
+            this._fullSubscriptionTimeoutId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT,
+                FULL_SUBSCRIPTION_LINGER, () => {
+                    this._fullSubscriptionTimeoutId = 0;
+                    this._client.fullSubscription = false;
+                    return GLib.SOURCE_REMOVE;
+                });
+        }
     }
 
     // --- Helpers used by the items -------------------------------------
@@ -1027,8 +1111,14 @@ class HAIndicator extends PanelMenu.Button {
         return this._overrides;
     }
 
-    get decimals() {
-        return this._decimals;
+    /**
+     * Decimal places of an entity: the setting of the extension, otherwise
+     * the display precision set in Home Assistant, otherwise as sent.
+     */
+    decimalsFor(entityId) {
+        if (this._decimals >= 0)
+            return this._decimals;
+        return this._client.precisions.get(entityId) ?? -1;
     }
 
     get panelFormat() {
@@ -1247,8 +1337,24 @@ class HAIndicator extends PanelMenu.Button {
 
     /** Sends a sentence to Assist, continuing the recent conversation. */
     askAssist(text) {
-        this._conversation ??= new Conversation(command => this._client.sendCommand(command));
+        this._conversation ??= new Conversation({
+            send: command => this._client.sendCommand(command),
+            stream: (command, onEvent) => this._client.streamCommand(command, onEvent),
+            pipelineId: () => this._settings.get_string('assist-pipeline'),
+            appDeviceId: () => this._registeredDeviceId(),
+        });
         return this._conversation.ask(text);
+    }
+
+    /** The device_id of the registration of the computer, if registered. */
+    _registeredDeviceId() {
+        if (!this._settings.get_boolean('mobile-app-enabled'))
+            return null;
+        try {
+            return JSON.parse(this._settings.get_string('mobile-app-registration'))?.device_id ?? null;
+        } catch {
+            return null;
+        }
     }
 
     _rebuild() {
@@ -1372,8 +1478,10 @@ class HAIndicator extends PanelMenu.Button {
         const enabled = this._settings.get_boolean('show-all-entities');
         this._allSeparator.visible = enabled;
         this._allSection.actor.visible = enabled;
-        if (!enabled)
+        if (!enabled) {
+            this._client.fullSubscription = false;
             return;
+        }
 
         const domains = new Map();
         for (const id of this._client.entities.keys()) {
@@ -1648,7 +1756,7 @@ class HAIndicator extends PanelMenu.Button {
                 return fmt(_('%s: %s'),
                     getEntityName(condition.entity, entity, this._overrides),
                     formatEntityState(entity, condition.entity, {
-                        decimals: this._decimals,
+                        decimals: this.decimalsFor(condition.entity),
                         labels: this._overrides[condition.entity]?.stateLabels,
                     }).value);
             });
@@ -1813,6 +1921,10 @@ class HAIndicator extends PanelMenu.Button {
     }
 
     _onDestroy() {
+        if (this._fullSubscriptionTimeoutId)
+            GLib.source_remove(this._fullSubscriptionTimeoutId);
+        this._fullSubscriptionTimeoutId = 0;
+        this._client.fullSubscription = false;
         if (this._updateIdleId)
             GLib.source_remove(this._updateIdleId);
         this._updateIdleId = 0;

@@ -11,17 +11,22 @@ import {
     DisplayTimer, forPlace, isEntityVisible, getConditionEntities, getConditions, getVisibleFor, evaluateCondition,
 } from '../lib/conditions.js';
 import {
-    foldMenuSettings, joinMenuSettings, migrateOverrides, reconcileOrder, sortByOrder,
+    foldMenuSettings, joinMenuSettings, migrateOverrides, reconcileOrder, renameEntityInSettings,
+    replaceEntityId, sortByOrder,
 } from '../lib/entityList.js';
+import {MAX_SLEEP_DELAY_MS, SleepMonitor} from '../lib/sleepMonitor.js';
 import Cairo from 'cairo';
 import {exportConfig, importConfig} from '../lib/configFile.js';
 import {
-    MobileApp, notificationActions, notifyServiceName, slugify,
+    MobileApp, isRegistrationGone, notificationActions, notifyServiceName, slugify,
 } from '../lib/mobileApp.js';
 import {
-    PcSensors, SENSORS, batteryStateName, registerSensorData, updateSensorData,
+    PcSensors, SENSORS, batteryStateName, notRegisteredSensors, registerSensorData, updateSensorData,
 } from '../lib/pcSensors.js';
-import {CONVERSATION_TIMEOUT_MS, Conversation, preferredAgent} from '../lib/assist.js';
+import {
+    CONVERSATION_TIMEOUT_MS, Conversation, findRegisteredDevice, pipelineEventResult, pipelineRunCommand,
+    preferredAgent,
+} from '../lib/assist.js';
 import {historyCommand, isNumericEntity, paintSparkline, parseHistory} from '../lib/history.js';
 import {getEntityColors} from '../lib/colors.js';
 import {
@@ -151,6 +156,22 @@ async function clientTests() {
     await until(() => client.entities.get('light.kitchen').state === 'on');
     eq('toggle propagated', client.entities.get('light.kitchen').state, 'on');
 
+    // Every entity while the menu is open ("all entities"), without
+    // clearing the entities in between (no flicker of the top bar).
+    let emptied = false;
+    const emptyId = client.connect('entities-changed', () => {
+        if (client.entities.size === 0)
+            emptied = true;
+    });
+    client.fullSubscription = true;
+    await until(() => client.entities.size === Object.keys(fake.states).length);
+    eq('full subscription', client.entities.size, Object.keys(fake.states).length);
+    check('entities never emptied', !emptied);
+    client.fullSubscription = false;
+    await until(() => client.entities.size === 2);
+    eq('back to the filter', client.entities.size, 2);
+    client.disconnect(emptyId);
+
     client.setEntityFilter(null);
     await until(() => client.entities.size === Object.keys(fake.states).length);
     eq('unfiltered entities', client.entities.size, Object.keys(fake.states).length);
@@ -167,6 +188,19 @@ async function clientTests() {
     eq('area direct', client.areas.get('light.kitchen'), 'Kitchen');
     eq('area via device', client.areas.get('camera.entrance'), 'Entrance');
     eq('no area', client.areas.get('lock.front'), undefined);
+    // Registry changes: areas loaded again, entity renames reported.
+    const renames = [];
+    client.connect('entity-renamed', (_c, oldId, newId) => renames.push([oldId, newId]));
+    await until(() => (fake.eventSubscriptions ?? []).length >= 3);
+    const areaLoads = fake.areaListCount;
+    fake.fireEvent('entity_registry_updated', {action: 'update', entity_id: 'light.cuisine',
+        old_entity_id: 'light.kitchen', changes: {entity_id: 'light.kitchen'}});
+    fake.fireEvent('area_registry_updated', {action: 'update', area_id: 'kitchen'});
+    await until(() => fake.areaListCount === areaLoads + 1, 3000);
+    eq('entity renamed', renames, [['light.kitchen', 'light.cuisine']]);
+    eq('registries reloaded once', fake.areaListCount, areaLoads + 1);
+
+    eq('display precision', [client.precisions.get('sensor.living_room_temperature'), client.precisions.has('lock.front')], [1, false]);
 
     // Persistent notifications
     await until(() => client.notifications.size > 0);
@@ -223,17 +257,52 @@ async function clientTests() {
     }
     eq('camera 404', cameraError, 'HTTP 404');
 
-    // Assist
-    const conversation = new Conversation(command => client.sendCommand(command));
+    // Assist: runs the intent stage of a pipeline
+    let appDeviceId = null;
+    let pipelineId = '';
+    const conversation = new Conversation({
+        send: command => client.sendCommand(command),
+        stream: (command, onEvent) => client.streamCommand(command, onEvent),
+        pipelineId: () => pipelineId,
+        appDeviceId: () => appDeviceId,
+    });
     const first = await conversation.ask('turn off the kitchen', 1000);
-    eq('assist answer', [first.speech, first.error], ['Turned off the kitchen', false]);
+    eq('assist answer', [first.speech, first.error, first.code], ['Turned off the kitchen', false, null]);
+    eq('assist pipeline run', [fake.pipelineRuns[0].start_stage, fake.pipelineRuns[0].end_stage,
+        fake.pipelineRuns[0].input, fake.pipelineRuns[0].pipeline, fake.pipelineRuns[0].device_id],
+    ['intent', 'intent', {text: 'turn off the kitchen'}, undefined, undefined]);
     const second = await conversation.ask('blah', 2000);
-    eq('assist error', second.error, true);
-    eq('conversation continued', fake.conversations[1].conversation_id, 'conv-1');
-    eq('preferred pipeline used', [fake.conversations[0].agent_id, fake.conversations[0].language],
+    eq('assist error', [second.error, second.code], [true, 'no_intent_match']);
+    eq('conversation continued', fake.pipelineRuns[1].conversation_id, 'run-1');
+    const light = await conversation.ask('turn on the light', 3000);
+    eq('no area without device', [light.error, light.code], [true, 'no_valid_targets']);
+
+    // A new conversation from the registered computer, with a chosen pipeline.
+    appDeviceId = 'app-device-1';
+    pipelineId = 'p1';
+    const fromDevice = await conversation.ask('turn on the light', 3000 + CONVERSATION_TIMEOUT_MS + 1);
+    const lastRun = () => fake.pipelineRuns[fake.pipelineRuns.length - 1];
+    check('conversation restarted', lastRun().conversation_id === undefined);
+    eq('device and pipeline sent', [lastRun().device_id, lastRun().pipeline], ['dev-computer', 'p1']);
+    eq('area of the device', fromDevice.error, false);
+
+    // A deleted pipeline falls back to the preferred one.
+    pipelineId = 'deleted';
+    await conversation.ask('kitchen', 4000 + 2 * CONVERSATION_TIMEOUT_MS);
+    eq('deleted pipeline', lastRun().pipeline, undefined);
+
+    // Without assist_pipeline: conversation/process with the pipeline agent.
+    fake.noPipelineRun = true;
+    pipelineId = '';
+    const legacy = new Conversation({
+        send: command => client.sendCommand(command),
+        stream: (command, onEvent) => client.streamCommand(command, onEvent),
+    });
+    const old = await legacy.ask('turn off the kitchen', 1000);
+    eq('legacy answer', [old.speech, old.error], ['Turned off the kitchen', false]);
+    eq('legacy preferred pipeline used', [fake.conversations[0].agent_id, fake.conversations[0].language],
         ['conversation.maison', 'fr']);
-    await conversation.ask('kitchen', 2000 + CONVERSATION_TIMEOUT_MS + 1);
-    check('conversation restarted', fake.conversations[2].conversation_id === undefined);
+    fake.noPipelineRun = false;
 
     // History
     const history = await client.fetchHistory(['sensor.living_room_temperature', 'light.kitchen'], 24);
@@ -316,6 +385,28 @@ function assistTests() {
         preferred_pipeline: 'b',
     }), {agentId: 'conversation.openai', language: null});
     eq('no pipeline', preferredAgent(null), {agentId: null, language: null});
+    eq('agent of a chosen pipeline', preferredAgent({
+        pipelines: [{id: 'a', conversation_engine: 'conversation.x', conversation_language: 'en'}],
+        preferred_pipeline: 'b',
+    }, 'a'), {agentId: 'conversation.x', language: 'en'});
+    eq('registered device', findRegisteredDevice([
+        {id: 'd1', identifiers: [['zha', 'x']]},
+        {id: 'd2', identifiers: [['mobile_app', 'abc']]},
+    ], 'abc'), 'd2');
+    eq('unregistered device', findRegisteredDevice([{id: 'd1'}], 'abc'), null);
+    eq('pipeline command', pipelineRunCommand('hi', {deviceId: 'd', conversationId: 'c'}), {
+        type: 'assist_pipeline/run', start_stage: 'intent', end_stage: 'intent',
+        input: {text: 'hi'}, conversation_id: 'c', device_id: 'd',
+    });
+    eq('pipeline event ignored', pipelineEventResult({type: 'intent-start'}), undefined);
+    eq('pipeline intent end', pipelineEventResult({type: 'intent-end', data: {intent_output: {a: 1}}}), {a: 1});
+    let pipelineError = null;
+    try {
+        pipelineEventResult({type: 'error', data: {code: 'intent-failed', message: 'Boom'}});
+    } catch (e) {
+        pipelineError = [e.code, e.message];
+    }
+    eq('pipeline error', pipelineError, ['intent-failed', 'Boom']);
 }
 
 function shortcutTests() {
@@ -363,6 +454,20 @@ function displayTimeTests() {
 }
 
 function entityListTests() {
+    eq('replace entity id', replaceEntityId({'light.a': {conditions: [{entity: 'light.a'}], name: 'light.ab'},
+        list: ['light.a', 'x']}, 'light.a', 'light.b'),
+    {'light.b': {conditions: [{entity: 'light.b'}], name: 'light.ab'}, list: ['light.b', 'x']});
+    const renamed = memorySettings();
+    renamed.set_strv('panel-entities', ['light.a', 'sensor.t']);
+    renamed.set_strv('entity-order', ['sensor.t', 'light.a']);
+    renamed.set_string('entity-overrides', JSON.stringify({'sensor.t': {conditions: [{entity: 'light.a', op: 'eq', value: 'on'}]}}));
+    renamed.set_string('shortcut-actions', JSON.stringify({1: {type: 'toggle', entity: 'light.a'}}));
+    check('rename in settings', renameEntityInSettings(renamed, 'light.a', 'light.b'));
+    eq('renamed everywhere', [renamed.get_strv('panel-entities'), renamed.get_strv('entity-order'),
+        JSON.parse(renamed.get_string('entity-overrides'))['sensor.t'].conditions[0].entity,
+        JSON.parse(renamed.get_string('shortcut-actions'))[1].entity],
+    [['light.b', 'sensor.t'], ['sensor.t', 'light.b'], 'light.b', 'light.b']);
+    check('unknown entity not renamed', !renameEntityInSettings(renamed, 'light.zzz', 'light.y'));
     eq('sort by order', sortByOrder(['c', 'a', 'x', 'b'], ['a', 'b', 'c']), ['a', 'b', 'c', 'x']);
     eq('reconcile order', reconcileOrder(['b'], ['a', 'b'], ['c', 'a']), ['b', 'a', 'c']);
     const cond = [{entity: 'binary_sensor.motion', op: 'eq', value: 'on'}];
@@ -488,8 +593,9 @@ async function mobileAppTests() {
     check('push confirmed', fake.pushConfirms[0] === 'c1');
 
     shown[0].actions[0].callback();
-    await until(() => fake.webhookCalls.length === 1);
-    eq('action event', fake.webhookCalls[0], {webhookId: 'webhook-1', type: 'fire_event',
+    const fired = () => fake.webhookCalls.filter(c => c.type === 'fire_event');
+    await until(() => fired().length === 1);
+    eq('action event', fired()[0], {webhookId: 'webhook-1', type: 'fire_event',
         data: {event_type: 'mobile_app_notification_action', event_data: {action: 'OPEN_GATE', tag: 'gate'}}});
     shown[0].actions[1].callback();
     eq('uri action opens', opened, ['/lovelace/cams']);
@@ -498,10 +604,25 @@ async function mobileAppTests() {
     await until(() => removed.length === 1);
     eq('notification cleared', removed, ['gate']);
 
-    // Home Assistant forgot the webhook: registers again.
-    fake.goneWebhooks = new Set(['webhook-1']);
-    await app.webhook('update_registration', {app_version: '1.0'});
-    check('registered again', fake.registrations.length === 2 && app.registration.webhook_id === 'webhook-2');
+    // Renamed: update_registration keeps the device in Home Assistant.
+    settings.set_string('mobile-app-device-name', 'Office PC');
+    await until(() => fake.webhookCalls.some(c => c.type === 'update_registration'));
+    await until(() => app.registration.device_name === 'Office PC');
+    eq('renamed without registering again', [fake.registrations.length,
+        fake.registrations[0].device_name, app.registration.webhook_id], [1, 'Office PC', 'webhook-1']);
+
+    // The device was deleted in Home Assistant: its webhook answers 200
+    // with no body. Registers again, with the same device_id.
+    let reregistered = 0;
+    app.onRegistered(() => reregistered++);
+    fake.registrations[0].removed = true;
+    await app.webhook('update_sensor_states', []);
+    eq('registered again', [fake.registrations.length, app.registration.webhook_id,
+        fake.registrations[1].device_id === fake.registrations[0].device_id, reregistered],
+    [2, 'webhook-2', true, 1]);
+    await until(() => fake.pushChannelCount === 1 &&
+        [...fake._pushChannels.values()].some(c => c.webhook_id === 'webhook-2'));
+    check('push channel on the new webhook', true);
 
     // Sensors of the computer
     const shield = {
@@ -514,10 +635,28 @@ async function mobileAppTests() {
     };
     const before = fake.webhookCalls.length;
     const sensors = new PcSensors({mobileApp: app, client, settings, screenShield: shield, idleMonitor: null});
-    await until(() => fake.webhookCalls.filter(c => c.type === 'update_sensor_states').length >= 1);
+    await until(() => fake.webhookCalls.slice(before).filter(c => c.type === 'update_sensor_states').length >= 1);
     const registered = fake.webhookCalls.slice(before).filter(c => c.type === 'register_sensor')
         .map(c => c.data.unique_id);
     eq('sensors registered', registered, ['screen_locked', 'user_active', 'suspended']);
+
+    // A sensor read later (the battery) is registered with its first value.
+    sensors._set('battery_level', 80);
+    await until(() => fake.webhookCalls.some(c => c.type === 'register_sensor' &&
+        c.data.unique_id === 'battery_level' && c.data.state === 80));
+    check('late sensor registered', true);
+
+    // Home Assistant lost a sensor (entity deleted): registered again.
+    fake.registrations[1].sensors.delete('suspended');
+    const beforeLost = fake.webhookCalls.length;
+    sensors._set('suspended', true);
+    await until(() => fake.webhookCalls.slice(beforeLost).some(c => c.type === 'register_sensor' &&
+        c.data.unique_id === 'suspended' && c.data.state === true));
+    check('lost sensor registered again', fake.registrations[1].sensors.has('suspended'));
+    sensors._set('suspended', false);
+    await until(() => fake.webhookCalls.some(c => c.type === 'update_sensor_states' &&
+        c.data.some(d => d.unique_id === 'suspended' && d.state === false) &&
+        fake.webhookCalls.indexOf(c) > beforeLost + 1));
     shield.locked = true;
     shield.callbacks.forEach(callback => callback());
     await until(() => fake.webhookCalls.some(c => c.type === 'update_sensor_states' &&
@@ -540,6 +679,17 @@ async function mobileAppTests() {
 }
 
 function pcSensorTests() {
+    eq('not registered sensors', notRegisteredSensors({
+        a: {success: true}, b: {success: false, error: {code: 'not_registered'}},
+        c: {success: false, error: {code: 'invalid_format'}},
+    }), ['b']);
+    eq('not registered of nothing', notRegisteredSensors(null), []);
+    eq('registration gone', [
+        isRegistrationGone('update_sensor_states', {status: 200, data: null}),
+        isRegistrationGone('update_sensor_states', {status: 200, data: {}}),
+        isRegistrationGone('fire_event', {status: 200, data: null}),
+        isRegistrationGone('fire_event', {status: 410, data: null}),
+    ], [true, false, false, true]);
     eq('battery state', [batteryStateName(1), batteryStateName(4), batteryStateName(99)],
         ['charging', 'full', 'unknown']);
     const level = SENSORS.find(d => d.unique_id === 'battery_level');
@@ -550,6 +700,65 @@ function pcSensorTests() {
         {unique_id: 'screen_locked', type: 'binary_sensor', icon: 'mdi:monitor-lock', state: true},
         {unique_id: 'battery_state', type: 'sensor', icon: 'mdi:battery-charging', state: 'charging'},
     ]);
+}
+
+/** A system bus with a fake logind: Inhibit returns a temporary file. */
+function fakeLogindBus() {
+    const bus = {
+        signals: [], inhibits: 0,
+        signal_subscribe(...args) {
+            this.signals.push(args[6]);
+            return this.signals.length;
+        },
+        signal_unsubscribe() {},
+        call_with_unix_fd_list(...args) {
+            this.inhibits++;
+            const callback = args[args.length - 1];
+            const [fd] = GLib.file_open_tmp(null);
+            const fdList = Gio.UnixFDList.new();
+            fdList.append(fd);
+            GLib.close(fd);
+            const connection = {
+                call_with_unix_fd_list_finish: () => [new GLib.Variant('(h)', [0]), fdList],
+            };
+            GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+                callback(connection, null);
+                return GLib.SOURCE_REMOVE;
+            });
+        },
+        emit(sleeping) {
+            this.signals.forEach(cb => cb(null, null, null, null, null, new GLib.Variant('(b)', [sleeping])));
+        },
+    };
+    return bus;
+}
+
+async function sleepMonitorTests() {
+    const bus = fakeLogindBus();
+    const monitor = new SleepMonitor({bus});
+    await until(() => monitor.inhibiting);
+    check('inhibitor taken', monitor.inhibiting);
+    let sent = false;
+    monitor.onSleep(() => wait(100).then(() => {
+        sent = true;
+    }));
+    let woken = 0;
+    monitor.onWake(() => woken++);
+    bus.emit(true);
+    check('still inhibiting while sending', monitor.inhibiting && !sent);
+    await until(() => !monitor.inhibiting);
+    check('released after sending', sent);
+    bus.emit(false);
+    await until(() => monitor.inhibiting);
+    eq('woken and inhibitor taken again', [woken, bus.inhibits], [1, 2]);
+
+    // A callback that hangs does not block the sleep for long.
+    monitor.onSleep(() => new Promise(() => {}));
+    const start = Date.now();
+    bus.emit(true);
+    await until(() => !monitor.inhibiting, MAX_SLEEP_DELAY_MS + 2000);
+    check('sleep delayed at most', !monitor.inhibiting && Date.now() - start < MAX_SLEEP_DELAY_MS + 1000);
+    monitor.destroy();
 }
 
 function configFileTests() {
@@ -680,7 +889,7 @@ configFileTests();
 pcSensorTests();
 historyTests();
 mdiTests();
-clientTests().then(() => mobileAppTests()).catch(e => {
+clientTests().then(() => mobileAppTests()).then(() => sleepMonitorTests()).catch(e => {
     failures++;
     print(`FAIL exception ${e}\n${e.stack}`);
 }).finally(() => loop.quit());

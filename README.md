@@ -12,8 +12,12 @@ controls entities from a menu.
 ## Features
 
 - **Real time**: connects to the Home Assistant WebSocket API
-  (`subscribe_entities`), without polling. Reconnects automatically with an
-  increasing delay and detects dead connections (ping every 30 s).
+  (`subscribe_entities`), without polling, only for the entities you use
+  (every entity only while the menu with "all entities" is open).
+  Reconnects automatically with an increasing delay, right away after the
+  computer resumes, and detects dead connections (ping every 30 s). Areas,
+  devices and entities renamed or moved in Home Assistant are followed live;
+  an entity whose id is renamed stays in the top bar and the menu.
 - **Top bar**: the entities you choose, with their icon and a custom text
   format (`{value}`, `{state}`, `{unit}`, `{name}`).
 - **Menu**: the entities you choose, grouped by domain, with their translated
@@ -67,8 +71,19 @@ controls entities from a menu.
   Assistant, directly or through the device).
 - **Assist**: type a sentence in the menu ("turn off the kitchen", "what is
   the temperature in the living room?") and read the answer of the
-  conversation agent of Home Assistant. A conversation continues for 5
-  minutes.
+  conversation agent of Home Assistant. The sentence runs through an Assist
+  pipeline, like the Assist dialog of Home Assistant: the preferred
+  assistant, or the one chosen in the preferences (Entities → Options →
+  Assistant), with its agent, language and "prefer handling commands
+  locally" option. When the computer is registered (see below) and given an
+  area in Home Assistant, sentences without a room use that area: "turn on
+  the light" turns on the light of the office. When Home Assistant found no
+  matching device, the menu says what to check (exposed to Assist, name,
+  area). Up and Down recall the previous sentences. A conversation continues
+  for 5 minutes.
+- **Display precision**: numbers use the display precision set for the
+  entity in Home Assistant (unless a number of decimal places is set in the
+  preferences).
 - **Keyboard shortcuts** (Shortcuts tab): up to 10 shortcuts that work
   anywhere in GNOME, to toggle an entity, run any Home Assistant action (for
   example `light.turn_off` on `all` to turn off everything, or a script),
@@ -85,11 +100,16 @@ controls entities from a menu.
   Notifications sent to it show on the desktop, with their buttons
   (`data.actions`); a button fires the `mobile_app_notification_action` event,
   or opens its `uri`. `clear_notification` and `tag` work as on the phone.
+  Renaming the computer keeps the same device in Home Assistant (with its
+  area and entities). If the device is deleted in Home Assistant while the
+  option is on, the computer registers again.
 - **Sensors of the computer** (with the same registration): screen locked,
   user active (keyboard or mouse in the last 5 minutes, screen unlocked),
   suspended, battery level and state. For automations like "I leave my desk →
   turn off the office". The extension keeps running on the lock screen to
-  report it, with its indicator hidden there.
+  report it, with its indicator hidden there. Suspend waits (a few seconds at
+  most) for "suspended" to reach Home Assistant. A sensor that Home Assistant
+  lost (entity deleted) is registered again.
 - **Connection indicator**: state in the menu, dimmed icon always shown while
   offline, countdown to the next reconnection attempt.
 - **Internal / external URL depending on the network**, like the official
@@ -98,7 +118,8 @@ controls entities from a menu.
   URL everywhere else. Options to treat wired connections as "at home", or to
   force a URL.
 - **Access token in the GNOME keyring** (libsecret), falling back to the
-  settings of the extension when the keyring is not available.
+  settings of the extension when the keyring is not available. Invalid
+  (self-signed) certificates can be accepted for the internal URL only.
 - **libadwaita preferences**: connection (with a test), home networks ("Add
   as a home network" button), choice and order of the entities, custom name
   and icon per entity (with an icon picker or an image), icon and text, icon
