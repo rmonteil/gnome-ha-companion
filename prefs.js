@@ -87,7 +87,10 @@ export default class HACompanionPreferences extends ExtensionPreferences {
         const css = new Gtk.CssProvider();
         const style = `.ha-tag { font-size: 0.8em; font-weight: bold; padding: 2px 8px;
             border-radius: 99px; background: alpha(@accent_bg_color, 0.15); color: @accent_color; }
-            .ha-tag-off { background: alpha(currentColor, 0.08); color: alpha(currentColor, 0.45); }`;
+            .ha-tag-off { background: alpha(currentColor, 0.08); color: alpha(currentColor, 0.45); }
+            .ha-dragged { opacity: 0.4; }
+            .ha-drag-icon { padding: 8px 14px; border-radius: 8px;
+                background: @card_bg_color; box-shadow: 0 2px 6px alpha(black, 0.3); }`;
         if (css.load_from_string)
             css.load_from_string(style);
         else
@@ -421,7 +424,7 @@ export default class HACompanionPreferences extends ExtensionPreferences {
 
         this._entitiesGroup = new Adw.PreferencesGroup({
             title: _('Entities'),
-            description: _('Click an entity to set it up. The order is used in the top bar and in the menu.'),
+            description: _('Click an entity to set it up. Drag it to change the order, used in the top bar and in the menu.'),
         });
         page.add(this._entitiesGroup);
         this._listRows = [];
@@ -706,7 +709,13 @@ export default class HACompanionPreferences extends ExtensionPreferences {
                 activatable: true,
                 tooltip_text: _('Settings of the entity'),
             });
+            row.add_prefix(new Gtk.Image({
+                icon_name: 'list-drag-handle-symbolic',
+                css_classes: ['dim-label'],
+                tooltip_text: _('Drag to change the order'),
+            }));
             row.add_prefix(new Gtk.Image({gicon: getEntityIcon(entityId, state, overrides)}));
+            this._makeDraggable(row, index);
 
             const tags = new Gtk.Box({spacing: 6, valign: Gtk.Align.CENTER});
             for (const [place, label] of [['panel', _('Top bar')], ['menu', _('Menu')]]) {
@@ -733,6 +742,34 @@ export default class HACompanionPreferences extends ExtensionPreferences {
             this._entitiesGroup.add(row);
             this._listRows.push(row);
         });
+    }
+
+    /** Reordering by drag and drop, the arrows staying for the keyboard. */
+    _makeDraggable(row, index) {
+        row._listIndex = index;
+        const source = new Gtk.DragSource({actions: Gdk.DragAction.MOVE});
+        source.connect('prepare', () => Gdk.ContentProvider.new_for_value(row));
+        source.connect('drag-begin', (_s, drag) => {
+            const icon = Gtk.DragIcon.get_for_drag(drag);
+            icon.child = new Gtk.Label({
+                label: row.title, // already escaped
+                use_markup: true,
+                css_classes: ['ha-drag-icon'],
+            });
+            row.add_css_class('ha-dragged');
+        });
+        source.connect('drag-end', () => row.remove_css_class('ha-dragged'));
+        row.add_controller(source);
+
+        const target = Gtk.DropTarget.new(Gtk.ListBoxRow, Gdk.DragAction.MOVE);
+        target.connect('drop', (_t, dropped) => {
+            const from = dropped?._listIndex;
+            if (from === undefined || from === index)
+                return false;
+            this._moveEntity(from, index);
+            return true;
+        });
+        row.add_controller(target);
     }
 
     /** Pushes a page with a header bar and a back button. */
