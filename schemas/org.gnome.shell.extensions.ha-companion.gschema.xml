@@ -11,6 +11,10 @@
     <value nick="right" value="2"/>
   </enum>
 
+  <enum id="org.gnome.shell.extensions.ha-companion.CameraMode">
+    <value nick="stream" value="0"/>
+    <value nick="snapshot" value="1"/>
+  </enum>
   <enum id="org.gnome.shell.extensions.ha-companion.MenuGrouping">
     <value nick="none" value="0"/>
     <value nick="domain" value="1"/>
@@ -145,6 +149,11 @@
       <default>true</default>
       <summary>Relay Home Assistant notifications</summary>
       <description>Show new Home Assistant persistent notifications as GNOME notifications and list them in the menu.</description>
+    </key>
+    <key name="camera-mode" enum="org.gnome.shell.extensions.ha-companion.CameraMode">
+      <default>'stream'</default>
+      <summary>How cameras are shown in the menu</summary>
+      <description>stream: live video (MJPEG stream of Home Assistant); snapshot: an image refreshed periodically.</description>
     </key>
     <key name="camera-refresh-interval" type="i">
       <range min="1" max="60"/>

@@ -34,9 +34,11 @@ permet de piloter les entités depuis un menu.
   exemple : la caméra de l’entrée seulement quand un mouvement est détecté.
   Quand l’entité apparaît, l’extension peut envoyer une notification GNOME
   et ouvrir le menu.
-- **Caméras et images** : les entités `camera.*` du menu affichent l’image de
-  la caméra, rafraîchie toutes les 2 secondes (réglable) tant que le menu est
-  ouvert. Les entités `image.*` (par exemple le dernier instantané d’une
+- **Caméras et images** : les entités `camera.*` du menu affichent la vidéo en
+  direct (flux MJPEG de Home Assistant, jusqu’à 15 images par seconde) tant que
+  le menu est ouvert, ou en option une image rafraîchie toutes les 2 secondes
+  (réglable). Une caméra sans flux vidéo passe d’elle-même à l’image
+  rafraîchie. Les entités `image.*` (par exemple le dernier instantané d’une
   détection, fourni par Frigate, Reolink…) affichent leur image.
 - **Texte selon l’état** : par entité, remplacer l’état affiché (par exemple
   « on » → « Activé », ou « Chaud ({value}) » au-dessus de 25).
@@ -165,6 +167,7 @@ Pour tester dans une session imbriquée :
 | `lib/entities.js` | Noms, états traduits, icônes, actions |
 | `lib/conditions.js` | Conditions d’affichage |
 | `lib/mdi.js` | Icônes Material Design (`mdi:`) |
+| `lib/mjpeg.js` | Lecture du flux vidéo MJPEG des caméras |
 
 ## Licence
 

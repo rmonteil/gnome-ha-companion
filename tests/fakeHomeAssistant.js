@@ -53,6 +53,10 @@ export class FakeHomeAssistant {
             (_server, _msg, _path, connection) => this._onConnection(connection));
         this.server.add_handler('/api/camera_proxy', (_server, msg, path) => this._onCamera(msg, path));
         this.server.add_handler('/api/image_proxy', (_server, msg, path) => this._onCamera(msg, path));
+        this.server.add_handler('/api/camera_proxy_stream',
+            (server, msg, path) => this._onCameraStream(server, msg, path));
+        this.streamFrames = 0;
+        this.streamLength = 30;
         // Test helper: /__test/set_state?entity_id=…&state=…
         this.server.add_handler('/__test/set_state', (_server, msg, _path, query) => {
             this.setState(query.entity_id, query.state);
@@ -202,19 +206,8 @@ export class FakeHomeAssistant {
         }
     }
 
-    _onCamera(msg, path) {
-        const auth = msg.get_request_headers().get_one('Authorization');
-        const id = decodeURIComponent(path.split('/').pop());
-        if (auth !== `Bearer ${TOKEN}`) {
-            msg.set_status(401, null);
-            return;
-        }
-        const domain = path.startsWith('/api/image_proxy/') ? 'image.' : 'camera.';
-        if (!this.states[id] || !id.startsWith(domain)) {
-            msg.set_status(404, null);
-            return;
-        }
-        this.cameraRequests++;
+    /** A gradient that moves with time, to see the image refresh. */
+    _makeJpeg() {
         // A gradient that moves with time, to see the image refresh.
         const width = 640, height = 360;
         const pixbuf = GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, false, 8, width, height);
@@ -232,6 +225,70 @@ export class FakeHomeAssistant {
         const image = GdkPixbuf.Pixbuf.new_from_bytes(new GLib.Bytes(pixels),
             GdkPixbuf.Colorspace.RGB, false, 8, width, height, stride);
         const [, buffer] = image.save_to_bufferv('jpeg', [], []);
+        return buffer;
+    }
+
+    /** MJPEG stream like Home Assistant: an image every 100 ms, streamLength images. */
+    _onCameraStream(server, msg, path) {
+        const frames = this.streamLength;
+        const auth = msg.get_request_headers().get_one('Authorization');
+        const id = decodeURIComponent(path.split('/').pop());
+        if (auth !== `Bearer ${TOKEN}`) {
+            msg.set_status(401, null);
+            return;
+        }
+        if (!this.states[id] || !id.startsWith('camera.')) {
+            msg.set_status(404, null);
+            return;
+        }
+        msg.set_status(200, null);
+        const headers = msg.get_response_headers();
+        headers.set_encoding(Soup.Encoding.CHUNKED);
+        headers.set_content_type('multipart/x-mixed-replace', {boundary: '--frameboundary'});
+        const body = msg.get_response_body();
+        const pause = () => (msg.pause ? msg.pause() : server.pause_message(msg));
+        const unpause = () => (msg.unpause ? msg.unpause() : server.unpause_message(msg));
+        let sent = 0;
+        let finished = false;
+        msg.connect('finished', () => {
+            finished = true;
+        });
+        const send = () => {
+            if (finished)
+                return GLib.SOURCE_REMOVE;
+            const jpeg = this._makeJpeg();
+            const header = new TextEncoder().encode(
+                `--frameboundary\r\nContent-Type: image/jpeg\r\nContent-Length: ${jpeg.length}\r\n\r\n`);
+            const part = new Uint8Array(header.length + jpeg.length + 2);
+            part.set(header);
+            part.set(jpeg, header.length);
+            part.set([13, 10], header.length + jpeg.length);
+            body.append_bytes(new GLib.Bytes(part));
+            sent++;
+            this.streamFrames++;
+            if (sent >= frames)
+                body.complete();
+            unpause();
+            return sent >= frames ? GLib.SOURCE_REMOVE : GLib.SOURCE_CONTINUE;
+        };
+        pause();
+        GLib.timeout_add(GLib.PRIORITY_DEFAULT, 100, send);
+    }
+
+    _onCamera(msg, path) {
+        const auth = msg.get_request_headers().get_one('Authorization');
+        const id = decodeURIComponent(path.split('/').pop());
+        if (auth !== `Bearer ${TOKEN}`) {
+            msg.set_status(401, null);
+            return;
+        }
+        const domain = path.startsWith('/api/image_proxy/') ? 'image.' : 'camera.';
+        if (!this.states[id] || !id.startsWith(domain)) {
+            msg.set_status(404, null);
+            return;
+        }
+        this.cameraRequests++;
+        const buffer = this._makeJpeg();
         msg.set_status(200, null);
         msg.set_response('image/jpeg', Soup.MemoryUse.COPY, buffer);
     }
@@ -277,6 +334,7 @@ export class FakeHomeAssistant {
 
 export function main(port) {
     const fake = new FakeHomeAssistant({port, autoChange: true});
+    fake.streamLength = Infinity;
     print(`Fake Home Assistant listening on ${fake.url} (token: ${TOKEN})`);
     new GLib.MainLoop(null, false).run();
 }
