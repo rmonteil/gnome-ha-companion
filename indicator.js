@@ -63,6 +63,7 @@ class EntityMenuItem extends PopupMenu.PopupBaseMenuItem {
         box.add_child(this._nameLabel);
         box.add_child(this._subtitleLabel);
         this.add_child(box);
+        this._textBox = box;
         this.label_actor = this._nameLabel;
 
         this._valueLabel = new St.Label({
@@ -119,7 +120,11 @@ class EntityMenuItem extends PopupMenu.PopupBaseMenuItem {
         this._switch.visible = isToggle;
         this._switch.state = isToggle && isEntityActive(this._entityId, entity);
         this._valueLabel.text = value;
-        this._valueLabel.visible = !isToggle || !['on', 'off'].includes(entity?.state);
+        const showText = indicator.showEntityText(this._entityId, 'menu');
+        // The box stays to keep the switch on the right.
+        this._textBox.opacity = showText ? 255 : 0;
+        this._valueLabel.visible = showText &&
+            (!isToggle || !['on', 'off'].includes(entity?.state));
         applyColors(indicator, this._entityId, 'menu', this._icon,
             [this._nameLabel, this._valueLabel]);
 
@@ -251,6 +256,9 @@ class CameraMenuItem extends PopupMenu.PopupBaseMenuItem {
         this._icon.visible = indicator.showEntityIcon(this._entityId, 'menu');
         this._icon.gicon = getEntityIcon(this._entityId, entity, overrides);
         this._nameLabel.text = getEntityName(this._entityId, entity, overrides);
+        const showText = indicator.showEntityText(this._entityId, 'menu');
+        this._nameLabel.opacity = showText ? 255 : 0;
+        this._valueLabel.visible = showText;
         // The state of an image entity is the time of the image.
         this._valueLabel.text = getDomain(this._entityId) === 'image' && entity?.state &&
             !Number.isNaN(Date.parse(entity.state))
@@ -612,7 +620,8 @@ class PanelEntity extends St.BoxLayout {
             ...formatted,
             name: getEntityName(this._entityId, entity, overrides),
         });
-        this._label.visible = this._label.text !== '';
+        this._label.visible = this._label.text !== '' &&
+            indicator.showEntityText(this._entityId, 'panel');
         applyColors(indicator, this._entityId, 'panel', this._icon, [this._label]);
     }
 });
@@ -728,13 +737,34 @@ class HAIndicator extends PanelMenu.Button {
             id => this.getEntity(id));
     }
 
+    /**
+     * What is shown for an entity in the top bar ('panel') or the menu
+     * ('menu'): its own setting, else the icon depends on the global one.
+     *
+     * @returns {{icon: boolean, text: boolean}}
+     */
+    entityDisplay(entityId, place) {
+        const override = this._overrides[entityId];
+        const display = override?.[place === 'panel' ? 'panelDisplay' : 'menuDisplay'];
+        if (display === 'icon')
+            return {icon: true, text: false};
+        if (display === 'text')
+            return {icon: false, text: true};
+        if (display === 'both')
+            return {icon: true, text: true};
+        // Older setting: icon shown or hidden.
+        const own = override?.[place === 'panel' ? 'panelIcon' : 'menuIcon'];
+        const icon = own === 'show' || (own !== 'hide' &&
+            (place === 'panel' ? this._showEntityIcons : this._showMenuEntityIcons));
+        return {icon, text: true};
+    }
+
     showEntityIcon(entityId, place) {
-        const own = this._overrides[entityId]?.[place === 'panel' ? 'panelIcon' : 'menuIcon'];
-        if (own === 'show')
-            return true;
-        if (own === 'hide')
-            return false;
-        return place === 'panel' ? this._showEntityIcons : this._showMenuEntityIcons;
+        return this.entityDisplay(entityId, place).icon;
+    }
+
+    showEntityText(entityId, place) {
+        return this.entityDisplay(entityId, place).text;
     }
 
     get showLastChanged() {
