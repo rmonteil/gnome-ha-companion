@@ -827,11 +827,10 @@ export function effectLabels() {
  * @param {object} ctx {getOverrides, setOverride, states}
  * @param {Adw.PreferencesGroup} group
  * @param {string} entityId
- * @param {function(): void} preview plays the effect of the current value
  */
-export function addEffectRuleRows(ctx, group, entityId, preview) {
+export function addEffectRuleRows(ctx, group, entityId) {
     group.title = _('Effects by value');
-    group.description = _('The first rule met by the new value chooses the effect. The other values use the effect of the entity page.');
+    group.description = _('The first rule met by the new value chooses the effect. The other values use the default effect.');
 
     const box = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, margin_bottom: 6});
     group.add(new Gtk.ListBoxRow({activatable: false, child: box}));
@@ -859,7 +858,6 @@ export function addEffectRuleRows(ctx, group, entityId, preview) {
             hexpand: true,
             xalign: 0,
         }));
-        head.append(button('media-playback-start-symbolic', _('Try with the current value'), preview));
         head.append(button('list-add-symbolic', _('Add a rule'), () => {
             rules.push({op: 'eq', value: 'on', changeEffect: 'blink', effectColor: '#e01b24',
                 effectDuration: DEFAULT_EFFECT_DURATION});
