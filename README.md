@@ -46,6 +46,11 @@ permet de piloter les entités depuis un menu.
   « on » → « Activé », ou « Chaud ({value}) » au-dessus de 25).
 - **Couleurs** : couleur de l’icône et du texte par entité, et règles selon
   l’état (par exemple orange au-dessus de 25 °C).
+- **Effets quand la valeur change** : par entité de la barre, un fond animé
+  derrière l’entité quand sa valeur change (fixe, battement de cœur,
+  respiration, clignotement, comète, contour défilant, changement de teinte),
+  avec sa couleur et sa durée, ou jusqu’à l’ouverture du menu. Le bouton
+  « Essayer » le joue tout de suite.
 - **Une seule liste d’entités** dans les préférences : chaque entité se règle
   une fois, sur sa propre page, avec une section « Barre supérieure » et une
   section « Menu ». Par défaut, le menu reprend les couleurs et les conditions
@@ -173,6 +178,7 @@ Pour tester dans une session imbriquée :
 | `lib/tokenStore.js` | Stockage du jeton dans le trousseau (libsecret) |
 | `lib/entities.js` | Noms, états traduits, icônes, actions |
 | `lib/conditions.js` | Conditions d’affichage |
+| `lib/effects.js` | Effets de fond de la barre |
 | `lib/entityList.js` | Liste des entités des préférences et migration |
 | `lib/mdi.js` | Icônes Material Design (`mdi:`) |
 | `lib/mjpeg.js` | Lecture du flux vidéo MJPEG des caméras |

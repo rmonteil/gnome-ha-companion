@@ -81,6 +81,10 @@
       <default>[]</default>
       <summary>Entities shown in the menu</summary>
     </key>
+    <key name="effect-preview" type="s">
+      <default>''</default>
+      <summary>Plays the effect of an entity (set by the preferences)</summary>
+    </key>
     <key name="entity-order" type="as">
       <default>[]</default>
       <summary>Entities set up in the preferences, in order</summary>

@@ -3,6 +3,7 @@
 // Preferences window.
 
 import Adw from 'gi://Adw';
+import Gdk from 'gi://Gdk';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Gtk from 'gi://Gtk';
@@ -15,6 +16,9 @@ import {
     stateLabelsSummary,
 } from './prefsEditors.js';
 import {forPlace} from './lib/conditions.js';
+import {
+    DEFAULT_EFFECT_COLOR, DEFAULT_EFFECT_DURATION, EFFECTS, MAX_EFFECT_DURATION,
+} from './lib/effects.js';
 import {
     foldMenuSettings, joinMenuSettings, migrateOverrides, reconcileOrder, sortByOrder,
     splitMenuSettings,
@@ -769,6 +773,65 @@ export default class HACompanionPreferences extends ExtensionPreferences {
         return row;
     }
 
+    /** Rows of the background effect played when the value changes. */
+    _addEffectRows(group, entityId, entry, refill) {
+        const types = ['', ...EFFECTS];
+        const effectRow = new Adw.ComboRow({
+            title: _('Effect when the value changes'),
+            subtitle: _('Animated background behind the entity'),
+            model: Gtk.StringList.new([
+                _('No effect'), _('Static'), _('Heartbeat'), _('Breathing'), _('Blink'),
+                _('Comet'), _('Marching ants'), _('Hue shift'),
+            ]),
+            selected: Math.max(0, types.indexOf(entry.changeEffect ?? '')),
+        });
+        const tryButton = new Gtk.Button({
+            label: _('Try'),
+            valign: Gtk.Align.CENTER,
+            sensitive: effectRow.selected > 0,
+        });
+        tryButton.connect('clicked', () =>
+            this._settings.set_string('effect-preview', `${entityId}|${Date.now()}`));
+        effectRow.add_suffix(tryButton);
+        effectRow.connect('notify::selected', () => {
+            this._setOverride(entityId, 'changeEffect', types[effectRow.selected] ?? '');
+            refill();
+        });
+        group.add(effectRow);
+        if (!entry.changeEffect)
+            return;
+
+        const colorRow = new Adw.ActionRow({title: _('Effect color')});
+        const rgba = new Gdk.RGBA();
+        if (!rgba.parse(entry.effectColor ?? DEFAULT_EFFECT_COLOR))
+            rgba.parse(DEFAULT_EFFECT_COLOR);
+        const colorButton = new Gtk.ColorDialogButton({
+            dialog: new Gtk.ColorDialog({with_alpha: false, modal: true}),
+            rgba,
+            valign: Gtk.Align.CENTER,
+        });
+        colorButton.connect('notify::rgba', () => {
+            const c = colorButton.rgba;
+            this._setOverride(entityId, 'effectColor', `#${[c.red, c.green, c.blue]
+                .map(v => Math.round(v * 255).toString(16).padStart(2, '0')).join('')}`);
+        });
+        colorRow.add_suffix(colorButton);
+        colorRow.activatable_widget = colorButton;
+        group.add(colorRow);
+
+        const durationRow = new Adw.SpinRow({
+            title: _('Effect duration'),
+            subtitle: _('In seconds, 0 to keep it until the menu is opened'),
+            adjustment: new Gtk.Adjustment({
+                lower: 0, upper: MAX_EFFECT_DURATION, step_increment: 1, page_increment: 10,
+                value: entry.effectDuration ?? DEFAULT_EFFECT_DURATION,
+            }),
+        });
+        durationRow.connect('notify::value', () =>
+            this._setOverride(entityId, 'effectDuration', Math.round(durationRow.value)));
+        group.add(durationRow);
+    }
+
     /** Page with the settings of an entity, in the top bar and in the menu. */
     _openEntityPage(entityId) {
         const name = () => getEntityName(entityId, this._states.get(entityId), this._getOverrides());
@@ -880,6 +943,7 @@ export default class HACompanionPreferences extends ExtensionPreferences {
             panel.add(displayRow('panel'));
             panel.add(colorsRow(false));
             panel.add(conditionsRow(false));
+            this._addEffectRows(panel, entityId, entry, refill);
         }
 
         const menu = new Adw.PreferencesGroup({title: _('Menu')});

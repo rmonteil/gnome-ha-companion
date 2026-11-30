@@ -8,6 +8,10 @@
     spacing: 4px;
 }
 
+.ha-companion-panel-entity-effect {
+    padding: 0 6px;
+}
+
 .ha-companion-panel-separator {
     opacity: 0.6;
 }
