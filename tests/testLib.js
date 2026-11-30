@@ -12,7 +12,11 @@ import {
 import {
     foldMenuSettings, joinMenuSettings, migrateOverrides, reconcileOrder, sortByOrder,
 } from '../lib/entityList.js';
+import Cairo from 'cairo';
 import {getEntityColors} from '../lib/colors.js';
+import {
+    DEFAULT_EFFECT_DURATION, EFFECTS, effectAlpha, getEffect, paintEffect, rotateHue,
+} from '../lib/effects.js';
 import {MjpegParser} from '../lib/mjpeg.js';
 import {formatEntityState, applyTemplate, getEntityAction, getEntityIcon, isEntityActive} from '../lib/entities.js';
 import {getMdiIcon, listMdiIcons, setMdiDir, unloadMdi} from '../lib/mdi.js';
@@ -323,6 +327,31 @@ function entityListTests() {
     check('menu colors when own', getEntityColors('sensor.a', overrides['sensor.a'], 'menu', () => undefined).icon === '#222222');
 }
 
+function effectTests() {
+    check('no effect', getEffect({}) === null && getEffect({changeEffect: 'nope'}) === null);
+    eq('effect defaults', getEffect({changeEffect: 'blink'}),
+        {type: 'blink', rgb: [0x35 / 255, 0x84 / 255, 0xe4 / 255], duration: DEFAULT_EFFECT_DURATION});
+    eq('effect color and duration', getEffect({changeEffect: 'comet', effectColor: '#ff0000', effectDuration: 0}),
+        {type: 'comet', rgb: [1, 0, 0], duration: 0});
+    check('bad duration', getEffect({changeEffect: 'hue', effectDuration: -3}).duration === DEFAULT_EFFECT_DURATION);
+    for (const type of EFFECTS) {
+        const values = [0, 0.1, 0.3, 0.6, 1.1, 2.0].map(t => effectAlpha(type, t));
+        check(`alpha in range: ${type}`, values.every(a => a >= 0 && a <= 1), values.join(' '));
+    }
+    check('heartbeat beats', effectAlpha('heartbeat', 0.1) > 0.6 && effectAlpha('heartbeat', 0.8) < 0.2);
+    check('blink blinks', effectAlpha('blink', 0.2) > 0.5 && effectAlpha('blink', 0.7) === 0);
+    const red = rotateHue([1, 0, 0], 120);
+    check('hue rotates red to green', red[1] > 0.9 && red[0] < 0.1, red.join(' '));
+    eq('hue 0 unchanged', rotateHue([0.2, 0.4, 0.6], 0).map(v => Math.round(v * 100)), [20, 40, 60]);
+    // Painting works on a cairo surface.
+    const surface = new Cairo.ImageSurface(Cairo.Format.ARGB32, 80, 24);
+    const cr = new Cairo.Context(surface);
+    for (const type of EFFECTS)
+        paintEffect(cr, Cairo, 80, 24, getEffect({changeEffect: type}), 0.5);
+    cr.$dispose();
+    check('effects painted', true);
+}
+
 function mjpegTests() {
     const jpeg = n => [0xFF, 0xD8, n, 0xFF, 0x00, n, 0xFF, 0xD9];
     const enc = t => [...new TextEncoder().encode(t)];
@@ -384,6 +413,7 @@ treeTests();
 mjpegTests();
 displayTimeTests();
 entityListTests();
+effectTests();
 mdiTests();
 clientTests().catch(e => {
     failures++;

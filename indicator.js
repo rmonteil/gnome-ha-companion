@@ -2,6 +2,7 @@
 //
 // Top bar indicator and its menu.
 
+import Cairo from 'cairo';
 import Clutter from 'gi://Clutter';
 import Cogl from 'gi://Cogl';
 import GdkPixbuf from 'gi://GdkPixbuf';
@@ -23,6 +24,7 @@ import {
 } from './lib/conditions.js';
 import {colorStyle, getEntityColors} from './lib/colors.js';
 import {MjpegParser} from './lib/mjpeg.js';
+import {getEffect, paintEffect} from './lib/effects.js';
 import {
     applyTemplate, fmt, formatEntityState, formatRelativeTime, getDomain,
     getDomainName, getEntityAction, getEntityIcon, getEntityName,
@@ -690,24 +692,44 @@ class ControlMenuItem extends PopupMenu.PopupBaseMenuItem {
 });
 
 const PanelEntity = GObject.registerClass(
-class PanelEntity extends St.BoxLayout {
+class PanelEntity extends St.Widget {
     _init(entityId, indicator) {
-        super._init({style_class: 'ha-companion-panel-entity'});
+        super._init({layout_manager: new Clutter.BinLayout(), y_expand: true});
         this._entityId = entityId;
         this._indicator = indicator;
+        this._lastState = undefined;
+        this._effect = null;
+        this._frameId = 0;
+        this._endId = 0;
+
+        // Background effect, behind the icon and the text.
+        this._effectArea = new St.DrawingArea({x_expand: true, y_expand: true, visible: false});
+        this._effectArea.connect('repaint', area => this._paintEffect(area));
+        this.add_child(this._effectArea);
+
+        this._box = new St.BoxLayout({
+            style_class: 'ha-companion-panel-entity',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        this.add_child(this._box);
 
         this._icon = new St.Icon({style_class: 'system-status-icon'});
         this._label = new St.Label({
             style_class: 'ha-companion-panel-label',
             y_align: Clutter.ActorAlign.CENTER,
         });
-        this.add_child(this._icon);
-        this.add_child(this._label);
+        this._box.add_child(this._icon);
+        this._box.add_child(this._label);
+        this.connect('destroy', () => this.stopEffect());
         this.update();
     }
 
     get entityId() {
         return this._entityId;
+    }
+
+    get effect() {
+        return this._effect;
     }
 
     update() {
@@ -727,6 +749,65 @@ class PanelEntity extends St.BoxLayout {
         this._label.visible = this._label.text !== '' &&
             indicator.showEntityText(this._entityId, 'panel');
         applyColors(indicator, this._entityId, 'panel', this._icon, [this._label]);
+
+        // Room around the content for the background of the effect.
+        if (getEffect(overrides[this._entityId]))
+            this._box.add_style_class_name('ha-companion-panel-entity-effect');
+        else
+            this._box.remove_style_class_name('ha-companion-panel-entity-effect');
+
+        const state = entity?.state;
+        if (state !== undefined && this._lastState !== undefined && state !== this._lastState)
+            this.playEffect();
+        if (state !== undefined)
+            this._lastState = state;
+    }
+
+    /** Plays the background effect of the entity, if it has one. */
+    playEffect() {
+        const effect = getEffect(this._indicator.overrides[this._entityId]);
+        if (!effect)
+            return;
+        this.stopEffect();
+        this._effect = effect;
+        this._effectStart = GLib.get_monotonic_time();
+        this._effectArea.show();
+        this._effectArea.queue_repaint();
+        if (effect.type !== 'static') {
+            this._frameId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 33, () => {
+                this._effectArea.queue_repaint();
+                return GLib.SOURCE_CONTINUE;
+            });
+        }
+        if (effect.duration > 0) {
+            this._endId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, effect.duration, () => {
+                this._endId = 0;
+                this.stopEffect();
+                return GLib.SOURCE_REMOVE;
+            });
+        }
+    }
+
+    stopEffect() {
+        if (this._frameId)
+            GLib.source_remove(this._frameId);
+        if (this._endId)
+            GLib.source_remove(this._endId);
+        this._frameId = this._endId = 0;
+        this._effect = null;
+        this._effectArea?.hide();
+    }
+
+    _paintEffect(area) {
+        if (!this._effect)
+            return;
+        const cr = area.get_context();
+        const [width, height] = area.get_surface_size();
+        const inset = Math.min(3, Math.floor(height / 6));
+        cr.translate(0, inset);
+        paintEffect(cr, Cairo, width, height - 2 * inset, this._effect,
+            (GLib.get_monotonic_time() - this._effectStart) / 1000000);
+        cr.$dispose();
     }
 });
 
@@ -797,6 +878,12 @@ class HAIndicator extends PanelMenu.Button {
                 }
             }));
 
+        // "Try" button of the preferences: "<entity id>|<time>".
+        this._settingsIds.push(settings.connect('changed::effect-preview', () => {
+            const [id] = settings.get_string('effect-preview').split('|');
+            this._panelItems.get(id)?.forEach(item => item.playEffect());
+        }));
+
         this._clientIds = [
             client.connect('state-changed', () => this._onStateChanged()),
             client.connect('entities-changed', (_c, ids) => this._queueUpdate(ids)),
@@ -808,8 +895,14 @@ class HAIndicator extends PanelMenu.Button {
         ];
 
         this.menu.connect('open-state-changed', (_m, open) => {
-            if (open)
+            if (open) {
                 this._refreshAll();
+                // Effects shown until the menu is opened.
+                for (const items of this._panelItems.values()) {
+                    items.filter(item => item.effect?.duration === 0)
+                        .forEach(item => item.stopEffect());
+                }
+            }
             this._setCamerasActive(open);
             this._setStatusTimer(open);
         });
