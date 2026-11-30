@@ -57,7 +57,9 @@ permet de piloter les entités depuis un menu.
   paramètres de l’extension si le trousseau n’est pas disponible.
 - **Préférences libadwaita** : connexion (avec test), réseaux du domicile
   (bouton « Ajouter comme réseau du domicile »), choix et ordre des entités,
-  nom et icône personnalisés par entité, position dans la barre, décimales…
+  nom et icône personnalisés par entité (avec un sélecteur d’icônes ou une
+  image), affichage de l’icône réglable par entité et séparément pour la barre
+  et le menu, position dans la barre, décimales…
 - Traduit en français.
 
 <p>
@@ -73,7 +75,7 @@ permet de piloter les entités depuis un menu.
 
 1. Onglet **Entités**, ajoutez la caméra au menu (et à la barre si vous voulez
    la voir apparaître dans la barre).
-2. Dépliez sa ligne, cliquez sur **+** dans « Conditions d’affichage » et
+2. Dépliez sa ligne dans l’onglet Entités, cliquez sur **+** dans « Conditions d’affichage » et
    saisissez `binary_sensor.mouvement_entree` **est** `on`.
 3. Activez « Envoyer une notification quand elle apparaît » et, si vous voulez
    que l’image s’affiche d’elle-même, « Ouvrir le menu quand elle apparaît ».
@@ -112,8 +114,9 @@ gnome-extensions enable ha-companion@rmonteil.github.io
    `https://maison.example.org`) et le jeton, puis cliquez sur **Tester**.
 4. Ajoutez vos réseaux Wi-Fi du domicile (le bouton « Ajouter comme réseau du
    domicile » ajoute le réseau actuel).
-5. Onglet **Entités** : cherchez vos entités et ajoutez-les à la barre ou au
-   menu avec les boutons **Barre** et **Menu**.
+5. Onglet **Entités** : cliquez sur **Ajouter des entités**, cherchez vos
+   entités et ajoutez-les à la barre ou au menu avec les boutons **Barre** et
+   **Menu**.
 
 ## Développement
 
@@ -142,6 +145,7 @@ Pour tester dans une session imbriquée :
 | `indicator.js` | Indicateur de la barre et menu |
 | `notifier.js` | Notifications du bureau |
 | `prefs.js` | Fenêtre de préférences (libadwaita) |
+| `iconPicker.js` | Sélecteur d’icônes des préférences |
 | `lib/haClient.js` | Client WebSocket Home Assistant (Soup 3) |
 | `lib/network.js` | Détection du Wi-Fi (libnm) et choix URL interne/externe |
 | `lib/tokenStore.js` | Stockage du jeton dans le trousseau (libsecret) |
