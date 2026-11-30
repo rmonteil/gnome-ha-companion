@@ -16,6 +16,7 @@ import {
     stateLabelsSummary,
 } from './prefsEditors.js';
 import {forPlace} from './lib/conditions.js';
+import {exportConfig, importConfig} from './lib/configFile.js';
 import {
     DEFAULT_EFFECT_COLOR, DEFAULT_EFFECT_DURATION, EFFECTS, MAX_EFFECT_DURATION,
 } from './lib/effects.js';
@@ -1227,6 +1228,27 @@ export default class HACompanionPreferences extends ExtensionPreferences {
         menu.add(cameraWidthRow);
 
         // --- About ------------------------------------------------------
+        const backup = new Adw.PreferencesGroup({
+            title: _('Backup'),
+            description: _('Save the settings to a file, or load them on another computer. The access token is not included.'),
+        });
+        page.add(backup);
+        const exportRow = new Adw.ActionRow({
+            title: _('Export the settings'),
+            activatable: true,
+        });
+        exportRow.add_suffix(new Gtk.Image({icon_name: 'document-save-symbolic'}));
+        exportRow.connect('activated', () => this._exportSettings());
+        backup.add(exportRow);
+        const importRow = new Adw.ActionRow({
+            title: _('Import settings'),
+            subtitle: _('Replaces the current settings, except the connection token'),
+            activatable: true,
+        });
+        importRow.add_suffix(new Gtk.Image({icon_name: 'document-open-symbolic'}));
+        importRow.connect('activated', () => this._importSettings());
+        backup.add(importRow);
+
         const about = new Adw.PreferencesGroup({title: _('About')});
         page.add(about);
         const aboutRow = new Adw.ActionRow({
@@ -1242,5 +1264,60 @@ export default class HACompanionPreferences extends ExtensionPreferences {
         about.add(aboutRow);
 
         return page;
+    }
+
+    _configFilter() {
+        const filter = new Gtk.FileFilter({name: _('Settings (JSON)')});
+        filter.add_pattern('*.json');
+        const filters = new Gio.ListStore({item_type: Gtk.FileFilter});
+        filters.append(filter);
+        return filters;
+    }
+
+    _exportSettings() {
+        const dialog = new Gtk.FileDialog({
+            title: _('Export the settings'),
+            initial_name: 'ha-companion-settings.json',
+            filters: this._configFilter(),
+            modal: true,
+        });
+        dialog.save(this._window, null, (d, result) => {
+            let file;
+            try {
+                file = d.save_finish(result);
+            } catch {
+                return; // Cancelled.
+            }
+            try {
+                file.replace_contents(new TextEncoder().encode(exportConfig(this._settings)),
+                    null, false, Gio.FileCreateFlags.REPLACE_DESTINATION, null);
+                this._toast(_('Settings exported'));
+            } catch (e) {
+                this._toast(fmt(_('Could not export the settings: %s'), e.message));
+            }
+        });
+    }
+
+    _importSettings() {
+        const dialog = new Gtk.FileDialog({
+            title: _('Import settings'),
+            filters: this._configFilter(),
+            modal: true,
+        });
+        dialog.open(this._window, null, (d, result) => {
+            let file;
+            try {
+                file = d.open_finish(result);
+            } catch {
+                return; // Cancelled.
+            }
+            try {
+                const [, bytes] = file.load_contents(null);
+                const {applied} = importConfig(this._settings, new TextDecoder().decode(bytes));
+                this._toast(fmt(_('%d settings imported'), applied.length));
+            } catch (e) {
+                this._toast(fmt(_('Could not import the settings: %s'), e.message));
+            }
+        });
     }
 }
