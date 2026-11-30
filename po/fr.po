@@ -3,156 +3,156 @@ msgid ""
 msgstr ""
 "Project-Id-Version: ha-companion\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-30 21:00+0100\n"
+"POT-Creation-Date: 2026-11-30 21:08+0100\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n > 1);\n"
 
-#: indicator.js:153
+#: indicator.js:154
 msgid "Remove from the menu"
 msgstr "Retirer du menu"
 
-#: indicator.js:154
+#: indicator.js:155
 msgid "Add to the menu"
 msgstr "Ajouter au menu"
 
-#: indicator.js:239
+#: indicator.js:256
 msgid "Loading the camera image…"
 msgstr "Chargement de l’image de la caméra…"
 
-#: indicator.js:345
+#: indicator.js:450
 #, javascript-format
 msgid "Camera image unavailable: %s"
 msgstr "Image de la caméra indisponible : %s"
 
-#: indicator.js:396
+#: indicator.js:494
 msgid "Decrease"
 msgstr "Diminuer"
 
-#: indicator.js:402
+#: indicator.js:500
 msgid "Increase"
 msgstr "Augmenter"
 
-#: indicator.js:534
+#: indicator.js:632
 #, javascript-format
 msgid "Target: %s"
 msgstr "Consigne : %s"
 
-#: indicator.js:823
+#: indicator.js:929
 #, javascript-format
 msgid "Could not run the action on %s"
 msgstr "Impossible d’exécuter l’action sur %s"
 
-#: indicator.js:879
+#: indicator.js:986
 msgid "All entities"
 msgstr "Toutes les entités"
 
-#: indicator.js:886
+#: indicator.js:993
 msgid "Open Home Assistant"
 msgstr "Ouvrir Home Assistant"
 
-#: indicator.js:888
+#: indicator.js:995
 msgid "Reconnect"
 msgstr "Se reconnecter"
 
-#: indicator.js:890
+#: indicator.js:997
 msgid "Settings"
 msgstr "Paramètres"
 
-#: indicator.js:949
+#: indicator.js:1056
 msgid "Choose entities to show…"
 msgstr "Choisir les entités à afficher…"
 
-#: indicator.js:976
+#: indicator.js:1083
 msgid "Other"
 msgstr "Autres"
 
-#: indicator.js:1026
+#: indicator.js:1133
 msgid "No entities"
 msgstr "Aucune entité"
 
-#: indicator.js:1026
+#: indicator.js:1133
 msgid "Not connected"
 msgstr "Non connecté"
 
-#: indicator.js:1081
+#: indicator.js:1188
 msgid "Loading…"
 msgstr "Chargement…"
 
-#: indicator.js:1206
+#: indicator.js:1313
 #, javascript-format
 msgid "Notifications (%d)"
 msgstr "Notifications (%d)"
 
-#: indicator.js:1234
+#: indicator.js:1341
 msgid "Dismiss"
 msgstr "Ignorer"
 
-#: indicator.js:1244
+#: indicator.js:1351
 msgid "Dismiss all notifications"
 msgstr "Ignorer toutes les notifications"
 
-#: indicator.js:1282 prefs.js:356
+#: indicator.js:1389 prefs.js:356
 #, javascript-format
 msgid "%s: %s"
 msgstr "%s : %s"
 
-#: indicator.js:1328
+#: indicator.js:1435
 #, javascript-format
 msgid "Connected to %s"
 msgstr "Connecté à %s"
 
-#: indicator.js:1333
+#: indicator.js:1440
 msgid "Connecting…"
 msgstr "Connexion…"
 
-#: indicator.js:1337
+#: indicator.js:1444
 msgid "Authentication failed, check the access token"
 msgstr "Échec de l’authentification, vérifiez le jeton d’accès"
 
-#: indicator.js:1341
+#: indicator.js:1448
 msgid "Invalid Home Assistant URL"
 msgstr "URL Home Assistant invalide"
 
-#: indicator.js:1345
+#: indicator.js:1452
 msgid "Not configured"
 msgstr "Non configuré"
 
-#: indicator.js:1349
+#: indicator.js:1456
 msgid "Connection lost, retrying…"
 msgstr "Connexion perdue, nouvelle tentative…"
 
-#: indicator.js:1353 lib/entities.js:138
+#: indicator.js:1460 lib/entities.js:138
 msgid "Disconnected"
 msgstr "Déconnecté"
 
-#: indicator.js:1359
+#: indicator.js:1466
 msgid "Set the URL and the access token in the settings"
 msgstr "Renseignez l’URL et le jeton d’accès dans les paramètres"
 
-#: indicator.js:1362
+#: indicator.js:1469
 msgid "Home network · internal URL"
 msgstr "Réseau du domicile · URL interne"
 
-#: indicator.js:1363 prefs.js:317
+#: indicator.js:1470 prefs.js:317
 msgid "Internal URL"
 msgstr "URL interne"
 
-#: indicator.js:1366
+#: indicator.js:1473
 msgid "Home network · external URL"
 msgstr "Réseau du domicile · URL externe"
 
-#: indicator.js:1367
+#: indicator.js:1474
 msgid "Away from home · external URL"
 msgstr "Hors du domicile · URL externe"
 
-#: indicator.js:1369 prefs.js:321 prefs.js:535
+#: indicator.js:1476 prefs.js:321 prefs.js:535
 msgid "No URL configured"
 msgstr "Aucune URL configurée"
 
-#: indicator.js:1376
+#: indicator.js:1483
 #, javascript-format
 msgid "Retrying in %d s"
 msgstr "Nouvelle tentative dans %d s"
@@ -666,32 +666,55 @@ msgstr "Par pièce (zone)"
 msgid "Show when entities last changed"
 msgstr "Afficher le dernier changement des entités"
 
-#: prefs.js:913
+#: prefs.js:913 lib/entities.js:64
+msgid "Cameras"
+msgstr "Caméras"
+
+#: prefs.js:914
+msgid ""
+"Live video uses the MJPEG stream of Home Assistant while the menu is open"
+msgstr ""
+"La vidéo en direct utilise le flux MJPEG de Home Assistant tant que le menu "
+"est ouvert"
+
+#: prefs.js:915
+msgid "Live video"
+msgstr "Vidéo en direct"
+
+#: prefs.js:915
+msgid "Refreshed image"
+msgstr "Image rafraîchie"
+
+#: prefs.js:921
 msgid "Camera refresh interval"
 msgstr "Rafraîchissement des caméras"
 
-#: prefs.js:914
-msgid "Seconds between two images while the menu is open"
-msgstr "Secondes entre deux images quand le menu est ouvert"
+#: prefs.js:922
+msgid ""
+"Seconds between two images while the menu is open, for refreshed images and "
+"cameras without video"
+msgstr ""
+"Secondes entre deux images quand le menu est ouvert, pour les images "
+"rafraîchies et les caméras sans vidéo"
 
-#: prefs.js:921
+#: prefs.js:929
 msgid "Camera image width"
 msgstr "Largeur de l’image des caméras"
 
-#: prefs.js:922
+#: prefs.js:930
 msgid "In pixels"
 msgstr "En pixels"
 
-#: prefs.js:929
+#: prefs.js:937
 msgid "About"
 msgstr "À propos"
 
-#: prefs.js:933
+#: prefs.js:941
 #, javascript-format
 msgid "Version %s"
 msgstr "Version %s"
 
-#: prefs.js:936
+#: prefs.js:944
 msgid "Website"
 msgstr "Site web"
 
@@ -924,10 +947,6 @@ msgstr "Boutons"
 #: lib/entities.js:63
 msgid "Calendars"
 msgstr "Calendriers"
-
-#: lib/entities.js:64
-msgid "Cameras"
-msgstr "Caméras"
 
 #: lib/entities.js:65
 msgid "Climate"

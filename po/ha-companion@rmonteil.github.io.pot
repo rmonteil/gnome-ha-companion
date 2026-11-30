@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: ha-companion\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-30 21:00+0100\n"
+"POT-Creation-Date: 2026-11-30 21:08+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -17,149 +17,149 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
-#: indicator.js:153
+#: indicator.js:154
 msgid "Remove from the menu"
 msgstr ""
 
-#: indicator.js:154
+#: indicator.js:155
 msgid "Add to the menu"
 msgstr ""
 
-#: indicator.js:239
+#: indicator.js:256
 msgid "Loading the camera image…"
 msgstr ""
 
-#: indicator.js:345
+#: indicator.js:450
 #, javascript-format
 msgid "Camera image unavailable: %s"
 msgstr ""
 
-#: indicator.js:396
+#: indicator.js:494
 msgid "Decrease"
 msgstr ""
 
-#: indicator.js:402
+#: indicator.js:500
 msgid "Increase"
 msgstr ""
 
-#: indicator.js:534
+#: indicator.js:632
 #, javascript-format
 msgid "Target: %s"
 msgstr ""
 
-#: indicator.js:823
+#: indicator.js:929
 #, javascript-format
 msgid "Could not run the action on %s"
 msgstr ""
 
-#: indicator.js:879
+#: indicator.js:986
 msgid "All entities"
 msgstr ""
 
-#: indicator.js:886
+#: indicator.js:993
 msgid "Open Home Assistant"
 msgstr ""
 
-#: indicator.js:888
+#: indicator.js:995
 msgid "Reconnect"
 msgstr ""
 
-#: indicator.js:890
+#: indicator.js:997
 msgid "Settings"
 msgstr ""
 
-#: indicator.js:949
+#: indicator.js:1056
 msgid "Choose entities to show…"
 msgstr ""
 
-#: indicator.js:976
+#: indicator.js:1083
 msgid "Other"
 msgstr ""
 
-#: indicator.js:1026
+#: indicator.js:1133
 msgid "No entities"
 msgstr ""
 
-#: indicator.js:1026
+#: indicator.js:1133
 msgid "Not connected"
 msgstr ""
 
-#: indicator.js:1081
+#: indicator.js:1188
 msgid "Loading…"
 msgstr ""
 
-#: indicator.js:1206
+#: indicator.js:1313
 #, javascript-format
 msgid "Notifications (%d)"
 msgstr ""
 
-#: indicator.js:1234
+#: indicator.js:1341
 msgid "Dismiss"
 msgstr ""
 
-#: indicator.js:1244
+#: indicator.js:1351
 msgid "Dismiss all notifications"
 msgstr ""
 
-#: indicator.js:1282 prefs.js:356
+#: indicator.js:1389 prefs.js:356
 #, javascript-format
 msgid "%s: %s"
 msgstr ""
 
-#: indicator.js:1328
+#: indicator.js:1435
 #, javascript-format
 msgid "Connected to %s"
 msgstr ""
 
-#: indicator.js:1333
+#: indicator.js:1440
 msgid "Connecting…"
 msgstr ""
 
-#: indicator.js:1337
+#: indicator.js:1444
 msgid "Authentication failed, check the access token"
 msgstr ""
 
-#: indicator.js:1341
+#: indicator.js:1448
 msgid "Invalid Home Assistant URL"
 msgstr ""
 
-#: indicator.js:1345
+#: indicator.js:1452
 msgid "Not configured"
 msgstr ""
 
-#: indicator.js:1349
+#: indicator.js:1456
 msgid "Connection lost, retrying…"
 msgstr ""
 
-#: indicator.js:1353 lib/entities.js:138
+#: indicator.js:1460 lib/entities.js:138
 msgid "Disconnected"
 msgstr ""
 
-#: indicator.js:1359
+#: indicator.js:1466
 msgid "Set the URL and the access token in the settings"
 msgstr ""
 
-#: indicator.js:1362
+#: indicator.js:1469
 msgid "Home network · internal URL"
 msgstr ""
 
-#: indicator.js:1363 prefs.js:317
+#: indicator.js:1470 prefs.js:317
 msgid "Internal URL"
 msgstr ""
 
-#: indicator.js:1366
+#: indicator.js:1473
 msgid "Home network · external URL"
 msgstr ""
 
-#: indicator.js:1367
+#: indicator.js:1474
 msgid "Away from home · external URL"
 msgstr ""
 
-#: indicator.js:1369 prefs.js:321 prefs.js:535
+#: indicator.js:1476 prefs.js:321 prefs.js:535
 msgid "No URL configured"
 msgstr ""
 
-#: indicator.js:1376
+#: indicator.js:1483
 #, javascript-format
 msgid "Retrying in %d s"
 msgstr ""
@@ -652,32 +652,51 @@ msgstr ""
 msgid "Show when entities last changed"
 msgstr ""
 
-#: prefs.js:913
-msgid "Camera refresh interval"
+#: prefs.js:913 lib/entities.js:64
+msgid "Cameras"
 msgstr ""
 
 #: prefs.js:914
-msgid "Seconds between two images while the menu is open"
+msgid ""
+"Live video uses the MJPEG stream of Home Assistant while the menu is open"
+msgstr ""
+
+#: prefs.js:915
+msgid "Live video"
+msgstr ""
+
+#: prefs.js:915
+msgid "Refreshed image"
 msgstr ""
 
 #: prefs.js:921
-msgid "Camera image width"
+msgid "Camera refresh interval"
 msgstr ""
 
 #: prefs.js:922
-msgid "In pixels"
+msgid ""
+"Seconds between two images while the menu is open, for refreshed images and "
+"cameras without video"
 msgstr ""
 
 #: prefs.js:929
+msgid "Camera image width"
+msgstr ""
+
+#: prefs.js:930
+msgid "In pixels"
+msgstr ""
+
+#: prefs.js:937
 msgid "About"
 msgstr ""
 
-#: prefs.js:933
+#: prefs.js:941
 #, javascript-format
 msgid "Version %s"
 msgstr ""
 
-#: prefs.js:936
+#: prefs.js:944
 msgid "Website"
 msgstr ""
 
@@ -902,10 +921,6 @@ msgstr ""
 
 #: lib/entities.js:63
 msgid "Calendars"
-msgstr ""
-
-#: lib/entities.js:64
-msgid "Cameras"
 msgstr ""
 
 #: lib/entities.js:65

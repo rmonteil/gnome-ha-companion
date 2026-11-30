@@ -20,6 +20,7 @@ import {ConnectionState} from './lib/haClient.js';
 import {UrlLocation} from './lib/network.js';
 import {getConditionEntities, getConditions, isEntityVisible} from './lib/conditions.js';
 import {colorStyle, getEntityColors} from './lib/colors.js';
+import {MjpegParser} from './lib/mjpeg.js';
 import {
     applyTemplate, fmt, formatEntityState, formatRelativeTime, getDomain,
     getDomainName, getEntityAction, getEntityIcon, getEntityName,
@@ -32,7 +33,7 @@ const APPEARANCE_KEYS = [
     'panel-format',
     'panel-separator', 'decimal-places', 'menu-group-by', 'show-rich-controls',
     'relay-notifications',
-    'menu-show-last-changed', 'camera-refresh-interval', 'camera-width',
+    'menu-show-last-changed', 'camera-refresh-interval', 'camera-width', 'camera-mode',
 ];
 
 /** Applies the colors of an entity to its icon and labels. */
@@ -197,6 +198,22 @@ function pixbufToContent(pixbuf) {
     return content;
 }
 
+const MIN_FRAME_INTERVAL_US = 1000000 / 15;
+const STREAM_RETRY_MS = 1000;
+
+/** Reads up to `count` bytes; an empty GLib.Bytes at the end of the stream. */
+function readBytes(stream, count, cancellable) {
+    return new Promise((resolve, reject) => {
+        stream.read_bytes_async(count, GLib.PRIORITY_DEFAULT, cancellable, (_s, result) => {
+            try {
+                resolve(stream.read_bytes_finish(result));
+            } catch (e) {
+                reject(e);
+            }
+        });
+    });
+}
+
 const CameraMenuItem = GObject.registerClass(
 class CameraMenuItem extends PopupMenu.PopupBaseMenuItem {
     _init(entityId, indicator) {
@@ -278,6 +295,8 @@ class CameraMenuItem extends PopupMenu.PopupBaseMenuItem {
         if (active === this._active)
             return;
         this._active = active;
+        // Try the video again each time the menu opens.
+        this._streamFailed = false;
         if (active)
             this._refresh();
         else
@@ -297,11 +316,11 @@ class CameraMenuItem extends PopupMenu.PopupBaseMenuItem {
         this._loading = false;
     }
 
-    _scheduleNext() {
+    _scheduleNext(delay = this._indicator.cameraRefreshInterval * 1000) {
         if (!this._active || this._timeoutId)
             return;
         this._timeoutId = GLib.timeout_add(GLib.PRIORITY_DEFAULT,
-            Math.max(500, this._indicator.cameraRefreshInterval * 1000), () => {
+            Math.max(500, delay), () => {
                 this._timeoutId = 0;
                 this._refresh();
                 return GLib.SOURCE_REMOVE;
@@ -315,21 +334,104 @@ class CameraMenuItem extends PopupMenu.PopupBaseMenuItem {
             this._scheduleNext();
             return;
         }
+        if (this._useStream())
+            await this._stream();
+        else
+            await this._snapshot();
+    }
 
+    /** Live video for cameras, unless the stream failed since the menu opened. */
+    _useStream() {
+        return this._indicator.cameraMode === 'stream' && !this._streamFailed &&
+            getDomain(this._entityId) === 'camera';
+    }
+
+    async _snapshot() {
         this._loading = true;
         const cancellable = new Gio.Cancellable();
         this._cancellable = cancellable;
         try {
-            // Cameras: live image. Image entities (e.g. the last snapshot of
-            // a detection): the current image.
+            // Cameras: current image. Image entities (e.g. the last snapshot
+            // of a detection): their image.
             const proxy = getDomain(this._entityId) === 'image' ? 'image_proxy' : 'camera_proxy';
             const {bytes} = await this._indicator.fetchBinary(
                 `/api/${proxy}/${encodeURIComponent(this._entityId)}`, cancellable);
             if (cancellable.is_cancelled())
                 return;
+            this._showJpeg(bytes.toArray());
+        } catch (e) {
+            if (cancellable.is_cancelled())
+                return;
+            this._showError(e);
+        } finally {
+            if (this._cancellable === cancellable) {
+                this._cancellable = null;
+                this._loading = false;
+                this._scheduleNext();
+            }
+        }
+    }
 
+    /** Shows the MJPEG stream of Home Assistant until the menu closes. */
+    async _stream() {
+        this._loading = true;
+        const cancellable = new Gio.Cancellable();
+        this._cancellable = cancellable;
+        let frames = 0;
+        let ended = false;
+        try {
+            const stream = await this._indicator.openStream(
+                `/api/camera_proxy_stream/${encodeURIComponent(this._entityId)}`, cancellable);
+            const parser = new MjpegParser();
+            let lastShown = 0;
+            try {
+                while (!cancellable.is_cancelled()) {
+                    // eslint-disable-next-line no-await-in-loop
+                    const bytes = await readBytes(stream, 64 * 1024, cancellable);
+                    if (bytes.get_size() === 0) {
+                        ended = true;
+                        break;
+                    }
+                    const frame = parser.push(bytes.toArray()).at(-1);
+                    const now = GLib.get_monotonic_time();
+                    // Skip images when they come faster than they are drawn.
+                    if (frame && now - lastShown >= MIN_FRAME_INTERVAL_US) {
+                        lastShown = now;
+                        frames++;
+                        this._showJpeg(frame);
+                    }
+                }
+            } finally {
+                stream.close_async(GLib.PRIORITY_DEFAULT, null, null);
+            }
+        } catch (e) {
+            if (cancellable.is_cancelled())
+                return;
+            if (frames === 0) {
+                // No video (e.g. a camera without stream support): fall back
+                // to refreshed images.
+                console.warn(`[ha-companion] No video for ${this._entityId}: ${e.message}`);
+                this._streamFailed = true;
+            }
+        } finally {
+            if (this._cancellable === cancellable) {
+                this._cancellable = null;
+                this._loading = false;
+                if (ended && frames === 0)
+                    this._streamFailed = true;
+                // Reconnects the stream, or switches to refreshed images.
+                if (this._active && this._useStream())
+                    this._scheduleNext(STREAM_RETRY_MS);
+                else if (this._active)
+                    this._refresh();
+            }
+        }
+    }
+
+    _showJpeg(data) {
+        try {
             const loader = new GdkPixbuf.PixbufLoader();
-            loader.write_bytes(bytes);
+            loader.write(data);
             loader.close();
             let pixbuf = loader.get_pixbuf();
             const width = this._indicator.cameraWidth;
@@ -340,17 +442,13 @@ class CameraMenuItem extends PopupMenu.PopupBaseMenuItem {
             this._setImageSize(width, height);
             this._placeholder.visible = false;
         } catch (e) {
-            if (cancellable.is_cancelled())
-                return;
-            this._placeholder.text = fmt(_('Camera image unavailable: %s'), e.message);
-            this._placeholder.visible = true;
-        } finally {
-            if (this._cancellable === cancellable) {
-                this._cancellable = null;
-                this._loading = false;
-                this._scheduleNext();
-            }
+            this._showError(e);
         }
+    }
+
+    _showError(e) {
+        this._placeholder.text = fmt(_('Camera image unavailable: %s'), e.message);
+        this._placeholder.visible = true;
     }
 
     activate(event) {
@@ -783,6 +881,14 @@ class HAIndicator extends PanelMenu.Button {
         return this._client.isConnected;
     }
 
+    get cameraMode() {
+        return this._cameraMode;
+    }
+
+    openStream(path, cancellable) {
+        return this._client.openStream(path, cancellable);
+    }
+
     get cameraRefreshInterval() {
         return this._cameraRefreshInterval;
     }
@@ -846,6 +952,7 @@ class HAIndicator extends PanelMenu.Button {
         this._showLastChanged = s.get_boolean('menu-show-last-changed');
         this._actionsEnabled = s.get_boolean('enable-actions');
         this._cameraRefreshInterval = s.get_int('camera-refresh-interval');
+        this._cameraMode = s.get_string('camera-mode');
         this._cameraWidth = s.get_int('camera-width');
         this._conditionEntities = new Set(getConditionEntities(this._overrides));
     }
