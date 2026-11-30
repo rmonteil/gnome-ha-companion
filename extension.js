@@ -3,6 +3,7 @@
 // Home Assistant Companion for GNOME Shell.
 
 import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
 
@@ -102,6 +103,10 @@ export default class HACompanionExtension extends Extension {
         this._settingsIds?.forEach(id => this._settings.disconnect(id));
         this._settingsIds = null;
 
+        this._unwatchPanel();
+        if (this._placeIdleId)
+            GLib.source_remove(this._placeIdleId);
+        this._placeIdleId = 0;
         this._indicator?.destroy();
         this._indicator = null;
 
@@ -217,11 +222,8 @@ export default class HACompanionExtension extends Extension {
      * sharing, accessibility…), so a raw index would often change nothing.
      */
     _placeIndicator() {
-        const box = {
-            left: Main.panel._leftBox,
-            center: Main.panel._centerBox,
-            right: Main.panel._rightBox,
-        }[this._settings.get_string('panel-position')];
+        this._unwatchPanel();
+        const box = this._panelBox();
         const container = this._indicator?.container;
         if (!box || container?.get_parent() !== box)
             return;
@@ -233,6 +235,52 @@ export default class HACompanionExtension extends Extension {
             box.set_child_below_sibling(container, target);
         else
             box.set_child_above_sibling(container, others.at(-1) ?? null);
+        this._watchPanel(box, container);
+    }
+
+    _panelBox() {
+        return {
+            left: Main.panel._leftBox,
+            center: Main.panel._centerBox,
+            right: Main.panel._rightBox,
+        }[this._settings.get_string('panel-position')];
+    }
+
+    /**
+     * Other indicators are added after this one (at startup, by other
+     * extensions) or show and hide themselves: place it again then.
+     */
+    _watchPanel(box, container) {
+        const later = () => {
+            if (this._placeIdleId)
+                return;
+            this._placeIdleId = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+                this._placeIdleId = 0;
+                this._placeIndicator();
+                return GLib.SOURCE_REMOVE;
+            });
+        };
+        this._panelWatches = new Map();
+        const watch = (actor, signals) => {
+            const ids = signals.map(signal => actor.connect(signal, later));
+            // Forget actors destroyed meanwhile: they can't be disconnected.
+            ids.push(actor.connect('destroy', () => this._panelWatches?.delete(actor)));
+            this._panelWatches.set(actor, ids);
+        };
+        watch(box, ['child-added', 'child-removed']);
+        for (const child of box.get_children()) {
+            if (child === container)
+                continue;
+            watch(child, ['notify::visible']);
+            for (const indicator of child.get_children())
+                watch(indicator, ['notify::visible']);
+        }
+    }
+
+    _unwatchPanel() {
+        for (const [actor, ids] of this._panelWatches ?? [])
+            ids.forEach(id => actor.disconnect(id));
+        this._panelWatches = null;
     }
 
     async _loadToken() {
