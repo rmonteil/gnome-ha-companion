@@ -10,14 +10,22 @@ import Gtk from 'gi://Gtk';
 import {ExtensionPreferences, gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
 import {pickIcon} from './iconPicker.js';
-import {addColorRows, addConditionRows, addStateLabelRows} from './prefsEditors.js';
+import {
+    addColorRows, addConditionRows, addStateLabelRows, colorsSummary, conditionsSummary,
+    stateLabelsSummary,
+} from './prefsEditors.js';
+import {forPlace} from './lib/conditions.js';
+import {
+    foldMenuSettings, joinMenuSettings, migrateOverrides, reconcileOrder, sortByOrder,
+    splitMenuSettings,
+} from './lib/entityList.js';
 import {HAClient} from './lib/haClient.js';
 import {setKeepLoaded, setMdiDir} from './lib/mdi.js';
 import {NetworkMonitor, UrlLocation, resolveUrl} from './lib/network.js';
 import {keyringAvailable, lookupToken, storeToken} from './lib/tokenStore.js';
 import {
-    fmt, getDomain, getDomainName, getEntityIcon, getEntityName, parseOverrides,
-    setGettext,
+    fmt, formatEntityState, getDomain, getDomainName, getEntityIcon, getEntityName,
+    parseOverrides, setGettext,
 } from './lib/entities.js';
 
 const MAX_SEARCH_RESULTS = 100;
@@ -71,6 +79,19 @@ export default class HACompanionPreferences extends ExtensionPreferences {
 
         window.set_default_size(760, 820);
         window.search_enabled = true;
+
+        const css = new Gtk.CssProvider();
+        const style = `.ha-tag { font-size: 0.8em; font-weight: bold; padding: 2px 8px;
+            border-radius: 99px; background: alpha(@accent_bg_color, 0.15); color: @accent_color; }
+            .ha-tag-off { background: alpha(currentColor, 0.08); color: alpha(currentColor, 0.45); }`;
+        if (css.load_from_string)
+            css.load_from_string(style);
+        else
+            css.load_from_data(style, -1);
+        Gtk.StyleContext.add_provider_for_display(window.get_display(),
+            css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION);
+
+        this._migrate();
 
         window.add(this._buildConnectionPage());
         window.add(this._buildEntitiesPage());
@@ -394,21 +415,13 @@ export default class HACompanionPreferences extends ExtensionPreferences {
             icon_name: 'view-list-symbolic',
         });
 
-        this._panelGroup = new Adw.PreferencesGroup({
-            title: _('Top Bar'),
-            description: _('Entities shown next to the icon in the top bar'),
+        this._entitiesGroup = new Adw.PreferencesGroup({
+            title: _('Entities'),
+            description: _('Click an entity to set it up. The order is used in the top bar and in the menu.'),
         });
-        page.add(this._panelGroup);
-        this._panelRows = [];
-        this._panelGroup.set_header_suffix(this._makeAddButton());
-
-        this._menuGroup = new Adw.PreferencesGroup({
-            title: _('Menu'),
-            description: _('Entities listed when the indicator is clicked'),
-        });
-        page.add(this._menuGroup);
-        this._menuRows = [];
-        this._menuGroup.set_header_suffix(this._makeAddButton());
+        page.add(this._entitiesGroup);
+        this._listRows = [];
+        this._entitiesGroup.set_header_suffix(this._makeAddButton());
 
         const options = new Adw.PreferencesGroup({title: _('Options')});
         page.add(options);
@@ -467,12 +480,12 @@ export default class HACompanionPreferences extends ExtensionPreferences {
         });
         this._searchGroup.add(this._searchList);
 
-        this._rebuildSelected();
+        this._rebuildList();
         this._updateSearch();
 
-        const ids = ['panel-entities', 'menu-entities'].map(key =>
+        const ids = ['panel-entities', 'menu-entities', 'entity-order'].map(key =>
             s.connect(`changed::${key}`, () => {
-                this._rebuildSelected();
+                this._rebuildList();
                 this._syncSearchToggles();
             }));
         page.connect('destroy', () => ids.forEach(id => s.disconnect(id)));
@@ -544,7 +557,7 @@ export default class HACompanionPreferences extends ExtensionPreferences {
                 // eslint-disable-next-line no-await-in-loop
                 const states = await result.client.fetchStates();
                 this._states = new Map(states.map(state => [state.entity_id, state]));
-                this._rebuildSelected();
+                this._rebuildList();
                 this._updateSearch();
                 if (!silent)
                     this._toast(fmt(_('%d entities loaded'), states.length));
@@ -580,19 +593,94 @@ export default class HACompanionPreferences extends ExtensionPreferences {
         this._settings.set_string('entity-overrides', JSON.stringify(overrides));
     }
 
-    _rebuildSelected() {
-        this._rebuildSelectedGroup('panel-entities', this._panelGroup, '_panelRows');
-        this._rebuildSelectedGroup('menu-entities', this._menuGroup, '_menuRows');
+    // --- List of entities -------------------------------------------------
+
+    /** Converts the settings of older versions, once. */
+    _migrate() {
+        const s = this._settings;
+        const panel = s.get_strv('panel-entities');
+        const {overrides, changed} = migrateOverrides(this._getOverrides(), panel);
+        if (changed)
+            s.set_string('entity-overrides', JSON.stringify(overrides));
+        this._reconcile();
     }
 
-    _rebuildSelectedGroup(key, group, rowsField) {
-        this[rowsField].forEach(row => group.remove(row));
-        this[rowsField] = [];
+    /**
+     * Adds the entities of the top bar and of the menu missing from the
+     * list (e.g. starred from the menu), and sorts both in its order.
+     */
+    _reconcile() {
+        const s = this._settings;
+        const panel = s.get_strv('panel-entities');
+        const menu = s.get_strv('menu-entities');
+        const order = reconcileOrder(s.get_strv('entity-order'), panel, menu);
+        const set = (key, value) => {
+            if (JSON.stringify(s.get_strv(key)) !== JSON.stringify(value))
+                s.set_strv(key, value);
+        };
+        set('entity-order', order);
+        set('panel-entities', sortByOrder(panel, order));
+        set('menu-entities', sortByOrder(menu, order));
+    }
 
-        const ids = this._settings.get_strv(key);
+    _placeKey(place) {
+        return place === 'panel' ? 'panel-entities' : 'menu-entities';
+    }
+
+    _isIn(entityId, place) {
+        return this._settings.get_strv(this._placeKey(place)).includes(entityId);
+    }
+
+    /** Shows or hides an entity in the top bar or the menu. */
+    _setPlacement(entityId, place, shown) {
+        const s = this._settings;
+        if (shown && !s.get_strv('entity-order').includes(entityId))
+            s.set_strv('entity-order', [...s.get_strv('entity-order'), entityId]);
+        if (place === 'panel' && !shown) {
+            // The settings of the menu become the only ones.
+            const entry = this._getOverrides()[entityId];
+            if (entry)
+                this._setEntry(entityId, foldMenuSettings(entry));
+        }
+        const key = this._placeKey(place);
+        const list = s.get_strv(key).filter(id => id !== entityId);
+        if (shown)
+            list.push(entityId);
+        s.set_strv(key, list);
+        this._reconcile();
+    }
+
+    _removeEntity(entityId) {
+        const s = this._settings;
+        for (const key of ['entity-order', 'panel-entities', 'menu-entities'])
+            s.set_strv(key, s.get_strv(key).filter(id => id !== entityId));
+    }
+
+    _moveEntity(from, to) {
+        const order = this._settings.get_strv('entity-order');
+        const [item] = order.splice(from, 1);
+        order.splice(to, 0, item);
+        this._settings.set_strv('entity-order', order);
+        this._reconcile();
+    }
+
+    _setEntry(entityId, entry) {
+        const overrides = this._getOverrides();
+        if (Object.keys(entry).length)
+            overrides[entityId] = entry;
+        else
+            delete overrides[entityId];
+        this._settings.set_string('entity-overrides', JSON.stringify(overrides));
+    }
+
+    _rebuildList() {
+        this._listRows.forEach(row => this._entitiesGroup.remove(row));
+        this._listRows = [];
+
+        const order = this._settings.get_strv('entity-order');
         const overrides = this._getOverrides();
 
-        if (ids.length === 0) {
+        if (order.length === 0) {
             const row = new Adw.ActionRow({
                 title: escape(_('No entities yet')),
                 subtitle: escape(_('Click “Add Entities” to choose some')),
@@ -600,19 +688,12 @@ export default class HACompanionPreferences extends ExtensionPreferences {
             });
             row.add_suffix(new Gtk.Image({icon_name: 'list-add-symbolic'}));
             row.connect('activated', () => this._showAddWindow());
-            group.add(row);
-            this[rowsField].push(row);
+            this._entitiesGroup.add(row);
+            this._listRows.push(row);
             return;
         }
 
-        const move = (from, to) => {
-            const list = this._settings.get_strv(key);
-            const [item] = list.splice(from, 1);
-            list.splice(to, 0, item);
-            this._settings.set_strv(key, list);
-        };
-
-        ids.forEach((entityId, index) => {
+        order.forEach((entityId, index) => {
             const state = this._states.get(entityId);
             const name = getEntityName(entityId, state, overrides);
             const row = new Adw.ActionRow({
@@ -623,67 +704,120 @@ export default class HACompanionPreferences extends ExtensionPreferences {
             });
             row.add_prefix(new Gtk.Image({gicon: getEntityIcon(entityId, state, overrides)}));
 
-            const up = makeButton('go-up-symbolic', _('Move up'), () => move(index, index - 1));
+            const tags = new Gtk.Box({spacing: 6, valign: Gtk.Align.CENTER});
+            for (const [place, label] of [['panel', _('Top bar')], ['menu', _('Menu')]]) {
+                const shown = this._isIn(entityId, place);
+                tags.append(new Gtk.Label({
+                    label,
+                    css_classes: shown ? ['ha-tag'] : ['ha-tag', 'ha-tag-off'],
+                    tooltip_text: shown
+                        ? place === 'panel' ? _('Shown in the top bar') : _('Shown in the menu')
+                        : place === 'panel' ? _('Not in the top bar') : _('Not in the menu'),
+                }));
+            }
+            row.add_suffix(tags);
+
+            const up = makeButton('go-up-symbolic', _('Move up'), () => this._moveEntity(index, index - 1));
             up.sensitive = index > 0;
-            const down = makeButton('go-down-symbolic', _('Move down'), () => move(index, index + 1));
-            down.sensitive = index < ids.length - 1;
-            const remove = makeButton('user-trash-symbolic', _('Remove'), () => {
-                this._settings.set_strv(key,
-                    this._settings.get_strv(key).filter((_x, i) => i !== index));
-            });
+            const down = makeButton('go-down-symbolic', _('Move down'), () => this._moveEntity(index, index + 1));
+            down.sensitive = index < order.length - 1;
             row.add_suffix(up);
             row.add_suffix(down);
-            row.add_suffix(remove);
             row.add_suffix(new Gtk.Image({icon_name: 'go-next-symbolic'}));
-            row.connect('activated', () =>
-                this._openEntitySettings(entityId, key === 'panel-entities' ? 'panel' : 'menu'));
+            row.connect('activated', () => this._openEntityPage(entityId));
 
-            group.add(row);
-            this[rowsField].push(row);
+            this._entitiesGroup.add(row);
+            this._listRows.push(row);
         });
     }
 
-    /** Window with the settings of an entity in the top bar or the menu. */
-    _openEntitySettings(entityId, place) {
-        const state = this._states.get(entityId);
-        const overrides = this._getOverrides();
-        const inPanel = place === 'panel';
-
+    /** Pushes a page with a header bar and a back button. */
+    _pushPage(title, groups) {
         const page = new Adw.PreferencesPage();
+        groups.forEach(group => page.add(group));
         const view = new Adw.ToolbarView({content: page});
         view.add_top_bar(new Adw.HeaderBar());
-        const window = new Adw.Window({
-            title: fmt(inPanel ? _('%s in the top bar') : _('%s in the menu'),
-                getEntityName(entityId, state, overrides)),
-            modal: true,
-            transient_for: this._window,
-            default_width: 720,
-            default_height: 760,
-            content: view,
+        const navPage = new Adw.NavigationPage({title, child: view});
+        this._window.push_subpage(navPage);
+        return {navPage, page};
+    }
+
+    _editorContext() {
+        const prefs = this;
+        return {
+            getOverrides: () => prefs._getOverrides(),
+            setOverride: (...args) => prefs._setOverride(...args),
+            get states() {
+                return prefs._states;
+            },
+        };
+    }
+
+    /** Row opening an editor on its own page. */
+    _editorRow(title, summary, pageTitle, build) {
+        const row = new Adw.ActionRow({
+            title: escape(title),
+            subtitle: escape(summary),
+            activatable: true,
         });
+        row.add_suffix(new Gtk.Image({icon_name: 'go-next-symbolic'}));
+        row.connect('activated', () => {
+            const group = new Adw.PreferencesGroup();
+            build(group);
+            this._pushPage(pageTitle, [group]);
+        });
+        return row;
+    }
+
+    /** Page with the settings of an entity, in the top bar and in the menu. */
+    _openEntityPage(entityId) {
+        const name = () => getEntityName(entityId, this._states.get(entityId), this._getOverrides());
+        const {navPage, page} = this._pushPage(name(), []);
+        let groups = [];
+        const fill = () => {
+            groups.forEach(group => page.remove(group));
+            groups = this._entityGroups(entityId, navPage, fill);
+            groups.forEach(group => page.add(group));
+            navPage.title = name();
+        };
+        fill();
+        // Summaries change in the editor pages.
+        navPage.connect('showing', () => fill());
+        return navPage;
+    }
+
+    _entityGroups(entityId, navPage, refill) {
+        const state = this._states.get(entityId);
+        const overrides = this._getOverrides();
+        const entry = overrides[entityId] ?? {};
+        const ctx = this._editorContext();
+        const entityName = getEntityName(entityId, state, overrides);
+        const inPanel = this._isIn(entityId, 'panel');
+        const inMenu = this._isIn(entityId, 'menu');
+        const menuOwn = inPanel && Boolean(entry.menuOwn || entry.separateColors);
 
         // --- General -------------------------------------------------------
         const general = new Adw.PreferencesGroup({
             title: _('General'),
-            description: escape(entityId),
+            description: escape(state
+                ? `${entityId} · ${formatEntityState(state, entityId, {}).value}`
+                : entityId),
         });
-        page.add(general);
 
         const nameRow = new Adw.EntryRow({
             title: _('Custom name'),
-            text: overrides[entityId]?.name ?? '',
+            text: entry.name ?? '',
             show_apply_button: true,
         });
         nameRow.connect('apply', () => {
             this._setOverride(entityId, 'name', nameRow.text);
-            window.title = fmt(inPanel ? _('%s in the top bar') : _('%s in the menu'),
-                getEntityName(entityId, state, this._getOverrides()));
+            navPage.title = getEntityName(entityId, state, this._getOverrides());
         });
         general.add(nameRow);
 
         const iconRow = new Adw.EntryRow({
             title: _('Custom icon (mdi:name, icon name or image path)'),
-            text: overrides[entityId]?.icon ?? '',
+            text: entry.icon ?? '',
             show_apply_button: true,
         });
         const preview = new Gtk.Image({gicon: getEntityIcon(entityId, state, overrides)});
@@ -697,52 +831,109 @@ export default class HACompanionPreferences extends ExtensionPreferences {
         iconRow.add_suffix(makeButton('edit-clear-symbolic', _('Default icon'),
             () => applyIcon('')));
         iconRow.add_suffix(makeButton('view-app-grid-symbolic', _('Choose an icon'),
-            () => pickIcon(window, iconRow.text.trim(), applyIcon)));
+            () => pickIcon(this._window, iconRow.text.trim(), applyIcon)));
         general.add(iconRow);
 
-        const field = inPanel ? 'panelDisplay' : 'menuDisplay';
-        const legacyField = inPanel ? 'panelIcon' : 'menuIcon';
-        const displayValues = ['', 'both', 'icon', 'text'];
-        const current = overrides[entityId]?.[field] ??
-            {show: 'both', hide: 'text'}[overrides[entityId]?.[legacyField]] ?? '';
-        const displayRow = new Adw.ComboRow({
-            title: inPanel ? _('Show in the top bar') : _('Show in the menu'),
-            model: Gtk.StringList.new([
-                _('Default (Appearance tab)'), _('Icon and text'), _('Icon only'), _('Text only'),
-            ]),
-            selected: Math.max(0, displayValues.indexOf(current)),
-        });
-        displayRow.connect('notify::selected', () => {
-            this._setOverride(entityId, legacyField, '');
-            this._setOverride(entityId, field, displayValues[displayRow.selected] ?? '');
-        });
-        general.add(displayRow);
+        general.add(this._editorRow(_('Text depending on the state'),
+            stateLabelsSummary(entry.stateLabels), entityName,
+            group => addStateLabelRows(ctx, group, entityId)));
 
-        // --- Editors -------------------------------------------------------
-        const prefs = this;
-        const ctx = {
-            getOverrides: () => prefs._getOverrides(),
-            setOverride: (...args) => prefs._setOverride(...args),
-            get states() {
-                return prefs._states;
-            },
+        // --- Places ----------------------------------------------------------
+        const displayRow = place => {
+            const field = place === 'panel' ? 'panelDisplay' : 'menuDisplay';
+            const legacyField = place === 'panel' ? 'panelIcon' : 'menuIcon';
+            const values = ['', 'both', 'icon', 'text'];
+            const current = entry[field] ?? {show: 'both', hide: 'text'}[entry[legacyField]] ?? '';
+            const row = new Adw.ComboRow({
+                title: _('Show'),
+                model: Gtk.StringList.new([
+                    _('Default (Appearance tab)'), _('Icon and text'), _('Icon only'), _('Text only'),
+                ]),
+                selected: Math.max(0, values.indexOf(current)),
+            });
+            row.connect('notify::selected', () => {
+                this._setOverride(entityId, legacyField, '');
+                this._setOverride(entityId, field, values[row.selected] ?? '');
+            });
+            return row;
         };
-        const addGroup = build => {
-            const group = new Adw.PreferencesGroup();
-            page.add(group);
-            build(group);
+        const colorsRow = menu => {
+            const field = menu ? 'menuColors' : 'colors';
+            return this._editorRow(_('Colors'), colorsSummary(entry[field]), entityName,
+                group => addColorRows(ctx, group, entityId, field));
         };
-        addGroup(g => addStateLabelRows(ctx, g, entityId));
-        addGroup(g => addColorRows(ctx, g, entityId, place));
-        addGroup(g => addConditionRows(ctx, g, entityId));
+        const conditionsRow = menu => this._editorRow(_('Display conditions'),
+            conditionsSummary(forPlace(entry, menu ? 'menu' : 'panel')), entityName,
+            group => addConditionRows(ctx, group, entityId, {menu}));
+        const placementRow = (place, title) => {
+            const row = new Adw.SwitchRow({title, active: this._isIn(entityId, place)});
+            row.connect('notify::active', () => {
+                this._setPlacement(entityId, place, row.active);
+                refill();
+            });
+            return row;
+        };
 
-        // Names and icons of the lists may have changed.
-        window.connect('close-request', () => {
-            this._rebuildSelected();
-            return false;
+        const panel = new Adw.PreferencesGroup({title: _('Top Bar')});
+        panel.add(placementRow('panel', _('Show in the top bar')));
+        if (inPanel) {
+            panel.add(displayRow('panel'));
+            panel.add(colorsRow(false));
+            panel.add(conditionsRow(false));
+        }
+
+        const menu = new Adw.PreferencesGroup({title: _('Menu')});
+        menu.add(placementRow('menu', _('Show in the menu')));
+        if (inMenu) {
+            menu.add(displayRow('menu'));
+            if (inPanel) {
+                const sameRow = new Adw.SwitchRow({
+                    title: _('Same settings as in the top bar'),
+                    subtitle: _('Colors and display conditions'),
+                    active: !menuOwn,
+                });
+                sameRow.connect('notify::active', () => {
+                    const current = this._getOverrides()[entityId] ?? {};
+                    this._setEntry(entityId, sameRow.active
+                        ? joinMenuSettings(current) : splitMenuSettings(current));
+                    refill();
+                });
+                menu.add(sameRow);
+            }
+            if (!inPanel || menuOwn) {
+                menu.add(colorsRow(menuOwn));
+                menu.add(conditionsRow(menuOwn));
+            }
+            if (getDomain(entityId) === 'camera') {
+                const modes = ['', 'stream', 'snapshot'];
+                const cameraRow = new Adw.ComboRow({
+                    title: _('Camera'),
+                    model: Gtk.StringList.new([
+                        _('Default (Appearance tab)'), _('Live video'), _('Refreshed image'),
+                    ]),
+                    selected: Math.max(0, modes.indexOf(entry.cameraMode ?? '')),
+                });
+                cameraRow.connect('notify::selected', () =>
+                    this._setOverride(entityId, 'cameraMode', modes[cameraRow.selected] ?? ''));
+                menu.add(cameraRow);
+            }
+        }
+
+        // --- Removal ---------------------------------------------------------
+        const removal = new Adw.PreferencesGroup();
+        const removeRow = new Adw.ActionRow({
+            title: escape(_('Remove from the list')),
+            subtitle: escape(_('Hides it from the top bar and the menu. Its settings are kept.')),
+            activatable: true,
         });
-        window.present();
-        return window;
+        removeRow.add_prefix(new Gtk.Image({icon_name: 'user-trash-symbolic'}));
+        removeRow.connect('activated', () => {
+            this._removeEntity(entityId);
+            this._window.pop_subpage();
+        });
+        removal.add(removeRow);
+
+        return [general, panel, menu, removal];
     }
 
     _updateSearch() {
@@ -800,10 +991,11 @@ export default class HACompanionPreferences extends ExtensionPreferences {
                 toggle.connect('toggled', () => {
                     if (this._syncingToggles)
                         return;
-                    const list = this._settings.get_strv(key).filter(id => id !== entityId);
-                    if (toggle.active)
-                        list.push(entityId);
-                    this._settings.set_strv(key, list);
+                    this._setPlacement(entityId,
+                        key === 'panel-entities' ? 'panel' : 'menu', toggle.active);
+                    // Shown nowhere: no longer in the list.
+                    if (!this._isIn(entityId, 'panel') && !this._isIn(entityId, 'menu'))
+                        this._removeEntity(entityId);
                 });
                 row.add_suffix(toggle);
                 this._searchToggles.push({toggle, key, entityId});
