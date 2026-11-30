@@ -27,7 +27,8 @@ import {
 
 const APPEARANCE_KEYS = [
     'panel-entities', 'menu-entities', 'entity-overrides', 'show-all-entities',
-    'enable-actions', 'show-panel-icon', 'show-entity-icons', 'panel-format',
+    'enable-actions', 'show-panel-icon', 'show-entity-icons', 'show-menu-entity-icons',
+    'panel-format',
     'panel-separator', 'decimal-places', 'menu-group-by', 'show-rich-controls',
     'relay-notifications',
     'menu-show-last-changed', 'camera-refresh-interval', 'camera-width',
@@ -94,6 +95,7 @@ class EntityMenuItem extends PopupMenu.PopupBaseMenuItem {
         const entity = indicator.getEntity(this._entityId);
         const overrides = indicator.overrides;
 
+        this._icon.visible = indicator.showEntityIcon(this._entityId, 'menu');
         this._icon.gicon = getEntityIcon(this._entityId, entity, overrides);
         this._nameLabel.text = getEntityName(this._entityId, entity, overrides);
 
@@ -235,6 +237,7 @@ class CameraMenuItem extends PopupMenu.PopupBaseMenuItem {
         const indicator = this._indicator;
         const entity = indicator.getEntity(this._entityId);
         const overrides = indicator.overrides;
+        this._icon.visible = indicator.showEntityIcon(this._entityId, 'menu');
         this._icon.gicon = getEntityIcon(this._entityId, entity, overrides);
         this._nameLabel.text = getEntityName(this._entityId, entity, overrides);
         this._valueLabel.text = formatEntityState(entity, this._entityId).value;
@@ -466,6 +469,7 @@ class ControlMenuItem extends PopupMenu.PopupBaseMenuItem {
     update() {
         const entity = this._entity();
         this._icon.gicon = getEntityIcon(this._entityId, entity, this._indicator.overrides);
+        this._icon.visible = this._indicator.showEntityIcon(this._entityId, 'menu');
         this._icon.opacity = 0; // keeps the alignment with the entity above
 
         const connected = this._indicator.connected && this._indicator.actionsEnabled;
@@ -577,7 +581,7 @@ class PanelEntity extends St.BoxLayout {
         const entity = indicator.getEntity(this._entityId);
         const overrides = indicator.overrides;
 
-        this._icon.visible = indicator.showEntityIcons;
+        this._icon.visible = indicator.showEntityIcon(this._entityId, 'panel');
         this._icon.gicon = getEntityIcon(this._entityId, entity, overrides);
 
         const formatted = formatEntityState(entity, this._entityId,
@@ -671,7 +675,6 @@ class HAIndicator extends PanelMenu.Button {
             this._setStatusTimer(open);
         });
 
-        this.connect('destroy', () => this._onDestroy());
     }
 
     // --- Helpers used by the items -------------------------------------
@@ -692,8 +695,17 @@ class HAIndicator extends PanelMenu.Button {
         return this._panelFormat;
     }
 
-    get showEntityIcons() {
-        return this._showEntityIcons;
+    /**
+     * Whether the icon of an entity is shown in the top bar ('panel') or in
+     * the menu ('menu'): its own setting, else the global one.
+     */
+    showEntityIcon(entityId, place) {
+        const own = this._overrides[entityId]?.[place === 'panel' ? 'panelIcon' : 'menuIcon'];
+        if (own === 'show')
+            return true;
+        if (own === 'hide')
+            return false;
+        return place === 'panel' ? this._showEntityIcons : this._showMenuEntityIcons;
     }
 
     get showLastChanged() {
@@ -767,6 +779,7 @@ class HAIndicator extends PanelMenu.Button {
         this._decimals = s.get_int('decimal-places');
         this._panelFormat = s.get_string('panel-format');
         this._showEntityIcons = s.get_boolean('show-entity-icons');
+        this._showMenuEntityIcons = s.get_boolean('show-menu-entity-icons');
         this._showLastChanged = s.get_boolean('menu-show-last-changed');
         this._actionsEnabled = s.get_boolean('enable-actions');
         this._cameraRefreshInterval = s.get_int('camera-refresh-interval');
@@ -1336,5 +1349,7 @@ class HAIndicator extends PanelMenu.Button {
         this._clientIds = [];
         if (!this._haIconDestroyed)
             this._haIcon.destroy();
+        // PanelMenu.Button destroys the menu and the panel container.
+        super._onDestroy();
     }
 });
