@@ -6,7 +6,7 @@ controls entities from a menu.
 
 <p>
   <img src="docs/menu.png" alt="Menu of the extension" width="320">
-  <img src="docs/prefs-connection.png" alt="Preferences: connection" width="420">
+  <img src="docs/prefs-connection.png" alt="Preferences: server" width="480">
 </p>
 
 ## Features
@@ -62,10 +62,16 @@ controls entities from a menu.
   "is unknown" → no effect) choose a different effect, color and duration;
   the other values use the effect of the entity.
 - **Backup**: export the settings to a JSON file and import them, for example
-  on another computer (Appearance → Backup). The access token is not exported.
+  on another computer (Backup section of the preferences). The access token is not exported.
+- **Preferences like GNOME Settings**: a sidebar with the sections (Server,
+  Entities, Top Bar, Menu, Assist, Notifications, This Computer, Keyboard
+  Shortcuts, Backup, About) and a search that finds any setting or entity.
+  The Server section shows the state of the connection, with a dot in the
+  sidebar.
 - **One list of entities** in the preferences, reordered by drag and drop:
-  each entity is set up once, on its own page, with a "Top Bar" section and a
-  "Menu" section. By default the menu uses the colors and conditions of the
+  each entity is set up once, on its own page, with a "Top Bar" group and a
+  "Menu" group, whose colors, conditions, effects and action on click open
+  their own pages. By default the menu uses the colors and conditions of the
   top bar; it can also have its own. Each camera can use live video or
   refreshed images.
 - **Rich controls** under the entities of the menu: sliders for brightness
@@ -89,7 +95,7 @@ controls entities from a menu.
 - **Display precision**: numbers use the display precision set for the
   entity in Home Assistant (unless a number of decimal places is set in the
   preferences).
-- **Keyboard shortcuts** (Shortcuts tab): up to 10 shortcuts that work
+- **Keyboard shortcuts** (Keyboard Shortcuts section): up to 10 shortcuts that work
   anywhere in GNOME, to toggle an entity, run any Home Assistant action (for
   example `light.turn_off` on `all` to turn off everything, or a script),
   send a sentence to Assist (the answer shows as a notification) or open the
@@ -100,7 +106,7 @@ controls entities from a menu.
   GNOME desktop, are listed in the menu (with a counter in the top bar) and
   can be dismissed from the menu.
 - **Notifications with buttons**: turn on "Register this computer"
-  (Connection tab) and the computer becomes a device of Home Assistant, like
+  (This Computer section) and the computer becomes a device of Home Assistant, like
   the mobile app, with its own `notify.mobile_app_<name>` action.
   Notifications sent to it show on the desktop, with their buttons
   (`data.actions`); a button fires the `mobile_app_notification_action` event,
@@ -110,7 +116,7 @@ controls entities from a menu.
   option is on, the computer registers again.
 - **Sensors of the computer** (with the same registration): screen locked,
   user active (keyboard or mouse in the last 5 minutes, screen unlocked),
-  suspended, battery level and state. For automations like "I leave my desk →
+  suspended, battery level and state, each one can be turned off. For automations like "I leave my desk →
   turn off the office". The extension keeps running on the lock screen to
   report it, with its indicator hidden there. Suspend waits (a few seconds at
   most) for "suspended" to reach Home Assistant. A sensor that Home Assistant
@@ -145,19 +151,19 @@ controls entities from a menu.
 </p>
 
 <p>
-  <img src="docs/prefs-entities.png" alt="Preferences: entities" width="380">
-  <img src="docs/prefs-appearance.png" alt="Preferences: appearance" width="380">
+  <img src="docs/prefs-entities.png" alt="Preferences: entities" width="480">
+  <img src="docs/prefs-effects.png" alt="Preferences: effects of an entity" width="480">
 </p>
 
 <p>
-  <img src="docs/prefs-shortcuts.png" alt="Preferences: keyboard shortcuts" width="420">
+  <img src="docs/prefs-shortcuts.png" alt="Preferences: keyboard shortcuts" width="480">
 </p>
 
 ### Example: camera shown on detection
 
-1. In the **Entities** tab, add the camera to the menu (and to the top bar if
+1. In the **Entities** section, add the camera to the menu (and to the top bar if
    you want it to appear there).
-2. Click its row in the Entities tab to open its page, open "Display
+2. Click its row in the list to open its page, open "Display
    conditions", click **+** and enter `binary_sensor.entrance_motion` **is**
    `on`.
 3. Turn on "Notify when it appears" and, if you want the image to show by
@@ -165,7 +171,7 @@ controls entities from a menu.
 
 <p>
   <img src="docs/camera.png" alt="Camera shown after a detection" width="320">
-  <img src="docs/prefs-conditions.png" alt="Display conditions" width="420">
+  <img src="docs/prefs-entity.png" alt="Page of an entity" width="480">
 </p>
 
 ### Example: notification with buttons
@@ -212,12 +218,12 @@ gnome-extensions enable ha-companion@rmonteil.github.io
    **long-lived access token**.
 2. Open the preferences of the extension (Extensions app, or
    `gnome-extensions prefs ha-companion@rmonteil.github.io`).
-3. **Connection** tab: enter the internal URL (for example
+3. **Server** section: enter the internal URL (for example
    `http://192.168.1.10:8123`), the external URL (for example
    `https://home.example.org`) and the token, then click **Test**.
-4. Add your home Wi-Fi networks (the "Add as a home network" button adds the
-   current one).
-5. **Entities** tab: click **Add Entities**, search your entities and add
+4. Open "Home networks" and add your home Wi-Fi networks (the "Add as home
+   network" button adds the current one).
+5. **Entities** section: click **Add Entities**, search your entities and add
    them to the top bar or the menu with the **Top bar** and **Menu** buttons.
    Then click an entity of the list to set it up.
 
@@ -254,7 +260,8 @@ and translated in `po/`.
 | `extension.js` | Entry point: settings, URL choice, life cycle |
 | `indicator.js` | Top bar indicator and menu |
 | `notifier.js` | Desktop notifications |
-| `prefs.js` | Preferences window (libadwaita) |
+| `prefs.js` | Preferences window (libadwaita): the sections and their pages |
+| `prefsLayout.js` | Sidebar, search and navigation of the preferences window |
 | `prefsShortcuts.js` | Keyboard shortcuts page of the preferences |
 | `prefsEditors.js` | Editors of the preferences: conditions, colors, texts |
 | `prefsCompletion.js` | Suggestions of the text fields of the preferences |

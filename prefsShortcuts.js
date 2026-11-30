@@ -114,7 +114,7 @@ export function captureShortcut(parent, done) {
 
 export class ShortcutsPage {
     /**
-     * @param {object} prefs - settings, window, states, getOverrides(), pushPage()
+     * @param {object} prefs - settings, window, states, getOverrides(), pushPage(), popPage()
      */
     constructor(prefs) {
         this._prefs = prefs;
@@ -333,7 +333,7 @@ export class ShortcutsPage {
         removeButton.connect('clicked', () => {
             this._settings.set_strv(slotKey(slot), []);
             this._setAction(slot, null);
-            this._prefs.window.pop_subpage();
+            this._prefs.popPage();
         });
         navPage.connect('hidden', () => this._rebuild());
         if (capture)

@@ -747,7 +747,7 @@ class ControlMenuItem extends PopupMenu.PopupBaseMenuItem {
 function assistHint(code) {
     switch (code) {
     case AssistErrorCode.NO_VALID_TARGETS:
-        return _('Home Assistant understood the sentence but found no matching device. Check that the device is exposed to Assist and that its name and area are right. Without a room in the sentence, the area of this computer is used: register it (Connection tab) and give it an area in Home Assistant.');
+        return _('Home Assistant understood the sentence but found no matching device. Check that the device is exposed to Assist and that its name and area are right. Without a room in the sentence, the area of this computer is used: register it (This Computer section of the preferences) and give it an area in Home Assistant.');
     case AssistErrorCode.NO_INTENT_MATCH:
         return _('The sentence was not recognized. Check the language of the assistant in Home Assistant (Settings, Voice assistants), or try a sentence such as “turn on the kitchen light”.');
     default:
