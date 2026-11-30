@@ -29,15 +29,29 @@ controls entities from a menu.
 - **Actions**: turn lights, switches, fans and automations on or off; lock or
   unlock; open or close covers; run scenes and scripts; press buttons.
   Clicking a sensor opens its history in Home Assistant.
-- **Conditional display**: an entity of the top bar or of the menu can be
-  shown only while other entities are in a given state ("is", "is not",
-  "is above", "is below", several values separated by commas). Conditions
-  combine with AND / OR, in nested groups: for example "motion detected AND
-  (night OR brightness below 10)". For example: the entrance camera only
-  while motion is detected. When the entity appears, the extension can send
-  a GNOME notification and open the menu. The entity stays shown as long as
-  the conditions are met, or for a set time (in seconds) from when they
-  become met.
+- **Rules**: per entity, an ordered list of "When <conditions> → then
+  <actions>". Conditions are on the entity or on any other one ("is", "is
+  not", "is above", "is below", several values separated by commas, or
+  "changes"), combined with AND / OR in nested groups: for example "motion
+  detected AND (night OR brightness below 10)". Actions: show the entity
+  (as long as the rule is met, or for a set time), play an effect, change
+  the color of the icon and of the text, replace the text ("Hot
+  ({value})"), open the card of the entity, send a GNOME notification. Each
+  rule applies to the top bar, the menu or both, and the highest rule met
+  wins. An entity can be visible always, or only when a rule shows it (for
+  example the entrance camera only while motion is detected).
+- **Card**: a small window under the entity in the top bar, made of blocks:
+  camera, graph of the history (numbers, or on/off states as steps), other
+  entities with their controls, state and attributes. It opens with a
+  click ("Open its card") or with a rule, for a set time; by default it
+  shows the camera of a camera, the graph of a sensor, or the entity itself.
+- **Effects**: an animated background behind an entity of the top bar
+  (static, heartbeat, breathing, blink, comet, marching ants, hue shift),
+  with its color and its duration, or until the menu is opened, played by a
+  rule. Four presets: Alert, Motion, Info and Subtle. The **Try** button of
+  a rule plays its effect and opens its card right away.
+- Settings of older versions (display conditions, colors, texts depending
+  on the state, effects) are converted to rules automatically.
 - **Cameras and images**: the `camera.*` entities of the menu show live video
   (MJPEG stream of Home Assistant, up to 15 images per second) while the menu
   is open, or optionally an image refreshed every 2 seconds (adjustable). A
@@ -45,22 +59,10 @@ controls entities from a menu.
   `image.*` entities (for example the last snapshot of a detection, from
   Frigate, Reolink…) show their image.
 - **Action on click**, set separately for the top bar and the menu: open
-  the menu (default in the top bar), toggle the entity, show its history,
-  open a page of Home Assistant (`/lovelace/energy`) or a URL, run any action
+  the menu (default in the top bar), toggle the entity, open its card, show
+  its history, open a page of Home Assistant (`/lovelace/energy`) or a URL, run any action
   (for example `input_number.set_value` with `{"value": 20}`) on this entity,
   another one or none, or do nothing.
-- **Text depending on the state**: per entity, replace the state shown (for
-  example "on" → "Enabled", or "Hot ({value})" above 25).
-- **Colors**: color of the icon and of the text per entity, with rules
-  depending on the state (for example orange above 25 °C).
-- **Effects when the value changes**: per entity of the top bar, an animated
-  background behind the entity when its value changes (static, heartbeat,
-  breathing, blink, comet, marching ants, hue shift), with its color and its
-  duration, or until the menu is opened. The **Try** button plays it right
-  away. Four presets: Alert, Motion, Info and Subtle. **Effects by value**:
-  rules on the new value ("is above 25" → red blink, "is below 15" → blue,
-  "is unknown" → no effect) choose a different effect, color and duration;
-  the other values use the effect of the entity.
 - **Backup**: export the settings to a JSON file and import them, for example
   on another computer (Backup section of the preferences). The access token is not exported.
 - **Preferences like GNOME Settings**: a sidebar with the sections (Server,
@@ -69,11 +71,9 @@ controls entities from a menu.
   The Server section shows the state of the connection, with a dot in the
   sidebar.
 - **One list of entities** in the preferences, reordered by drag and drop:
-  each entity is set up once, on its own page, with a "Top Bar" group and a
-  "Menu" group, whose colors, conditions, effects and action on click open
-  their own pages. By default the menu uses the colors and conditions of the
-  top bar; it can also have its own. Each camera can use live video or
-  refreshed images.
+  each entity is set up once, on its own page: appearance (where it is
+  shown, name, icon, display, visibility), rules, card and action on click.
+  Each camera can use live video or refreshed images.
 - **Rich controls** under the entities of the menu: sliders for brightness
   (lights), volume (media players), position (covers), speed (fans) and value
   (`input_number`, `number`), − / + buttons for the target temperature of
@@ -152,7 +152,7 @@ controls entities from a menu.
 
 <p>
   <img src="docs/prefs-entities.png" alt="Preferences: entities" width="480">
-  <img src="docs/prefs-effects.png" alt="Preferences: effects of an entity" width="480">
+  <img src="docs/prefs-rule.png" alt="Preferences: a rule of an entity" width="480">
 </p>
 
 <p>
@@ -161,17 +161,19 @@ controls entities from a menu.
 
 ### Example: camera shown on detection
 
-1. In the **Entities** section, add the camera to the menu (and to the top bar if
-   you want it to appear there).
-2. Click its row in the list to open its page, open "Display
-   conditions", click **+** and enter `binary_sensor.entrance_motion` **is**
-   `on`.
-3. Turn on "Notify when it appears" and, if you want the image to show by
-   itself, "Open the menu when it appears".
+1. In the **Entities** section, add the motion sensor
+   (`binary_sensor.entrance_motion`) to the top bar, and open its page.
+2. Set **Visible** to "When a rule shows it".
+3. Add a rule: "When its state is `on`", then turn on "Show the entity",
+   "Effect in the top bar" (for example the Motion preset), "Open the card"
+   (30 seconds) and "Notification".
+4. Open **Card** and add a "Camera" block with the entrance camera, and an
+   "Entities" block with the entrance light.
 
 <p>
-  <img src="docs/camera.png" alt="Camera shown after a detection" width="320">
+  <img src="docs/card.png" alt="Card opened by a rule after a detection" width="320">
   <img src="docs/prefs-entity.png" alt="Page of an entity" width="480">
+  <img src="docs/prefs-card.png" alt="Card of an entity in the preferences" width="480">
 </p>
 
 ### Example: notification with buttons
@@ -263,7 +265,8 @@ and translated in `po/`.
 | `prefs.js` | Preferences window (libadwaita): the sections and their pages |
 | `prefsLayout.js` | Sidebar, search and navigation of the preferences window |
 | `prefsShortcuts.js` | Keyboard shortcuts page of the preferences |
-| `prefsEditors.js` | Editors of the preferences: conditions, colors, texts |
+| `prefsEditors.js` | Editors of the preferences: conditions, colors, actions on click |
+| `prefsRules.js` | Rules and card of an entity in the preferences |
 | `prefsCompletion.js` | Suggestions of the text fields of the preferences |
 | `iconPicker.js` | Icon picker of the preferences |
 | `lib/haClient.js` | Home Assistant WebSocket client (Soup 3) |
@@ -272,7 +275,9 @@ and translated in `po/`.
 | `lib/entities.js` | Names, translated states, icons, actions |
 | `lib/clickActions.js` | Actions on click of the entities |
 | `lib/completion.js` | Matching and items of the suggestions |
-| `lib/conditions.js` | Display conditions |
+| `lib/conditions.js` | Conditions of the rules |
+| `lib/rules.js` | Rules of the entities, and conversion of older settings |
+| `lib/card.js` | Card of an entity: its blocks |
 | `lib/assist.js` | Assist conversations |
 | `lib/configFile.js` | Export and import of the settings |
 | `lib/effects.js` | Background effects of the top bar |
