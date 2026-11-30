@@ -176,6 +176,11 @@
       <summary>Camera image width</summary>
       <description>Width of the camera images in the menu, in pixels.</description>
     </key>
+    <key name="menu-history-hours" type="i">
+      <range min="0" max="168"/>
+      <default>24</default>
+      <summary>Hours of history drawn next to the numeric sensors of the menu, 0 to hide</summary>
+    </key>
     <key name="menu-show-last-changed" type="b">
       <default>false</default>
       <summary>Show when each entity last changed</summary>

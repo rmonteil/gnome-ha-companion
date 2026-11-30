@@ -172,6 +172,24 @@ export class FakeHomeAssistant {
             ok(null);
             break;
         }
+        case 'history/history_during_period': {
+            // A smooth curve over the period for the numeric entities.
+            const start = Date.parse(m.start_time) / 1000;
+            const end = Date.now() / 1000;
+            const result = {};
+            for (const id of m.entity_ids ?? []) {
+                const base = Number(this.states[id]?.s);
+                if (!Number.isFinite(base))
+                    continue;
+                result[id] = Array.from({length: 48}, (_x, i) => ({
+                    s: (base + 3 * Math.sin(i / 5) + (i % 7) / 10).toFixed(1),
+                    lu: start + (end - start) * i / 48,
+                }));
+            }
+            this.historyRequests = (this.historyRequests ?? 0) + 1;
+            ok(result);
+            break;
+        }
         case 'call_service': {
             this.calls.push(m);
             const ids = [].concat(m.target?.entity_id ?? []);
