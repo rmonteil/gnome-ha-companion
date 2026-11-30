@@ -3,156 +3,156 @@ msgid ""
 msgstr ""
 "Project-Id-Version: ha-companion\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-30 20:59+0100\n"
+"POT-Creation-Date: 2026-11-30 21:00+0100\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n > 1);\n"
 
-#: indicator.js:150
+#: indicator.js:153
 msgid "Remove from the menu"
 msgstr "Retirer du menu"
 
-#: indicator.js:151
+#: indicator.js:154
 msgid "Add to the menu"
 msgstr "Ajouter au menu"
 
-#: indicator.js:236
+#: indicator.js:239
 msgid "Loading the camera image…"
 msgstr "Chargement de l’image de la caméra…"
 
-#: indicator.js:341
+#: indicator.js:345
 #, javascript-format
 msgid "Camera image unavailable: %s"
 msgstr "Image de la caméra indisponible : %s"
 
-#: indicator.js:392
+#: indicator.js:396
 msgid "Decrease"
 msgstr "Diminuer"
 
-#: indicator.js:398
+#: indicator.js:402
 msgid "Increase"
 msgstr "Augmenter"
 
-#: indicator.js:530
+#: indicator.js:534
 #, javascript-format
 msgid "Target: %s"
 msgstr "Consigne : %s"
 
-#: indicator.js:819
+#: indicator.js:823
 #, javascript-format
 msgid "Could not run the action on %s"
 msgstr "Impossible d’exécuter l’action sur %s"
 
-#: indicator.js:875
+#: indicator.js:879
 msgid "All entities"
 msgstr "Toutes les entités"
 
-#: indicator.js:882
+#: indicator.js:886
 msgid "Open Home Assistant"
 msgstr "Ouvrir Home Assistant"
 
-#: indicator.js:884
+#: indicator.js:888
 msgid "Reconnect"
 msgstr "Se reconnecter"
 
-#: indicator.js:886
+#: indicator.js:890
 msgid "Settings"
 msgstr "Paramètres"
 
-#: indicator.js:945
+#: indicator.js:949
 msgid "Choose entities to show…"
 msgstr "Choisir les entités à afficher…"
 
-#: indicator.js:972
+#: indicator.js:976
 msgid "Other"
 msgstr "Autres"
 
-#: indicator.js:1022
+#: indicator.js:1026
 msgid "No entities"
 msgstr "Aucune entité"
 
-#: indicator.js:1022
+#: indicator.js:1026
 msgid "Not connected"
 msgstr "Non connecté"
 
-#: indicator.js:1077
+#: indicator.js:1081
 msgid "Loading…"
 msgstr "Chargement…"
 
-#: indicator.js:1202
+#: indicator.js:1206
 #, javascript-format
 msgid "Notifications (%d)"
 msgstr "Notifications (%d)"
 
-#: indicator.js:1230
+#: indicator.js:1234
 msgid "Dismiss"
 msgstr "Ignorer"
 
-#: indicator.js:1240
+#: indicator.js:1244
 msgid "Dismiss all notifications"
 msgstr "Ignorer toutes les notifications"
 
-#: indicator.js:1278 prefs.js:356
+#: indicator.js:1282 prefs.js:356
 #, javascript-format
 msgid "%s: %s"
 msgstr "%s : %s"
 
-#: indicator.js:1321
+#: indicator.js:1328
 #, javascript-format
 msgid "Connected to %s"
 msgstr "Connecté à %s"
 
-#: indicator.js:1326
+#: indicator.js:1333
 msgid "Connecting…"
 msgstr "Connexion…"
 
-#: indicator.js:1330
+#: indicator.js:1337
 msgid "Authentication failed, check the access token"
 msgstr "Échec de l’authentification, vérifiez le jeton d’accès"
 
-#: indicator.js:1334
+#: indicator.js:1341
 msgid "Invalid Home Assistant URL"
 msgstr "URL Home Assistant invalide"
 
-#: indicator.js:1338
+#: indicator.js:1345
 msgid "Not configured"
 msgstr "Non configuré"
 
-#: indicator.js:1342
+#: indicator.js:1349
 msgid "Connection lost, retrying…"
 msgstr "Connexion perdue, nouvelle tentative…"
 
-#: indicator.js:1346 lib/entities.js:137
+#: indicator.js:1353 lib/entities.js:138
 msgid "Disconnected"
 msgstr "Déconnecté"
 
-#: indicator.js:1352
+#: indicator.js:1359
 msgid "Set the URL and the access token in the settings"
 msgstr "Renseignez l’URL et le jeton d’accès dans les paramètres"
 
-#: indicator.js:1355
+#: indicator.js:1362
 msgid "Home network · internal URL"
 msgstr "Réseau du domicile · URL interne"
 
-#: indicator.js:1356 prefs.js:317
+#: indicator.js:1363 prefs.js:317
 msgid "Internal URL"
 msgstr "URL interne"
 
-#: indicator.js:1359
+#: indicator.js:1366
 msgid "Home network · external URL"
 msgstr "Réseau du domicile · URL externe"
 
-#: indicator.js:1360
+#: indicator.js:1367
 msgid "Away from home · external URL"
 msgstr "Hors du domicile · URL externe"
 
-#: indicator.js:1362 prefs.js:321 prefs.js:535
+#: indicator.js:1369 prefs.js:321 prefs.js:535
 msgid "No URL configured"
 msgstr "Aucune URL configurée"
 
-#: indicator.js:1369
+#: indicator.js:1376
 #, javascript-format
 msgid "Retrying in %d s"
 msgstr "Nouvelle tentative dans %d s"
@@ -298,7 +298,8 @@ msgstr "Délai maximal entre deux tentatives de reconnexion"
 msgid "In seconds"
 msgstr "En secondes"
 
-#: prefs.js:284 prefs.js:629 prefsEditors.js:297 prefsEditors.js:486
+#: prefs.js:284 prefs.js:630 prefsEditors.js:295 prefsEditors.js:481
+#: prefsEditors.js:572
 msgid "Remove"
 msgstr "Retirer"
 
@@ -372,7 +373,7 @@ msgstr "pas de réponse"
 msgid "Entities"
 msgstr "Entités"
 
-#: prefs.js:398 prefs.js:789
+#: prefs.js:398 prefs.js:834
 msgid "Top Bar"
 msgstr "Barre supérieure"
 
@@ -380,7 +381,7 @@ msgstr "Barre supérieure"
 msgid "Entities shown next to the icon in the top bar"
 msgstr "Entités affichées à côté de l’icône dans la barre supérieure"
 
-#: prefs.js:406 prefs.js:747 prefs.js:844
+#: prefs.js:406 prefs.js:792 prefs.js:889
 msgid "Menu"
 msgstr "Menu"
 
@@ -479,135 +480,153 @@ msgstr "Aucune entité pour l’instant"
 msgid "Click “Add Entities” to choose some"
 msgstr "Cliquez sur « Ajouter des entités » pour en choisir"
 
-#: prefs.js:625
+#: prefs.js:622
+msgid "Settings of the entity"
+msgstr "Réglages de l’entité"
+
+#: prefs.js:626
 msgid "Move up"
 msgstr "Monter"
 
-#: prefs.js:627
+#: prefs.js:628
 msgid "Move down"
 msgstr "Descendre"
 
-#: prefs.js:639
+#: prefs.js:656 prefs.js:679
+#, javascript-format
+msgid "%s in the top bar"
+msgstr "%s dans la barre"
+
+#: prefs.js:656 prefs.js:679
+#, javascript-format
+msgid "%s in the menu"
+msgstr "%s dans le menu"
+
+#: prefs.js:667
+msgid "General"
+msgstr "Général"
+
+#: prefs.js:673
 msgid "Custom name"
 msgstr "Nom personnalisé"
 
-#: prefs.js:650
+#: prefs.js:685
 msgid "Custom icon (mdi:name, icon name or image path)"
 msgstr "Icône personnalisée (mdi:nom, nom d’icône ou chemin d’image)"
 
-#: prefs.js:660
+#: prefs.js:697
 msgid "Default icon"
 msgstr "Icône par défaut"
 
-#: prefs.js:662 iconPicker.js:56
+#: prefs.js:699 iconPicker.js:56
 msgid "Choose an icon"
 msgstr "Choisir une icône"
 
-#: prefs.js:675 prefs.js:746
+#: prefs.js:709 prefs.js:791
 msgid "Show in the top bar"
 msgstr "Afficher dans la barre supérieure"
 
-#: prefs.js:675 prefs.js:747
+#: prefs.js:709 prefs.js:792
 msgid "Show in the menu"
 msgstr "Afficher dans le menu"
 
-#: prefs.js:677
+#: prefs.js:711
 msgid "Default (Appearance tab)"
 msgstr "Par défaut (onglet Apparence)"
 
-#: prefs.js:677
+#: prefs.js:711
 msgid "Icon and text"
 msgstr "Icône et texte"
 
-#: prefs.js:677
+#: prefs.js:711
 msgid "Icon only"
 msgstr "Icône seule"
 
-#: prefs.js:677
+#: prefs.js:711
 msgid "Text only"
 msgstr "Texte seul"
 
-#: prefs.js:711
+#: prefs.js:756
 msgid ""
 "No entities loaded yet. Check the connection, then press the reload button."
 msgstr ""
 "Aucune entité chargée. Vérifiez la connexion, puis appuyez sur le bouton de "
 "rechargement."
 
-#: prefs.js:712
+#: prefs.js:757
 msgid "Configure the connection first, then press the reload button."
 msgstr ""
 "Configurez d’abord la connexion, puis appuyez sur le bouton de rechargement."
 
-#: prefs.js:730
+#: prefs.js:775
 #, javascript-format
 msgid "%d entities match, showing the first %d. Refine the search."
 msgstr ""
 "%d entités correspondent, affichage des %d premières. Affinez la recherche."
 
-#: prefs.js:731
+#: prefs.js:776
 #, javascript-format
 msgid "%d entities"
 msgstr "%d entités"
 
-#: prefs.js:746
+#: prefs.js:791
 msgid "Top bar"
 msgstr "Barre"
 
-#: prefs.js:784
+#: prefs.js:829
 msgid "Appearance"
 msgstr "Apparence"
 
-#: prefs.js:793
+#: prefs.js:838
 msgid "Position"
 msgstr "Position"
 
-#: prefs.js:794
+#: prefs.js:839
 msgid "Left"
 msgstr "Gauche"
 
-#: prefs.js:794
+#: prefs.js:839
 msgid "Center"
 msgstr "Centre"
 
-#: prefs.js:794
+#: prefs.js:839
 msgid "Right"
 msgstr "Droite"
 
-#: prefs.js:800
+#: prefs.js:845
 msgid "Order"
 msgstr "Ordre"
 
-#: prefs.js:801
+#: prefs.js:846
 msgid "Place among the visible indicators of the area, 0 is the first one"
 msgstr "Place parmi les indicateurs visibles de la zone, 0 pour le premier"
 
-#: prefs.js:808
+#: prefs.js:853
 msgid "Show the Home Assistant icon"
 msgstr "Afficher l’icône Home Assistant"
 
-#: prefs.js:809
+#: prefs.js:854
 msgid "Always shown when no entity is selected for the top bar"
 msgstr ""
 "Toujours affichée si aucune entité n’est choisie pour la barre supérieure"
 
-#: prefs.js:815 prefs.js:855
+#: prefs.js:860 prefs.js:900
 msgid "Show entity icons"
 msgstr "Afficher les icônes des entités"
 
-#: prefs.js:816 prefs.js:856
+#: prefs.js:861 prefs.js:901
 msgid "Can be changed for each entity in the Entities tab"
 msgstr "Réglable pour chaque entité dans l’onglet Entités"
 
-#: prefs.js:821
+#: prefs.js:866
 msgid "Text format"
 msgstr "Format du texte"
 
-#: prefs.js:826
+#: prefs.js:871
 msgid "Available placeholders"
 msgstr "Variables disponibles"
 
-#: prefs.js:827
+#: prefs.js:872
 msgid ""
 "{value}: state with its unit, {state}: state only, {unit}: unit, {name}: "
 "entity name. Example: {name} {value}"
@@ -615,88 +634,88 @@ msgstr ""
 "{value} : état avec son unité, {state} : état seul, {unit} : unité, {name} : "
 "nom de l’entité. Exemple : {name} {value}"
 
-#: prefs.js:832
+#: prefs.js:877
 msgid "Separator between entities"
 msgstr "Séparateur entre les entités"
 
-#: prefs.js:837
+#: prefs.js:882
 msgid "Decimal places"
 msgstr "Nombre de décimales"
 
-#: prefs.js:838
+#: prefs.js:883
 msgid "-1 keeps the value sent by Home Assistant"
 msgstr "-1 conserve la valeur envoyée par Home Assistant"
 
-#: prefs.js:848
+#: prefs.js:893
 msgid "Group entities"
 msgstr "Regrouper les entités"
 
-#: prefs.js:849
+#: prefs.js:894
 msgid "No grouping"
 msgstr "Aucun regroupement"
 
-#: prefs.js:849
+#: prefs.js:894
 msgid "By domain"
 msgstr "Par domaine"
 
-#: prefs.js:849
+#: prefs.js:894
 msgid "By area (room)"
 msgstr "Par pièce (zone)"
 
-#: prefs.js:862
+#: prefs.js:907
 msgid "Show when entities last changed"
 msgstr "Afficher le dernier changement des entités"
 
-#: prefs.js:868
+#: prefs.js:913
 msgid "Camera refresh interval"
 msgstr "Rafraîchissement des caméras"
 
-#: prefs.js:869
+#: prefs.js:914
 msgid "Seconds between two images while the menu is open"
 msgstr "Secondes entre deux images quand le menu est ouvert"
 
-#: prefs.js:876
+#: prefs.js:921
 msgid "Camera image width"
 msgstr "Largeur de l’image des caméras"
 
-#: prefs.js:877
+#: prefs.js:922
 msgid "In pixels"
 msgstr "En pixels"
 
-#: prefs.js:884
+#: prefs.js:929
 msgid "About"
 msgstr "À propos"
 
-#: prefs.js:888
+#: prefs.js:933
 #, javascript-format
 msgid "Version %s"
 msgstr "Version %s"
 
-#: prefs.js:891
+#: prefs.js:936
 msgid "Website"
 msgstr "Site web"
 
-#: prefsEditors.js:23
+#: prefsEditors.js:22
 msgid "is"
 msgstr "est"
 
-#: prefsEditors.js:23
+#: prefsEditors.js:22
 msgid "is not"
 msgstr "n’est pas"
 
-#: prefsEditors.js:23
+#: prefsEditors.js:22
 msgid "is above"
 msgstr "est supérieur à"
 
-#: prefsEditors.js:23
+#: prefsEditors.js:22
 msgid "is below"
 msgstr "est inférieur à"
 
-#: prefsEditors.js:127
+#: prefsEditors.js:125
 msgid "Display conditions"
 msgstr "Conditions d’affichage"
 
-#: prefsEditors.js:128
+#: prefsEditors.js:126
 msgid ""
 "Show this entity only while other entities are in a given state, e.g. a "
 "camera while motion is detected"
@@ -704,115 +723,148 @@ msgstr ""
 "N’afficher cette entité que lorsque d’autres entités sont dans un état "
 "donné, par exemple une caméra quand un mouvement est détecté"
 
-#: prefsEditors.js:137
+#: prefsEditors.js:135
 msgid "Notify when it appears"
 msgstr "Envoyer une notification quand elle apparaît"
 
-#: prefsEditors.js:145
+#: prefsEditors.js:143
 msgid "Open the menu when it appears"
 msgstr "Ouvrir le menu quand elle apparaît"
 
-#: prefsEditors.js:146
+#: prefsEditors.js:144
 msgid "Only for entities shown in the menu"
 msgstr "Uniquement pour les entités affichées dans le menu"
 
-#: prefsEditors.js:191 prefsEditors.js:199
+#: prefsEditors.js:189 prefsEditors.js:197
 msgid "Add a condition"
 msgstr "Ajouter une condition"
 
-#: prefsEditors.js:193 prefsEditors.js:197
+#: prefsEditors.js:191 prefsEditors.js:195
 msgid "Add a group of conditions"
 msgstr "Ajouter un groupe de conditions"
 
-#: prefsEditors.js:202
+#: prefsEditors.js:200
 msgid "all of"
 msgstr "toutes les"
 
-#: prefsEditors.js:202
+#: prefsEditors.js:200
 msgid "any of"
 msgstr "au moins une des"
 
-#: prefsEditors.js:215
+#: prefsEditors.js:213
 msgid "Group: when"
 msgstr "Groupe : si"
 
-#: prefsEditors.js:215
+#: prefsEditors.js:213
 msgid "Show when"
 msgstr "Afficher si"
 
-#: prefsEditors.js:220
+#: prefsEditors.js:218
 msgid "the following conditions are met"
 msgstr "conditions suivantes"
 
-#: prefsEditors.js:227
+#: prefsEditors.js:225
 msgid "Remove the group"
 msgstr "Supprimer le groupe"
 
-#: prefsEditors.js:249
+#: prefsEditors.js:247
 msgid "Entity id"
 msgstr "Identifiant de l’entité"
 
-#: prefsEditors.js:257 prefsEditors.js:470
+#: prefsEditors.js:255 prefsEditors.js:465 prefsEditors.js:552
 msgid "State to compare with. Several values can be separated by commas."
 msgstr ""
 "État à comparer. Plusieurs valeurs peuvent être séparées par des virgules."
 
-#: prefsEditors.js:272
+#: prefsEditors.js:270
 #, javascript-format
 msgid "%s, currently: %s"
 msgstr "%s, actuellement : %s"
 
-#: prefsEditors.js:274
+#: prefsEditors.js:272
 msgid "Unknown entity"
 msgstr "Entité inconnue"
 
-#: prefsEditors.js:293
+#: prefsEditors.js:291
 msgid "If"
 msgstr "Si"
 
-#: prefsEditors.js:341
+#: prefsEditors.js:339
 msgid "Unchecked: color of the theme"
 msgstr "Décoché : couleur du thème"
 
-#: prefsEditors.js:371 prefsEditors.js:428
+#: prefsEditors.js:368 prefsEditors.js:423
 msgid "Colors"
 msgstr "Couleurs"
 
-#: prefsEditors.js:372
+#: prefsEditors.js:369
 msgid "Color of the icon and of the text, possibly depending on the state"
 msgstr "Couleur de l’icône et du texte, éventuellement selon l’état"
 
-#: prefsEditors.js:377
+#: prefsEditors.js:372
 msgid "Same colors in the top bar and in the menu"
 msgstr "Mêmes couleurs dans la barre et dans le menu"
 
-#: prefsEditors.js:429
+#: prefsEditors.js:424
 msgid "Colors in the top bar"
 msgstr "Couleurs dans la barre"
 
-#: prefsEditors.js:429
+#: prefsEditors.js:424
 msgid "Colors in the menu"
 msgstr "Couleurs dans le menu"
 
-#: prefsEditors.js:433 prefsEditors.js:478
+#: prefsEditors.js:428 prefsEditors.js:473
 msgid "Icon"
 msgstr "Icône"
 
-#: prefsEditors.js:437 prefsEditors.js:482
+#: prefsEditors.js:432 prefsEditors.js:477
 msgid "Text"
 msgstr "Texte"
 
-#: prefsEditors.js:445
+#: prefsEditors.js:440
 msgid "Depending on the state (first rule met)"
 msgstr "Selon l’état (la première règle remplie s’applique)"
 
-#: prefsEditors.js:450
+#: prefsEditors.js:445
 msgid "Add a rule"
 msgstr "Ajouter une règle"
 
-#: prefsEditors.js:459
+#: prefsEditors.js:454 prefsEditors.js:542
 msgid "If the state"
 msgstr "Si l’état"
+
+#: prefsEditors.js:517
+msgid "Text depending on the state"
+msgstr "Texte selon l’état"
+
+#: prefsEditors.js:518
+msgid ""
+"Replaces the state shown in the top bar and the menu. The first rule met "
+"applies. The text can use {value}, {state} and {unit}."
+msgstr ""
+"Remplace l’état affiché dans la barre et le menu. La première règle remplie "
+"s’applique. Le texte peut contenir {value}, {state} et {unit}."
+
+#: prefsEditors.js:560
+msgid "Enabled"
+msgstr "Activé"
+
+#: prefsEditors.js:562
+msgid "Text to show"
+msgstr "Texte à afficher"
+
+#: prefsEditors.js:582
+#, javascript-format
+msgid "No custom text. Current state: %s"
+msgstr "Aucun texte personnalisé. État actuel : %s"
+
+#: prefsEditors.js:583
+msgid "No custom text"
+msgstr "Aucun texte personnalisé"
+
+#: prefsEditors.js:591
+msgid "Add a text"
+msgstr "Ajouter un texte"
 
 #: iconPicker.js:70
 msgid "Image file…"
@@ -822,7 +874,7 @@ msgstr "Fichier image…"
 msgid "Use an image file as icon"
 msgstr "Utiliser un fichier image comme icône"
 
-#: iconPicker.js:74 lib/entities.js:70
+#: iconPicker.js:74 lib/entities.js:71
 msgid "Images"
 msgstr "Images"
 
@@ -853,459 +905,459 @@ msgstr ""
 "Les noms d’icônes sont en anglais. Essayez l’autre jeu d’icônes, ou utilisez "
 "un fichier image."
 
-#: lib/entities.js:58
+#: lib/entities.js:59
 msgid "Alarm panels"
 msgstr "Alarmes"
 
-#: lib/entities.js:59
+#: lib/entities.js:60
 msgid "Automations"
 msgstr "Automatisations"
 
-#: lib/entities.js:60
+#: lib/entities.js:61
 msgid "Binary sensors"
 msgstr "Capteurs binaires"
 
-#: lib/entities.js:61
+#: lib/entities.js:62
 msgid "Buttons"
 msgstr "Boutons"
 
-#: lib/entities.js:62
+#: lib/entities.js:63
 msgid "Calendars"
 msgstr "Calendriers"
 
-#: lib/entities.js:63
+#: lib/entities.js:64
 msgid "Cameras"
 msgstr "Caméras"
 
-#: lib/entities.js:64
+#: lib/entities.js:65
 msgid "Climate"
 msgstr "Climatisation"
 
-#: lib/entities.js:65
+#: lib/entities.js:66
 msgid "Covers"
 msgstr "Volets"
 
-#: lib/entities.js:66
+#: lib/entities.js:67
 msgid "Device trackers"
 msgstr "Suivi d’appareils"
 
-#: lib/entities.js:67
+#: lib/entities.js:68
 msgid "Events"
 msgstr "Événements"
 
-#: lib/entities.js:68
+#: lib/entities.js:69
 msgid "Fans"
 msgstr "Ventilateurs"
 
-#: lib/entities.js:69
+#: lib/entities.js:70
 msgid "Humidifiers"
 msgstr "Humidificateurs"
 
-#: lib/entities.js:71
+#: lib/entities.js:72
 msgid "Input booleans"
 msgstr "Booléens"
 
-#: lib/entities.js:72
+#: lib/entities.js:73
 msgid "Input buttons"
 msgstr "Boutons d’entrée"
 
-#: lib/entities.js:73
+#: lib/entities.js:74
 msgid "Input date/time"
 msgstr "Dates et heures"
 
-#: lib/entities.js:74
+#: lib/entities.js:75
 msgid "Input numbers"
 msgstr "Nombres"
 
-#: lib/entities.js:75
+#: lib/entities.js:76
 msgid "Input selects"
 msgstr "Listes de choix"
 
-#: lib/entities.js:76
+#: lib/entities.js:77
 msgid "Input texts"
 msgstr "Textes"
 
-#: lib/entities.js:77
+#: lib/entities.js:78
 msgid "Lights"
 msgstr "Lumières"
 
-#: lib/entities.js:78
+#: lib/entities.js:79
 msgid "Locks"
 msgstr "Serrures"
 
-#: lib/entities.js:79
+#: lib/entities.js:80
 msgid "Media players"
 msgstr "Lecteurs multimédias"
 
-#: lib/entities.js:80
+#: lib/entities.js:81
 msgid "Numbers"
 msgstr "Nombres"
 
-#: lib/entities.js:81
+#: lib/entities.js:82
 msgid "People"
 msgstr "Personnes"
 
-#: lib/entities.js:82
+#: lib/entities.js:83
 msgid "Remotes"
 msgstr "Télécommandes"
 
-#: lib/entities.js:83
+#: lib/entities.js:84
 msgid "Scenes"
 msgstr "Scènes"
 
-#: lib/entities.js:84
+#: lib/entities.js:85
 msgid "Scripts"
 msgstr "Scripts"
 
-#: lib/entities.js:85
+#: lib/entities.js:86
 msgid "Selects"
 msgstr "Sélections"
 
-#: lib/entities.js:86
+#: lib/entities.js:87
 msgid "Sensors"
 msgstr "Capteurs"
 
-#: lib/entities.js:87
+#: lib/entities.js:88
 msgid "Sirens"
 msgstr "Sirènes"
 
-#: lib/entities.js:88
+#: lib/entities.js:89
 msgid "Sun"
 msgstr "Soleil"
 
-#: lib/entities.js:89
+#: lib/entities.js:90
 msgid "Switches"
 msgstr "Interrupteurs"
 
-#: lib/entities.js:90
+#: lib/entities.js:91
 msgid "Timers"
 msgstr "Minuteurs"
 
-#: lib/entities.js:91
+#: lib/entities.js:92
 msgid "Updates"
 msgstr "Mises à jour"
 
-#: lib/entities.js:92
+#: lib/entities.js:93
 msgid "Vacuums"
 msgstr "Aspirateurs"
 
-#: lib/entities.js:93
+#: lib/entities.js:94
 msgid "Valves"
 msgstr "Vannes"
 
-#: lib/entities.js:94
+#: lib/entities.js:95
 msgid "Water heaters"
 msgstr "Chauffe-eau"
 
-#: lib/entities.js:95
+#: lib/entities.js:96
 msgid "Weather"
 msgstr "Météo"
 
-#: lib/entities.js:96
+#: lib/entities.js:97
 msgid "Zones"
 msgstr "Zones"
 
-#: lib/entities.js:104
+#: lib/entities.js:105
 msgid "Unavailable"
 msgstr "Indisponible"
 
-#: lib/entities.js:105
+#: lib/entities.js:106
 msgid "Unknown"
 msgstr "Inconnu"
 
-#: lib/entities.js:119 lib/entities.js:158
+#: lib/entities.js:120 lib/entities.js:159
 msgid "Open"
 msgstr "Ouvert"
 
-#: lib/entities.js:119 lib/entities.js:160
+#: lib/entities.js:120 lib/entities.js:161
 msgid "Closed"
 msgstr "Fermé"
 
-#: lib/entities.js:129
+#: lib/entities.js:130
 msgid "Detected"
 msgstr "Détecté"
 
-#: lib/entities.js:129
+#: lib/entities.js:130
 msgid "Clear"
 msgstr "Rien à signaler"
 
-#: lib/entities.js:131
+#: lib/entities.js:132
 msgid "Wet"
 msgstr "Humide"
 
-#: lib/entities.js:131 lib/entities.js:179
+#: lib/entities.js:132 lib/entities.js:180
 msgid "Dry"
 msgstr "Sec"
 
-#: lib/entities.js:133
+#: lib/entities.js:134
 msgid "Low"
 msgstr "Faible"
 
-#: lib/entities.js:133
+#: lib/entities.js:134
 msgid "Normal"
 msgstr "Normal"
 
-#: lib/entities.js:135
+#: lib/entities.js:136
 msgid "Charging"
 msgstr "En charge"
 
-#: lib/entities.js:135
+#: lib/entities.js:136
 msgid "Not charging"
 msgstr "Pas en charge"
 
-#: lib/entities.js:137
+#: lib/entities.js:138
 msgid "Connected"
 msgstr "Connecté"
 
-#: lib/entities.js:139 lib/entities.js:164
+#: lib/entities.js:140 lib/entities.js:165
 msgid "Unlocked"
 msgstr "Déverrouillé"
 
-#: lib/entities.js:139 lib/entities.js:163
+#: lib/entities.js:140 lib/entities.js:164
 msgid "Locked"
 msgstr "Verrouillé"
 
-#: lib/entities.js:141
+#: lib/entities.js:142
 msgid "Plugged in"
 msgstr "Branché"
 
-#: lib/entities.js:141
+#: lib/entities.js:142
 msgid "Unplugged"
 msgstr "Débranché"
 
-#: lib/entities.js:143
+#: lib/entities.js:144
 msgid "Problem"
 msgstr "Problème"
 
-#: lib/entities.js:143
+#: lib/entities.js:144
 msgid "OK"
 msgstr "OK"
 
-#: lib/entities.js:145
+#: lib/entities.js:146
 msgid "Unsafe"
 msgstr "Danger"
 
-#: lib/entities.js:145
+#: lib/entities.js:146
 msgid "Safe"
 msgstr "Sûr"
 
-#: lib/entities.js:147
+#: lib/entities.js:148
 msgid "Running"
 msgstr "En marche"
 
-#: lib/entities.js:147
+#: lib/entities.js:148
 msgid "Not running"
 msgstr "À l’arrêt"
 
-#: lib/entities.js:149
+#: lib/entities.js:150
 msgid "Update available"
 msgstr "Mise à jour disponible"
 
-#: lib/entities.js:149
+#: lib/entities.js:150
 msgid "Up to date"
 msgstr "À jour"
 
-#: lib/entities.js:151 lib/entities.js:156
+#: lib/entities.js:152 lib/entities.js:157
 msgid "On"
 msgstr "Allumé"
 
-#: lib/entities.js:151 lib/entities.js:157
+#: lib/entities.js:152 lib/entities.js:158
 msgid "Off"
 msgstr "Éteint"
 
-#: lib/entities.js:159
+#: lib/entities.js:160
 msgid "Opening"
 msgstr "Ouverture"
 
-#: lib/entities.js:161
+#: lib/entities.js:162
 msgid "Closing"
 msgstr "Fermeture"
 
-#: lib/entities.js:162
+#: lib/entities.js:163
 msgid "Stopped"
 msgstr "Arrêté"
 
-#: lib/entities.js:165
+#: lib/entities.js:166
 msgid "Locking"
 msgstr "Verrouillage"
 
-#: lib/entities.js:166
+#: lib/entities.js:167
 msgid "Unlocking"
 msgstr "Déverrouillage"
 
-#: lib/entities.js:167
+#: lib/entities.js:168
 msgid "Jammed"
 msgstr "Bloqué"
 
-#: lib/entities.js:168
+#: lib/entities.js:169
 msgid "Home"
 msgstr "À la maison"
 
-#: lib/entities.js:169
+#: lib/entities.js:170
 msgid "Away"
 msgstr "Absent"
 
-#: lib/entities.js:170
+#: lib/entities.js:171
 msgid "Playing"
 msgstr "Lecture"
 
-#: lib/entities.js:171
+#: lib/entities.js:172
 msgid "Paused"
 msgstr "En pause"
 
-#: lib/entities.js:172
+#: lib/entities.js:173
 msgid "Idle"
 msgstr "Inactif"
 
-#: lib/entities.js:173
+#: lib/entities.js:174
 msgid "Standby"
 msgstr "Veille"
 
-#: lib/entities.js:174
+#: lib/entities.js:175
 msgid "Buffering"
 msgstr "Mise en mémoire tampon"
 
-#: lib/entities.js:175
+#: lib/entities.js:176
 msgid "Heat"
 msgstr "Chauffage"
 
-#: lib/entities.js:176
+#: lib/entities.js:177
 msgid "Cool"
 msgstr "Refroidissement"
 
-#: lib/entities.js:177
+#: lib/entities.js:178
 msgid "Heat/Cool"
 msgstr "Chauffage/Refroidissement"
 
-#: lib/entities.js:178
+#: lib/entities.js:179
 msgid "Auto"
 msgstr "Auto"
 
-#: lib/entities.js:180
+#: lib/entities.js:181
 msgid "Fan only"
 msgstr "Ventilation seule"
 
-#: lib/entities.js:181
+#: lib/entities.js:182
 msgid "Cleaning"
 msgstr "Nettoyage"
 
-#: lib/entities.js:182
+#: lib/entities.js:183
 msgid "Docked"
 msgstr "Sur la base"
 
-#: lib/entities.js:183
+#: lib/entities.js:184
 msgid "Returning"
 msgstr "Retour à la base"
 
-#: lib/entities.js:184
+#: lib/entities.js:185
 msgid "Error"
 msgstr "Erreur"
 
-#: lib/entities.js:185
+#: lib/entities.js:186
 msgid "Active"
 msgstr "Actif"
 
-#: lib/entities.js:186
+#: lib/entities.js:187
 msgid "Armed away"
 msgstr "Activée (absent)"
 
-#: lib/entities.js:187
+#: lib/entities.js:188
 msgid "Armed home"
 msgstr "Activée (présent)"
 
-#: lib/entities.js:188
+#: lib/entities.js:189
 msgid "Armed night"
 msgstr "Activée (nuit)"
 
-#: lib/entities.js:189
+#: lib/entities.js:190
 msgid "Armed vacation"
 msgstr "Activée (vacances)"
 
-#: lib/entities.js:190
+#: lib/entities.js:191
 msgid "Armed custom bypass"
 msgstr "Activée (personnalisée)"
 
-#: lib/entities.js:191
+#: lib/entities.js:192
 msgid "Disarmed"
 msgstr "Désactivée"
 
-#: lib/entities.js:192
+#: lib/entities.js:193
 msgid "Arming"
 msgstr "Activation"
 
-#: lib/entities.js:193
+#: lib/entities.js:194
 msgid "Disarming"
 msgstr "Désactivation"
 
-#: lib/entities.js:194
+#: lib/entities.js:195
 msgid "Pending"
 msgstr "En attente"
 
-#: lib/entities.js:195
+#: lib/entities.js:196
 msgid "Triggered"
 msgstr "Déclenchée"
 
-#: lib/entities.js:196
+#: lib/entities.js:197
 msgid "Above horizon"
 msgstr "Au-dessus de l’horizon"
 
-#: lib/entities.js:197
+#: lib/entities.js:198
 msgid "Below horizon"
 msgstr "Sous l’horizon"
 
-#: lib/entities.js:198
+#: lib/entities.js:199
 msgid "Sunny"
 msgstr "Ensoleillé"
 
-#: lib/entities.js:199
+#: lib/entities.js:200
 msgid "Clear night"
 msgstr "Nuit claire"
 
-#: lib/entities.js:200
+#: lib/entities.js:201
 msgid "Cloudy"
 msgstr "Nuageux"
 
-#: lib/entities.js:201
+#: lib/entities.js:202
 msgid "Partly cloudy"
 msgstr "Partiellement nuageux"
 
-#: lib/entities.js:202
+#: lib/entities.js:203
 msgid "Rainy"
 msgstr "Pluvieux"
 
-#: lib/entities.js:203
+#: lib/entities.js:204
 msgid "Pouring"
 msgstr "Averses"
 
-#: lib/entities.js:204
+#: lib/entities.js:205
 msgid "Snowy"
 msgstr "Neigeux"
 
-#: lib/entities.js:205
+#: lib/entities.js:206
 msgid "Snowy, rainy"
 msgstr "Neige et pluie"
 
-#: lib/entities.js:206
+#: lib/entities.js:207
 msgid "Fog"
 msgstr "Brouillard"
 
-#: lib/entities.js:207
+#: lib/entities.js:208
 msgid "Hail"
 msgstr "Grêle"
 
-#: lib/entities.js:208
+#: lib/entities.js:209
 msgid "Lightning"
 msgstr "Orageux"
 
-#: lib/entities.js:209
+#: lib/entities.js:210
 msgid "Lightning, rainy"
 msgstr "Orage et pluie"
 
-#: lib/entities.js:210 lib/entities.js:211
+#: lib/entities.js:211 lib/entities.js:212
 msgid "Windy"
 msgstr "Venteux"
 
-#: lib/entities.js:212
+#: lib/entities.js:213
 msgid "Exceptional"
 msgstr "Exceptionnel"
 
