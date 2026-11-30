@@ -3,6 +3,8 @@
 // Home Assistant Companion for GNOME Shell.
 
 import Gio from 'gi://Gio';
+import Meta from 'gi://Meta';
+import Shell from 'gi://Shell';
 
 import {Extension, gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
@@ -10,13 +12,16 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {HAClient} from './lib/haClient.js';
 import {NetworkMonitor, resolveUrl} from './lib/network.js';
 import {lookupToken} from './lib/tokenStore.js';
-import {parseOverrides, setGettext} from './lib/entities.js';
+import {fmt, parseOverrides, setGettext} from './lib/entities.js';
 import {getConditionEntities} from './lib/conditions.js';
 import {setMdiDir, unloadMdi} from './lib/mdi.js';
 import {HAIndicator} from './indicator.js';
 import {Notifier} from './notifier.js';
 import {MobileApp} from './lib/mobileApp.js';
 import {PcSensors} from './lib/pcSensors.js';
+import {
+    isActionComplete, parseShortcutActions, serviceCall, slotKey,
+} from './lib/shortcuts.js';
 
 const CONNECTION_KEYS = [
     'internal-url', 'external-url', 'connection-mode', 'home-ssids',
@@ -74,6 +79,10 @@ export default class HACompanionExtension extends Extension {
             idleMonitor: global.backend?.get_core_idle_monitor?.() ?? null,
         });
 
+        this._bindShortcuts();
+        this._settingsIds.push(this._settings.connect('changed::shortcut-actions',
+            () => this._bindShortcuts()));
+
         // The extension keeps running on the lock screen to report it, with
         // its indicator hidden there.
         this._sessionModeId = Main.sessionMode.connect('updated', () => this._updateLocked());
@@ -89,6 +98,8 @@ export default class HACompanionExtension extends Extension {
 
         this._indicator?.destroy();
         this._indicator = null;
+
+        this._unbindShortcuts();
 
         if (this._sessionModeId)
             Main.sessionMode.disconnect(this._sessionModeId);
@@ -115,6 +126,46 @@ export default class HACompanionExtension extends Extension {
         this._settings = null;
         this._token = '';
         unloadMdi();
+    }
+
+    /** Binds the shortcuts that have an action. */
+    _bindShortcuts() {
+        this._unbindShortcuts();
+        const actions = parseShortcutActions(this._settings.get_string('shortcut-actions'));
+        for (const [slot, action] of Object.entries(actions)) {
+            if (!isActionComplete(action))
+                continue;
+            const key = slotKey(slot);
+            Main.wm.addKeybinding(key, this._settings, Meta.KeyBindingFlags.NONE,
+                Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW,
+                () => this._runShortcut(action));
+            this._boundShortcuts.push(key);
+        }
+    }
+
+    _unbindShortcuts() {
+        for (const key of this._boundShortcuts ?? [])
+            Main.wm.removeKeybinding(key);
+        this._boundShortcuts = [];
+    }
+
+    _runShortcut(action) {
+        if (action.type === 'menu') {
+            this._indicator?.menu.toggle();
+            return;
+        }
+        if (action.type === 'assist') {
+            this._indicator?.askAssist(action.text)
+                .then(answer => this._notifier.notify('Assist', answer.speech || _('Done')))
+                .catch(e => Main.notifyError(this.metadata.name, e.message));
+            return;
+        }
+        const call = serviceCall(action);
+        if (!call)
+            return;
+        this._client.callService(call.domain, call.service, call.entityId, call.data)
+            .catch(e => Main.notifyError(this.metadata.name,
+                fmt(_('The shortcut action failed: %s'), e.message)));
     }
 
     _updateLocked() {

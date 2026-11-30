@@ -28,6 +28,10 @@ import {
     DEFAULT_EFFECT_DURATION, EFFECTS, EFFECT_PRESETS, effectAlpha, getEffect, paintEffect, rotateHue,
 } from '../lib/effects.js';
 import {MjpegParser} from '../lib/mjpeg.js';
+import {
+    SHORTCUT_SLOTS, firstFreeSlot, isActionComplete, parseActionData, parseShortcutActions,
+    serviceCall, slotKey,
+} from '../lib/shortcuts.js';
 import {formatEntityState, applyTemplate, getEntityAction, getEntityIcon, isEntityActive} from '../lib/entities.js';
 import {getMdiIcon, listMdiIcons, setMdiDir, unloadMdi} from '../lib/mdi.js';
 
@@ -173,6 +177,7 @@ async function clientTests() {
     await until(() => lastNotificationEvent?.type === 'added');
     eq('notification added', client.notifications.get(lastNotificationEvent.ids[0])?.message, 'The door is open');
     await client.callService('persistent_notification', 'dismiss', undefined, {notification_id: 'welcome'});
+    eq('no target without entity', 'target' in fake.calls.at(-1), false);
     await until(() => !client.notifications.has('welcome'));
     eq('notification dismissed', client.notifications.has('welcome'), false);
 
@@ -300,6 +305,32 @@ function treeTests() {
     eq('colors separate panel', getEntityColors('sensor.t', separate, 'panel', getT), {icon: '#3584e4', text: null});
     eq('colors invalid ignored', getEntityColors('sensor.t', {colors: {icon: 'red;x'}}, 'panel', getT), {icon: null, text: null});
     eq('colors none', getEntityColors('sensor.t', undefined, 'panel', getT), {icon: null, text: null});
+}
+
+function shortcutTests() {
+    eq('slot key', slotKey(3), 'shortcut-3');
+    eq('parse drops junk', parseShortcutActions('{"1":{"type":"menu"},"2":{"type":"x"},"11":{"type":"menu"}}'),
+        {1: {type: 'menu'}});
+    eq('parse invalid JSON', parseShortcutActions('{'), {});
+    eq('toggle call', serviceCall({type: 'toggle', entity: 'light.office'}),
+        {domain: 'homeassistant', service: 'toggle', entityId: 'light.office', data: {}});
+    eq('toggle needs entity', serviceCall({type: 'toggle', entity: ''}), null);
+    eq('action call', serviceCall({type: 'action', action: ' light.turn_off ', entity: 'all', data: {transition: 2}}),
+        {domain: 'light', service: 'turn_off', entityId: 'all', data: {transition: 2}});
+    eq('action without entity', serviceCall({type: 'action', action: 'script.leave', entity: '', data: [1]}),
+        {domain: 'script', service: 'leave', entityId: null, data: {}});
+    eq('action invalid', serviceCall({type: 'action', action: 'script'}), null);
+    check('complete', isActionComplete({type: 'menu'}) && isActionComplete({type: 'assist', text: 'hi'}) &&
+        !isActionComplete({type: 'assist', text: ' '}) && !isActionComplete({type: 'action', action: ''}));
+    eq('first free slot', firstFreeSlot({1: {}, 2: {}, 4: {}}), 3);
+    const full = Object.fromEntries(Array.from({length: SHORTCUT_SLOTS}, (_, i) => [i + 1, {}]));
+    eq('no free slot', firstFreeSlot(full), 0);
+    eq('data empty', parseActionData(' '), {});
+    eq('data object', parseActionData('{"a": 1}'), {a: 1});
+    check('data invalid', parseActionData('[1]') === null && parseActionData('{') === null);
+    const schema = memorySettings().settings_schema;
+    check('schema has every slot', Array.from({length: SHORTCUT_SLOTS}, (_, i) => slotKey(i + 1))
+        .every(key => schema.has_key(key)));
 }
 
 function displayTimeTests() {
@@ -612,6 +643,7 @@ pureTests();
 treeTests();
 mjpegTests();
 displayTimeTests();
+shortcutTests();
 entityListTests();
 effectTests();
 configFileTests();
