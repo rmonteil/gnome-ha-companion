@@ -51,7 +51,7 @@ permet de piloter les entités depuis un menu.
   respiration, clignotement, comète, contour défilant, changement de teinte),
   avec sa couleur et sa durée, ou jusqu’à l’ouverture du menu. Le bouton
   « Essayer » le joue tout de suite.
-- **Une seule liste d’entités** dans les préférences : chaque entité se règle
+- **Une seule liste d’entités** dans les préférences, réordonnable par glisser-déposer : chaque entité se règle
   une fois, sur sa propre page, avec une section « Barre supérieure » et une
   section « Menu ». Par défaut, le menu reprend les couleurs et les conditions
   de la barre ; il peut aussi avoir les siennes. Les caméras peuvent choisir
