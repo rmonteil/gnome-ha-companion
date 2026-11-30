@@ -8,6 +8,7 @@ import {HAClient, ConnectionState, toWebSocketUrl, applyEntitiesUpdate} from '..
 import {resolveUrl} from '../lib/network.js';
 import {isEntityVisible, getConditionEntities, getConditions, evaluateCondition} from '../lib/conditions.js';
 import {getEntityColors} from '../lib/colors.js';
+import {MjpegParser} from '../lib/mjpeg.js';
 import {formatEntityState, applyTemplate, getEntityAction, getEntityIcon, isEntityActive} from '../lib/entities.js';
 import {getMdiIcon, listMdiIcons, setMdiDir, unloadMdi} from '../lib/mdi.js';
 
@@ -157,6 +158,34 @@ async function clientTests() {
     eq('notification dismissed', client.notifications.has('welcome'), false);
 
     // Camera image through the HTTP API with the token
+    // MJPEG stream
+    fake.streamLength = 5;
+    const stream = await client.openStream('/api/camera_proxy_stream/camera.entrance', null);
+    const parser = new MjpegParser();
+    let streamed = 0;
+    for (;;) {
+        // eslint-disable-next-line no-await-in-loop
+        const chunk = await new Promise((resolve, reject) => stream.read_bytes_async(65536,
+            GLib.PRIORITY_DEFAULT, null, (_s, r) => {
+                try {
+                    resolve(stream.read_bytes_finish(r));
+                } catch (e) {
+                    reject(e);
+                }
+            }));
+        if (chunk.get_size() === 0)
+            break;
+        streamed += parser.push(chunk.toArray()).length;
+    }
+    eq('mjpeg stream frames', streamed, 5);
+    let streamError = '';
+    try {
+        await client.openStream('/api/camera_proxy_stream/camera.unknown', null);
+    } catch (e) {
+        streamError = e.message;
+    }
+    eq('mjpeg stream 404', streamError, 'HTTP 404');
+
     const snapshot = await client.fetchBinary('/api/image_proxy/image.entrance_snapshot');
     check('image entity fetched', snapshot.bytes.get_size() > 100);
     const image = await client.fetchBinary('/api/camera_proxy/camera.entrance');
@@ -239,6 +268,30 @@ function treeTests() {
     eq('colors none', getEntityColors('sensor.t', undefined, 'panel', getT), {icon: null, text: null});
 }
 
+function mjpegTests() {
+    const jpeg = n => [0xFF, 0xD8, n, 0xFF, 0x00, n, 0xFF, 0xD9];
+    const enc = t => [...new TextEncoder().encode(t)];
+    const stream = [
+        ...enc('--frameboundary\r\nContent-Type: image/jpeg\r\n\r\n'), ...jpeg(1), 13, 10,
+        ...enc('--frameboundary\r\nContent-Type: image/jpeg\r\n\r\n'), ...jpeg(2), 13, 10,
+        ...enc('--frameboundary\r\n\r\n'), ...jpeg(3),
+    ];
+    // Whole stream at once
+    let parser = new MjpegParser();
+    eq('mjpeg frames', parser.push(Uint8Array.from(stream)).map(f => f[2]), [1, 2, 3]);
+    eq('mjpeg frame bytes', [...new MjpegParser().push(Uint8Array.from(jpeg(7)))[0]], jpeg(7));
+    // Byte by byte (markers split between chunks)
+    parser = new MjpegParser();
+    const found = [];
+    for (const b of stream)
+        found.push(...parser.push(Uint8Array.from([b])).map(f => f[2]));
+    eq('mjpeg byte by byte', found, [1, 2, 3]);
+    // Incomplete image kept for the next chunk
+    parser = new MjpegParser();
+    eq('mjpeg partial', parser.push(Uint8Array.from(jpeg(4).slice(0, 5))).length, 0);
+    eq('mjpeg completed', parser.push(Uint8Array.from(jpeg(4).slice(5))).map(f => f[2]), [4]);
+}
+
 function mdiTests() {
     const repo = GLib.path_get_dirname(GLib.path_get_dirname(
         GLib.filename_from_uri(import.meta.url)[0]));
@@ -273,6 +326,7 @@ function mdiTests() {
 const loop = new GLib.MainLoop(null, false);
 pureTests();
 treeTests();
+mjpegTests();
 mdiTests();
 clientTests().catch(e => {
     failures++;

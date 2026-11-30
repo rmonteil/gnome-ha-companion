@@ -909,9 +909,17 @@ export default class HACompanionPreferences extends ExtensionPreferences {
         s.bind('menu-show-last-changed', lastChangedRow, 'active', Gio.SettingsBindFlags.DEFAULT);
         menu.add(lastChangedRow);
 
+        const cameraModeRow = new Adw.ComboRow({
+            title: _('Cameras'),
+            subtitle: _('Live video uses the MJPEG stream of Home Assistant while the menu is open'),
+            model: Gtk.StringList.new([_('Live video'), _('Refreshed image')]),
+        });
+        bindCombo(s, 'camera-mode', cameraModeRow, ['stream', 'snapshot']);
+        menu.add(cameraModeRow);
+
         const cameraRow = new Adw.SpinRow({
             title: _('Camera refresh interval'),
-            subtitle: _('Seconds between two images while the menu is open'),
+            subtitle: _('Seconds between two images while the menu is open, for refreshed images and cameras without video'),
             adjustment: new Gtk.Adjustment({lower: 1, upper: 60, step_increment: 1}),
         });
         s.bind('camera-refresh-interval', cameraRow, 'value', Gio.SettingsBindFlags.DEFAULT);
