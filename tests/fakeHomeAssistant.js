@@ -259,6 +259,15 @@ export class FakeHomeAssistant {
             this.pushConfirms.push(m.confirm_id);
             ok(null);
             break;
+        case 'assist_pipeline/pipeline/list':
+            ok({
+                pipelines: [
+                    {id: 'p1', name: 'Home Assistant', conversation_engine: 'conversation.home_assistant', conversation_language: 'en'},
+                    {id: 'p2', name: 'Maison', conversation_engine: 'conversation.maison', conversation_language: 'fr'},
+                ],
+                preferred_pipeline: this.preferredPipeline ?? 'p2',
+            });
+            break;
         case 'conversation/process': {
             this.conversations = [...this.conversations ?? [], m];
             const kitchen = /kitchen/i.test(m.text);
