@@ -61,3 +61,41 @@
     font-size: smaller;
     opacity: 0.7;
 }
+
+.ha-companion-control-item {
+    spacing: 12px;
+}
+
+.ha-companion-control-value {
+    min-width: 3.5em;
+    text-align: right;
+    font-feature-settings: "tnum";
+    opacity: 0.85;
+}
+
+.ha-companion-step-button {
+    padding: 4px;
+}
+
+.ha-companion-badge {
+    font-size: smaller;
+    font-weight: bold;
+    min-width: 1.2em;
+    padding: 0 4px;
+    border-radius: 99px;
+    background-color: rgba(255, 255, 255, 0.2);
+    text-align: center;
+}
+
+.ha-companion-notification-item {
+    spacing: 12px;
+}
+
+.ha-companion-notification-title {
+    font-weight: bold;
+}
+
+.ha-companion-notification-body {
+    font-size: smaller;
+    max-width: 22em;
+}

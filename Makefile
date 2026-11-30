@@ -3,7 +3,7 @@
 UUID := ha-companion@rmonteil.github.io
 DOMAIN := $(UUID)
 BUILD_DIR := build
-SOURCES := extension.js indicator.js prefs.js lib/*.js
+SOURCES := extension.js indicator.js notifier.js prefs.js lib/*.js
 
 
 .PHONY: all schemas pot pack install uninstall test lint clean
@@ -22,6 +22,7 @@ pack:
 	mkdir -p $(BUILD_DIR)
 	gnome-extensions pack --force --out-dir=$(BUILD_DIR) \
 		--extra-source=indicator.js \
+		--extra-source=notifier.js \
 		--extra-source=lib \
 		--extra-source=icons \
 		--extra-source=LICENSE \
