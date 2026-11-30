@@ -81,6 +81,20 @@
       <default>[]</default>
       <summary>Entities shown in the menu</summary>
     </key>
+    <!-- This computer as a device of Home Assistant (mobile app integration) -->
+    <key name="mobile-app-enabled" type="b">
+      <default>false</default>
+      <summary>Register this computer in Home Assistant</summary>
+      <description>Gives it a notify.mobile_app_… action for notifications with buttons, and sensors.</description>
+    </key>
+    <key name="mobile-app-device-name" type="s">
+      <default>''</default>
+      <summary>Name of this computer in Home Assistant, empty for the host name</summary>
+    </key>
+    <key name="mobile-app-registration" type="s">
+      <default>''</default>
+      <summary>Registration returned by Home Assistant (JSON)</summary>
+    </key>
     <key name="effect-preview" type="s">
       <default>''</default>
       <summary>Plays the effect of an entity (set by the preferences)</summary>

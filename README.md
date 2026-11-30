@@ -67,6 +67,12 @@ controls entities from a menu.
 - **Home Assistant notifications**: new persistent notifications show on the
   GNOME desktop, are listed in the menu (with a counter in the top bar) and
   can be dismissed from the menu.
+- **Notifications with buttons**: turn on "Register this computer"
+  (Connection tab) and the computer becomes a device of Home Assistant, like
+  the mobile app, with its own `notify.mobile_app_<name>` action.
+  Notifications sent to it show on the desktop, with their buttons
+  (`data.actions`); a button fires the `mobile_app_notification_action` event,
+  or opens its `uri`. `clear_notification` and `tag` work as on the phone.
 - **Connection indicator**: state in the menu, dimmed icon always shown while
   offline, countdown to the next reconnection attempt.
 - **Internal / external URL depending on the network**, like the official
@@ -110,6 +116,26 @@ controls entities from a menu.
   <img src="docs/camera.png" alt="Camera shown after a detection" width="320">
   <img src="docs/prefs-conditions.png" alt="Display conditions" width="420">
 </p>
+
+### Example: notification with buttons
+
+```yaml
+action: notify.mobile_app_desktop
+data:
+  title: Gate
+  message: Someone is at the gate
+  data:
+    tag: gate
+    actions:
+      - action: OPEN_GATE
+        title: Open
+      - action: URI
+        title: Camera
+        uri: /lovelace/cameras
+```
+
+An automation triggered by the `mobile_app_notification_action` event with
+`action: OPEN_GATE` then opens the gate.
 
 ## Installation
 
@@ -186,6 +212,7 @@ and translated in `po/`.
 | `lib/effects.js` | Background effects of the top bar |
 | `lib/entityList.js` | List of entities of the preferences, and migration |
 | `lib/history.js` | History graphs of the menu |
+| `lib/mobileApp.js` | Registration as a device, notifications with buttons |
 | `lib/mdi.js` | Material Design icons (`mdi:`) |
 | `lib/mjpeg.js` | MJPEG video stream of the cameras |
 
