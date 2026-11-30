@@ -35,16 +35,38 @@ export function captureShortcut(parent, done) {
     const window = new Adw.Window({
         modal: true,
         transient_for: parent,
-        default_width: 440,
-        default_height: 260,
+        resizable: false,
         title: _('Set Shortcut'),
     });
-    const status = new Adw.StatusPage({
-        icon_name: 'preferences-desktop-keyboard-shortcuts-symbolic',
-        title: _('Press the new shortcut'),
-        description: _('Escape to cancel, Backspace to remove the shortcut.'),
+    // A plain box rather than an Adw.StatusPage: its large icon and margins
+    // need more height than a small dialog has, and it scrolled out of view.
+    const box = new Gtk.Box({
+        orientation: Gtk.Orientation.VERTICAL,
+        spacing: 12,
+        margin_top: 24,
+        margin_bottom: 32,
+        margin_start: 32,
+        margin_end: 32,
+        width_request: 360,
     });
-    const view = new Adw.ToolbarView({content: status});
+    box.append(new Gtk.Image({
+        icon_name: 'preferences-desktop-keyboard-shortcuts-symbolic',
+        pixel_size: 64,
+        css_classes: ['dim-label'],
+    }));
+    box.append(new Gtk.Label({
+        label: _('Press the new shortcut'),
+        css_classes: ['title-2'],
+        wrap: true,
+        justify: Gtk.Justification.CENTER,
+    }));
+    box.append(new Gtk.Label({
+        label: _('Escape to cancel, Backspace to remove the shortcut.'),
+        css_classes: ['dim-label'],
+        wrap: true,
+        justify: Gtk.Justification.CENTER,
+    }));
+    const view = new Adw.ToolbarView({content: box});
     view.add_top_bar(new Adw.HeaderBar());
     window.content = view;
 
@@ -328,6 +350,9 @@ export class ShortcutsPage {
             child: list,
             propagate_natural_height: true,
             max_content_height: 360,
+            // Without a width the popover shrinks to one letter per line.
+            width_request: 360,
+            propagate_natural_width: true,
             hscrollbar_policy: Gtk.PolicyType.NEVER,
         });
         const popover = new Gtk.Popover({child: scrolled});
