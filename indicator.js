@@ -27,6 +27,7 @@ import {colorStyle, getEntityColors} from './lib/colors.js';
 import {MjpegParser} from './lib/mjpeg.js';
 import {getEffect, hasEffect, paintEffect} from './lib/effects.js';
 import {isNumericEntity, paintSparkline, parseHistory} from './lib/history.js';
+import {getClickAction, resolveClick} from './lib/clickActions.js';
 import {AssistErrorCode, Conversation} from './lib/assist.js';
 import {
     applyTemplate, fmt, formatEntityState, formatRelativeTime, getDomain,
@@ -57,6 +58,9 @@ class EntityMenuItem extends PopupMenu.PopupBaseMenuItem {
         super._init({style_class: 'ha-companion-entity-item'});
         this._entityId = entityId;
         this._indicator = indicator;
+        // The click action of the entity applies in the menu, not in the
+        // "All entities" lists.
+        this._customClick = !favoriteButton;
 
         this._icon = new St.Icon({style_class: 'popup-menu-icon'});
         this.add_child(this._icon);
@@ -199,6 +203,10 @@ class EntityMenuItem extends PopupMenu.PopupBaseMenuItem {
     }
 
     activate(event) {
+        if (this._customClick && this._indicator.runClick(this._entityId, 'menu')) {
+            super.activate(event);
+            return;
+        }
         if (!this._action) {
             // Read-only entity: show its history in Home Assistant.
             this._indicator.openHistory(this._entityId);
@@ -494,7 +502,8 @@ class CameraMenuItem extends PopupMenu.PopupBaseMenuItem {
     }
 
     activate(event) {
-        this._indicator.openHistory(this._entityId);
+        if (!this._indicator.runClick(this._entityId, 'menu'))
+            this._indicator.openHistory(this._entityId);
         super.activate(event);
     }
 });
@@ -881,6 +890,22 @@ class PanelEntity extends St.Widget {
         this._box.add_child(this._icon);
         this._box.add_child(this._label);
         this.connect('destroy', () => this.stopEffect());
+
+        // A click runs the action of the entity, if it has one, instead of
+        // opening the menu (the button opens it on press).
+        this.reactive = true;
+        this.connect('button-press-event', (_actor, event) => {
+            if (event.get_button() !== Clutter.BUTTON_PRIMARY)
+                return Clutter.EVENT_PROPAGATE;
+            return this._indicator.runClick(this._entityId, 'panel')
+                ? Clutter.EVENT_STOP : Clutter.EVENT_PROPAGATE;
+        });
+        this.connect('touch-event', (_actor, event) => {
+            if (event.type() !== Clutter.EventType.TOUCH_BEGIN)
+                return Clutter.EVENT_PROPAGATE;
+            return this._indicator.runClick(this._entityId, 'panel')
+                ? Clutter.EVENT_STOP : Clutter.EVENT_PROPAGATE;
+        });
         this.update();
     }
 
@@ -1255,6 +1280,32 @@ class HAIndicator extends PanelMenu.Button {
                     fmt(_('Could not run the action on %s'), entityId));
                 this._queueUpdate([entityId]);
             });
+    }
+
+    /**
+     * Runs the click action of an entity in a place ('panel' or 'menu').
+     *
+     * @returns {boolean} false when the default behavior applies
+     */
+    runClick(entityId, place) {
+        const click = resolveClick(getClickAction(this._overrides[entityId], place), entityId);
+        switch (click.kind) {
+        case 'none':
+            return true;
+        case 'open':
+            this._openUrl(click.url);
+            return true;
+        case 'call':
+            this._client.callService(click.domain, click.service, click.entityId, click.data)
+                .catch(e => {
+                    console.warn(`[ha-companion] ${click.domain}.${click.service} failed: ${e.message}`);
+                    Main.notifyError(this._extension.metadata.name,
+                        fmt(_('The click action failed: %s'), e.message));
+                });
+            return true;
+        default:
+            return false;
+        }
     }
 
     openHistory(entityId) {
@@ -1907,11 +1958,15 @@ class HAIndicator extends PanelMenu.Button {
         this._openItem.setSensitive(Boolean(info.url));
     }
 
+    /** Opens a path of the Home Assistant frontend ("/lovelace/0") or a URL. */
     _openUrl(path) {
-        const base = this._client.baseUrl || this._getConnectionInfo().url;
-        if (!base)
-            return;
-        const url = `${base.replace(/\/+$/, '')}${path}`;
+        let url = path;
+        if (!/^[a-z][a-z0-9+.-]*:/i.test(path)) {
+            const base = this._client.baseUrl || this._getConnectionInfo().url;
+            if (!base)
+                return;
+            url = `${base.replace(/\/+$/, '')}${path}`;
+        }
         try {
             Gio.AppInfo.launch_default_for_uri(url,
                 global.create_app_launch_context(0, -1));
