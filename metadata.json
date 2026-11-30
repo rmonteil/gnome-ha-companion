@@ -6,5 +6,5 @@
   "url": "https://github.com/rmonteil/gnome-ha-companion",
   "settings-schema": "org.gnome.shell.extensions.ha-companion",
   "gettext-domain": "ha-companion@rmonteil.github.io",
-  "version-name": "0.2.0"
+  "version-name": "0.3.0"
 }
