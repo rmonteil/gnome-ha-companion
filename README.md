@@ -34,6 +34,20 @@ permet de piloter les entités depuis un menu.
   et ouvrir le menu.
 - **Caméras** : les entités `camera.*` du menu affichent l’image de la caméra,
   rafraîchie toutes les 2 secondes (réglable) tant que le menu est ouvert.
+- **Contrôles avancés** sous les entités du menu : curseur de luminosité
+  (lumières), de volume (lecteurs), de position (volets), de vitesse
+  (ventilateurs) et de valeur (`input_number`, `number`), boutons − / + pour la
+  consigne des thermostats.
+- **Regroupement** du menu par domaine ou **par pièce** (zones définies dans
+  Home Assistant, directement ou via l’appareil).
+- **Favoris** : dans les sous-menus « Toutes les entités », l’étoile ajoute
+  ou retire une entité du menu.
+- **Notifications de Home Assistant** : les nouvelles notifications
+  persistantes s’affichent sur le bureau GNOME, sont listées dans le menu (avec
+  un compteur dans la barre) et peuvent être ignorées depuis le menu.
+- **Indicateur de connexion** : état dans le menu, icône atténuée et toujours
+  visible hors connexion, compte à rebours avant la prochaine tentative de
+  reconnexion.
 - **URL interne / externe selon le réseau**, comme l’application Android
   officielle : l’URL interne est utilisée quand l’ordinateur est connecté à un
   des réseaux Wi-Fi du domicile (détection par NetworkManager), l’URL externe
@@ -45,6 +59,10 @@ permet de piloter les entités depuis un menu.
   (bouton « Ajouter comme réseau du domicile »), choix et ordre des entités,
   nom et icône personnalisés par entité, position dans la barre, décimales…
 - Traduit en français.
+
+<p>
+  <img src="docs/menu-controls.png" alt="Contrôles avancés et notifications" width="320">
+</p>
 
 <p>
   <img src="docs/prefs-entities.png" alt="Préférences : entités" width="380">
@@ -122,6 +140,7 @@ Pour tester dans une session imbriquée :
 | --- | --- |
 | `extension.js` | Point d’entrée : réglages, choix de l’URL, cycle de vie |
 | `indicator.js` | Indicateur de la barre et menu |
+| `notifier.js` | Notifications du bureau |
 | `prefs.js` | Fenêtre de préférences (libadwaita) |
 | `lib/haClient.js` | Client WebSocket Home Assistant (Soup 3) |
 | `lib/network.js` | Détection du Wi-Fi (libnm) et choix URL interne/externe |

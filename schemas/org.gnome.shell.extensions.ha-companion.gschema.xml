@@ -11,6 +11,12 @@
     <value nick="right" value="2"/>
   </enum>
 
+  <enum id="org.gnome.shell.extensions.ha-companion.MenuGrouping">
+    <value nick="none" value="0"/>
+    <value nick="domain" value="1"/>
+    <value nick="area" value="2"/>
+  </enum>
+
   <schema id="org.gnome.shell.extensions.ha-companion"
           path="/org/gnome/shell/extensions/ha-companion/">
 
@@ -120,9 +126,20 @@
       <summary>Decimal places for numeric values</summary>
       <description>-1 keeps the precision sent by Home Assistant.</description>
     </key>
-    <key name="menu-group-by-domain" type="b">
+    <key name="menu-group-by" enum="org.gnome.shell.extensions.ha-companion.MenuGrouping">
+      <default>'domain'</default>
+      <summary>How menu entities are grouped</summary>
+      <description>none, domain (lights, sensors…) or area (rooms defined in Home Assistant).</description>
+    </key>
+    <key name="show-rich-controls" type="b">
       <default>true</default>
-      <summary>Group menu entities by domain</summary>
+      <summary>Show rich controls</summary>
+      <description>Sliders for brightness, volume, position and numbers, and buttons for thermostats, below the menu entities.</description>
+    </key>
+    <key name="relay-notifications" type="b">
+      <default>true</default>
+      <summary>Relay Home Assistant notifications</summary>
+      <description>Show new Home Assistant persistent notifications as GNOME notifications and list them in the menu.</description>
     </key>
     <key name="camera-refresh-interval" type="i">
       <range min="1" max="60"/>

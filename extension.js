@@ -2,6 +2,8 @@
 //
 // Home Assistant Companion for GNOME Shell.
 
+import Gio from 'gi://Gio';
+
 import {Extension, gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
@@ -11,6 +13,7 @@ import {lookupToken} from './lib/tokenStore.js';
 import {parseOverrides, setGettext} from './lib/entities.js';
 import {getConditionEntities} from './lib/conditions.js';
 import {HAIndicator} from './indicator.js';
+import {Notifier} from './notifier.js';
 
 const CONNECTION_KEYS = [
     'internal-url', 'external-url', 'connection-mode', 'home-ssids',
@@ -26,6 +29,8 @@ export default class HACompanionExtension extends Extension {
         this._token = '';
         this._connectionInfo = {url: '', location: 'none', atHome: false};
 
+        this._notifier = new Notifier(Gio.FileIcon.new(
+            this.dir.get_child('icons').get_child('ha-companion-symbolic.svg')));
         this._client = new HAClient();
         this._client.maxReconnectDelay = this._settings.get_int('reconnect-max-delay');
         this._updateFilter();
@@ -61,6 +66,9 @@ export default class HACompanionExtension extends Extension {
         this._indicator?.destroy();
         this._indicator = null;
 
+        this._notifier?.destroy();
+        this._notifier = null;
+
         if (this._network) {
             this._network.disconnect(this._networkId);
             this._network.destroy();
@@ -80,6 +88,7 @@ export default class HACompanionExtension extends Extension {
             extension: this,
             settings: this._settings,
             client: this._client,
+            notifier: this._notifier,
             getConnectionInfo: () => this._connectionInfo,
         });
         Main.panel.addToStatusArea(this.uuid, this._indicator,
