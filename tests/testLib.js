@@ -34,6 +34,11 @@ import {
     DEFAULT_EFFECT_DURATION, EFFECTS, EFFECT_PRESETS, effectAlpha, getEffect, getEffectRules, hasEffect, paintEffect, rotateHue,
 } from '../lib/effects.js';
 import {MjpegParser} from '../lib/mjpeg.js';
+import {
+    getRuleEntities, getRules, isRuleMet, legacyRules, migrateEntry, migrateRules, ruleColors,
+    ruleEffect, ruleText, rulesHaveEffect, shownByRules,
+} from '../lib/rules.js';
+import {cardEntities, defaultBlocks, getCard} from '../lib/card.js';
 import {entityItems, lastSegment, matchItems, serviceItems, stateItems} from '../lib/completion.js';
 import {getClickAction, isValidClickUrl, resolveClick} from '../lib/clickActions.js';
 import {
@@ -950,7 +955,92 @@ function mdiTests() {
 }
 
 const loop = new GLib.MainLoop(null, false);
+function ruleTests() {
+    const states = {
+        'sensor.t': {state: '27'}, 'binary_sensor.m': {state: 'on'}, 'light.k': {state: 'off'},
+    };
+    const get = id => states[id];
+    const id = 'sensor.t';
+
+    // Migration of an entry of older versions.
+    const old = {
+        name: 'Salon',
+        match: 'any', conditions: [{entity: 'binary_sensor.m', op: 'eq', value: 'on'}],
+        visibleFor: 30, notify: true, popup: true,
+        stateLabels: [{op: 'gt', value: '30', text: 'Hot'}],
+        colors: {icon: '#3584e4', rules: [{op: 'gt', value: '25', text: '#e01b24'}]},
+        changeEffect: 'breathing', effectColor: '#3584e4', effectDuration: 5,
+        effectRules: [{op: 'gt', value: '25', changeEffect: 'blink', effectColor: '#e01b24', effectDuration: 0}],
+        panelClick: {type: 'toggle'},
+    };
+    const {entry, changed} = migrateEntry(old, id);
+    check('migrated', changed);
+    eq('legacy fields removed', Object.keys(entry).sort(), ['name', 'panelClick', 'rules', 'visibility']);
+    eq('visibility by rules', entry.visibility, 'rules');
+    eq('display rule', entry.rules[0], {match: 'any', conditions: old.conditions,
+        places: ['panel', 'menu'], show: 30, notify: true, card: 0});
+    eq('text rule', entry.rules[1], {match: 'all', conditions: [{entity: id, op: 'gt', value: '30'}],
+        places: ['panel', 'menu'], text: 'Hot'});
+    eq('color rule keeps base icon', entry.rules[2].color, {icon: '#3584e4', text: '#e01b24'});
+    eq('base color rule', entry.rules[3], {match: 'all', conditions: [], places: ['panel', 'menu'],
+        color: {icon: '#3584e4', text: ''}});
+    eq('effect rule', entry.rules[4].effect, {type: 'blink', color: '#e01b24', duration: 0});
+    eq('default effect on change', [entry.rules[5].conditions[0].op, entry.rules[5].places,
+        entry.rules[5].effect.type], ['changed', ['panel'], 'breathing']);
+    check('migrated once', !migrateEntry(entry, id).changed);
+    check('nothing to migrate', !migrateEntry({name: 'x'}, id).changed);
+    eq('menu with its own conditions', legacyRules({menuOwn: true,
+        conditions: [{entity: 'binary_sensor.m', op: 'eq', value: 'on'}]}, id).rules
+        .map(r => [r.places, r.conditions.length]), [[['panel'], 1], [['menu'], 0]]);
+    eq('own menu colors', legacyRules({menuOwn: true, colors: {icon: '#111111'},
+        menuColors: {text: '#222222'}}, id).rules.map(r => [r.places, r.color]),
+    [[['panel'], {icon: '#111111', text: ''}], [['menu'], {icon: '', text: '#222222'}]]);
+    const all = migrateRules({a: {name: 'x'}, 'sensor.t': old});
+    check('migrate all', all.changed && all.overrides.a.name === 'x' && all.overrides['sensor.t'].rules.length === 6);
+
+    // Evaluation: entries of older versions work without migration.
+    const rules = getRules(old, id);
+    check('shown by rules (legacy)', shownByRules(old, id) && !shownByRules({name: 'x'}, id));
+    eq('colors', ruleColors(rules, 'panel', get), {icon: '#3584e4', text: '#e01b24'});
+    eq('text not met', ruleText(rules, 'panel', get), null);
+    states['sensor.t'] = {state: '31'};
+    eq('text met', ruleText(rules, 'menu', get), 'Hot');
+    eq('effect by value', ruleEffect(rules, get, new Set([id])).type, 'blink');
+    states['sensor.t'] = {state: '20'};
+    eq('default effect on change', ruleEffect(rules, get, new Set([id])).type, 'breathing');
+    eq('no effect without change', ruleEffect(rules, get, new Set()), null);
+    eq('base colors', ruleColors(rules, 'menu', get), {icon: '#3584e4', text: null});
+    check('has effect', rulesHaveEffect(rules) && !rulesHaveEffect(getRules({name: 'x'}, id)));
+    const placed = getRules({rules: [{conditions: [], places: ['menu'], color: {icon: '#123456'}}]}, id);
+    eq('place of a rule', [ruleColors(placed, 'panel', get).icon, ruleColors(placed, 'menu', get).icon],
+        [null, '#123456']);
+    eq('no effect wins', ruleEffect(getRules({rules: [
+        {conditions: [], effect: {type: ''}}, {conditions: [], effect: {type: 'blink'}},
+    ]}, id), get, new Set()), null);
+    check('any of', isRuleMet(getRules({rules: [{match: 'any', conditions: [
+        {entity: 'light.k', op: 'eq', value: 'on'}, {entity: 'binary_sensor.m', op: 'eq', value: 'on'},
+    ]}]}, id)[0], get));
+    eq('invalid rules dropped', getRules({rules: [null, {conditions: [{entity: 'x', op: 'eq'}]}]}, id)
+        .map(r => r.conditions.length), [0]);
+    eq('rule entities', getRuleEntities({'sensor.t': old}, cardEntities).sort(),
+        ['binary_sensor.m', 'sensor.t']);
+
+    // Cards.
+    eq('default camera', defaultBlocks('camera.e', {state: 'idle'}), [{type: 'camera', entity: 'camera.e'}]);
+    eq('default graph', defaultBlocks('sensor.t', {state: '20'})[0].type, 'graph');
+    eq('default entity', defaultBlocks('light.k', {state: 'on'}), [{type: 'entities', entities: ['light.k']}]);
+    const card = getCard({card: {width: 50, blocks: [{type: 'camera', entity: 'camera.e'},
+        {type: 'graph', hours: 999}, {type: 'nope'}, {type: 'entities', entities: ['light.k', 'bad id']}]}},
+    'binary_sensor.m');
+    eq('card blocks', card.blocks, [{type: 'camera', entity: 'camera.e'},
+        {type: 'graph', entity: 'binary_sensor.m', hours: 168}, {type: 'entities', entities: ['light.k']}]);
+    eq('card width', [card.width, card.custom], [400, true]);
+    eq('card entities', cardEntities({card: {blocks: [{type: 'camera', entity: 'camera.e'},
+        {type: 'graph'}]}}, 'binary_sensor.m'), ['camera.e']);
+}
+
 pureTests();
+ruleTests();
 treeTests();
 mjpegTests();
 displayTimeTests();

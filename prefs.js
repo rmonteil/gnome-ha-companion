@@ -13,21 +13,15 @@ import {ExtensionPreferences, gettext as _} from 'resource:///org/gnome/Shell/Ex
 import {pickIcon} from './iconPicker.js';
 import {SidebarLayout} from './prefsLayout.js';
 import {ShortcutsPage} from './prefsShortcuts.js';
+import {EntityRules} from './prefsRules.js';
 import {
-    addClickActionRows, addColorRows, addConditionRows, addEffectRuleRows, addStateLabelRows,
-    clickActionSummary, colorsSummary, conditionsSummary, effectLabels, stateLabelsSummary,
+    addClickActionRows, clickActionSummary,
 } from './prefsEditors.js';
-import {forPlace} from './lib/conditions.js';
 import {exportConfig, importConfig} from './lib/configFile.js';
 import {notifyServiceName} from './lib/mobileApp.js';
 import {SENSOR_SWITCHES} from './lib/pcSensors.js';
-import {
-    DEFAULT_EFFECT_COLOR, DEFAULT_EFFECT_DURATION, EFFECTS, EFFECT_PRESETS, MAX_EFFECT_DURATION,
-} from './lib/effects.js';
-import {
-    foldMenuSettings, joinMenuSettings, migrateOverrides, reconcileOrder, sortByOrder,
-    splitMenuSettings,
-} from './lib/entityList.js';
+import {migrateOverrides, reconcileOrder, sortByOrder} from './lib/entityList.js';
+import {PLACES, getRules, migrateRules, shownByRules} from './lib/rules.js';
 import {HAClient, normalizeBaseUrl} from './lib/haClient.js';
 import {setKeepLoaded, setMdiDir} from './lib/mdi.js';
 import {NetworkMonitor, UrlLocation, resolveUrl} from './lib/network.js';
@@ -749,8 +743,9 @@ export default class HACompanionPreferences extends ExtensionPreferences {
     _migrate() {
         const s = this._settings;
         const panel = s.get_strv('panel-entities');
-        const {overrides, changed} = migrateOverrides(this._getOverrides(), panel);
-        if (changed)
+        const old = migrateOverrides(this._getOverrides(), panel);
+        const {overrides, changed} = migrateRules(old.overrides);
+        if (changed || old.changed)
             s.set_string('entity-overrides', JSON.stringify(overrides));
         this._reconcile();
     }
@@ -786,12 +781,6 @@ export default class HACompanionPreferences extends ExtensionPreferences {
         const s = this._settings;
         if (shown && !s.get_strv('entity-order').includes(entityId))
             s.set_strv('entity-order', [...s.get_strv('entity-order'), entityId]);
-        if (place === 'panel' && !shown) {
-            // The settings of the menu become the only ones.
-            const entry = this._getOverrides()[entityId];
-            if (entry)
-                this._setEntry(entityId, foldMenuSettings(entry));
-        }
         const key = this._placeKey(place);
         const list = s.get_strv(key).filter(id => id !== entityId);
         if (shown)
@@ -814,15 +803,6 @@ export default class HACompanionPreferences extends ExtensionPreferences {
         order.splice(to, 0, item);
         this._settings.set_strv('entity-order', order);
         this._reconcile();
-    }
-
-    _setEntry(entityId, entry) {
-        const overrides = this._getOverrides();
-        if (Object.keys(entry).length)
-            overrides[entityId] = entry;
-        else
-            delete overrides[entityId];
-        this._settings.set_string('entity-overrides', JSON.stringify(overrides));
     }
 
     _stateText(entityId) {
@@ -975,6 +955,30 @@ export default class HACompanionPreferences extends ExtensionPreferences {
             refill => this._entityGroups(entityId, refill));
     }
 
+    /** Rules and card editors, shared by the pages of the entities. */
+    get _rulesUi() {
+        if (!this._entityRules) {
+            const prefs = this;
+            this._entityRules = new EntityRules({
+                get settings() {
+                    return prefs._settings;
+                },
+                get layout() {
+                    return prefs._layout;
+                },
+                get states() {
+                    return prefs._states;
+                },
+                getOverrides: () => prefs._getOverrides(),
+                setOverride: (...args) => prefs._setOverride(...args),
+                pushLivePage: (...args) => prefs._pushLivePage(...args),
+                entityName: id => prefs._entityName(id),
+                editorContext: () => prefs._editorContext(),
+            });
+        }
+        return this._entityRules;
+    }
+
     _entityGroups(entityId, refill) {
         const state = this._states.get(entityId);
         const overrides = this._getOverrides();
@@ -983,7 +987,7 @@ export default class HACompanionPreferences extends ExtensionPreferences {
         const entityName = this._entityName(entityId);
         const inPanel = this._isIn(entityId, 'panel');
         const inMenu = this._isIn(entityId, 'menu');
-        const menuOwn = inPanel && Boolean(entry.menuOwn || entry.separateColors);
+        const shownIn = PLACES.filter(place => place === 'panel' ? inPanel : inMenu);
 
         // --- Header ------------------------------------------------------------
         const hero = new Gtk.Box({spacing: 16, margin_bottom: 6});
@@ -1014,7 +1018,7 @@ export default class HACompanionPreferences extends ExtensionPreferences {
         const header = new Adw.PreferencesGroup();
         header.add(hero);
 
-        // --- General -------------------------------------------------------
+        // --- Appearance --------------------------------------------------------
         const placesRow = new Adw.ActionRow({title: _('Shown in')});
         const places = new Gtk.Box({css_classes: ['linked'], valign: Gtk.Align.CENTER});
         for (const [place, label, shown] of [
@@ -1043,21 +1047,17 @@ export default class HACompanionPreferences extends ExtensionPreferences {
             () => this._openIconPage(entityId));
         iconRow.add_prefix(new Gtk.Image({gicon: getEntityIcon(entityId, state, overrides)}));
 
-        const general = makeGroup([
-            placesRow, nameRow, iconRow,
-            this._editorRow(_('Text depending on the state'),
-                stateLabelsSummary(entry.stateLabels), entityName,
-                group => addStateLabelRows(ctx, group, entityId)),
-        ]);
+        const appearance = makeGroup([placesRow, nameRow, iconRow], {title: _('Appearance')});
 
-        // --- Rows used by both places --------------------------------------------
-        const displayRow = place => {
+        for (const place of shownIn) {
             const field = place === 'panel' ? 'panelDisplay' : 'menuDisplay';
             const legacyField = place === 'panel' ? 'panelIcon' : 'menuIcon';
             const values = ['', 'both', 'icon', 'text'];
             const current = entry[field] ?? {show: 'both', hide: 'text'}[entry[legacyField]] ?? '';
             const row = new Adw.ComboRow({
-                title: _('Display'),
+                title: shownIn.length > 1
+                    ? place === 'panel' ? _('Display in the top bar') : _('Display in the menu')
+                    : _('Display'),
                 model: Gtk.StringList.new([
                     place === 'panel' ? _('Default (Top Bar section)') : _('Default (Menu section)'),
                     _('Icon and text'), _('Icon only'), _('Text only'),
@@ -1068,61 +1068,61 @@ export default class HACompanionPreferences extends ExtensionPreferences {
                 this._setOverride(entityId, legacyField, '');
                 this._setOverride(entityId, field, values[row.selected] ?? '');
             });
-            return row;
-        };
-        const colorsRow = menu => {
-            const field = menu ? 'menuColors' : 'colors';
-            return this._editorRow(_('Colors'), colorsSummary(entry[field]), entityName,
-                group => addColorRows(ctx, group, entityId, field));
-        };
-        const conditionsRow = menu => this._editorRow(_('Display conditions'),
-            conditionsSummary(forPlace(entry, menu ? 'menu' : 'panel')), entityName,
-            group => addConditionRows(ctx, group, entityId, {menu}));
-        const clickRow = place => this._editorRow(_('Action on click'),
-            clickActionSummary(entry, place), entityName,
-            group => addClickActionRows(ctx, group, entityId, place));
-
-        const groups = [header, general];
-
-        // --- Top bar -------------------------------------------------------------
-        if (inPanel) {
-            groups.push(makeGroup([
-                displayRow('panel'),
-                colorsRow(false),
-                conditionsRow(false),
-                navigationRow(_('Effects'), this._effectsSummary(entry),
-                    () => this._openEffectsPage(entityId)),
-                clickRow('panel'),
-            ], {title: _('Top Bar')}));
+            appearance.add(row);
         }
 
-        // --- Menu -------------------------------------------------------------
-        if (inMenu) {
-            const menu = makeGroup([displayRow('menu')], {title: _('Menu')});
-            if (inPanel) {
-                menu.add(navigationRow(_('Colors and conditions'),
-                    menuOwn ? _('Own settings') : _('Same as in the top bar'),
-                    () => this._openMenuLookPage(entityId)));
-            } else {
-                menu.add(colorsRow(false));
-                menu.add(conditionsRow(false));
-            }
-            if (getDomain(entityId) === 'camera') {
-                const modes = ['', 'stream', 'snapshot'];
-                const cameraRow = new Adw.ComboRow({
-                    title: _('Camera'),
-                    model: Gtk.StringList.new([
-                        _('Default (Menu section)'), _('Live video'), _('Refreshed image'),
-                    ]),
-                    selected: Math.max(0, modes.indexOf(entry.cameraMode ?? '')),
-                });
-                cameraRow.connect('notify::selected', () =>
-                    this._setOverride(entityId, 'cameraMode', modes[cameraRow.selected] ?? ''));
-                menu.add(cameraRow);
-            }
-            menu.add(clickRow('menu'));
-            groups.push(menu);
+        if (inMenu && getDomain(entityId) === 'camera') {
+            const modes = ['', 'stream', 'snapshot'];
+            const cameraRow = new Adw.ComboRow({
+                title: _('Camera in the menu'),
+                model: Gtk.StringList.new([
+                    _('Default (Menu section)'), _('Live video'), _('Refreshed image'),
+                ]),
+                selected: Math.max(0, modes.indexOf(entry.cameraMode ?? '')),
+            });
+            cameraRow.connect('notify::selected', () =>
+                this._setOverride(entityId, 'cameraMode', modes[cameraRow.selected] ?? ''));
+            appearance.add(cameraRow);
         }
+
+        const rules = getRules(entry, entityId);
+        const byRules = shownByRules(entry, entityId);
+        const visibleRow = new Adw.ComboRow({
+            title: _('Visible'),
+            subtitle: byRules && !rules.some(rule => rule.show !== undefined)
+                ? _('No rule shows it yet: add one with “Show the entity”') : '',
+            model: Gtk.StringList.new([_('Always'), _('When a rule shows it')]),
+            selected: byRules ? 1 : 0,
+        });
+        visibleRow.connect('notify::selected', () => {
+            this._setOverride(entityId, 'visibility', visibleRow.selected === 1 ? 'rules' : '');
+            refill();
+        });
+        appearance.add(visibleRow);
+
+        // --- Card -----------------------------------------------------------
+        const cardRow = navigationRow(_('Card'), this._rulesUi.cardSummary(entityId),
+            () => this._rulesUi.openCardPage(entityId));
+        cardRow.add_prefix(new Gtk.Image({icon_name: 'view-paged-symbolic'}));
+        const card = makeGroup([cardRow], {
+            title: _('Card'),
+            description: _('A small window under the entity in the top bar, with a camera, a graph or other entities. It opens on a click or with a rule.'),
+        });
+
+        // --- Click -------------------------------------------------------
+        const click = makeGroup([], {title: _('On Click')});
+        for (const place of shownIn) {
+            click.add(this._editorRow(
+                shownIn.length > 1
+                    ? place === 'panel' ? _('In the top bar') : _('In the menu')
+                    : _('Action on click'),
+                clickActionSummary(entry, place), entityName,
+                group => addClickActionRows(ctx, group, entityId, place)));
+        }
+
+        const groups = [header, appearance, this._rulesUi.rulesGroup(entityId, refill), card];
+        if (shownIn.length)
+            groups.push(click);
 
         // --- Removal ---------------------------------------------------------
         const removeRow = new Adw.ActionRow({
@@ -1173,141 +1173,6 @@ export default class HACompanionPreferences extends ExtensionPreferences {
             }),
             makeGroup([chooseButton]),
         ]);
-    }
-
-    /** Colors and display conditions of the menu, for an entity also in the top bar. */
-    _openMenuLookPage(entityId) {
-        this._pushLivePage(() => fmt(_('Menu · %s'), this._entityName(entityId)), refill => {
-            const entry = this._getOverrides()[entityId] ?? {};
-            const ctx = this._editorContext();
-            const entityName = this._entityName(entityId);
-            const menuOwn = Boolean(entry.menuOwn || entry.separateColors);
-            const sameRow = new Adw.SwitchRow({
-                title: _('Same settings as in the top bar'),
-                subtitle: _('Colors and display conditions'),
-                active: !menuOwn,
-            });
-            sameRow.connect('notify::active', () => {
-                const current = this._getOverrides()[entityId] ?? {};
-                this._setEntry(entityId, sameRow.active
-                    ? joinMenuSettings(current) : splitMenuSettings(current));
-                refill();
-            });
-            const group = makeGroup([sameRow]);
-            if (menuOwn) {
-                group.add(this._editorRow(_('Colors'), colorsSummary(entry.menuColors), entityName,
-                    g => addColorRows(ctx, g, entityId, 'menuColors')));
-                group.add(this._editorRow(_('Display conditions'),
-                    conditionsSummary(forPlace(entry, 'menu')), entityName,
-                    g => addConditionRows(ctx, g, entityId, {menu: true})));
-            }
-            return [group];
-        });
-    }
-
-    // --- Effects ------------------------------------------------------------
-
-    _effectsSummary(entry) {
-        const types = ['', ...EFFECTS];
-        const parts = [];
-        if (entry.changeEffect)
-            parts.push(effectLabels()[types.indexOf(entry.changeEffect)] ?? entry.changeEffect);
-        const rules = Array.isArray(entry.effectRules) ? entry.effectRules.length : 0;
-        if (rules)
-            parts.push(fmt(_('rules by value: %d'), rules));
-        return parts.length ? parts.join(' · ') : _('No effect');
-    }
-
-    /** Background effects played when the value changes. */
-    _openEffectsPage(entityId) {
-        const preview = () =>
-            this._settings.set_string('effect-preview', `${entityId}|${Date.now()}`);
-        this._pushLivePage(() => fmt(_('Effects · %s'), this._entityName(entityId)), refill => {
-            const entry = this._getOverrides()[entityId] ?? {};
-            const presetNames = {
-                alert: _('Alert: red blink until the menu is opened'),
-                motion: _('Motion: orange heartbeat for 10 s'),
-                info: _('Info: blue breathing for 5 s'),
-                subtle: _('Subtle: grey background for 3 s'),
-            };
-            const presetRow = new Adw.ComboRow({
-                title: _('Preset'),
-                subtitle: _('Fills the effect, its color and its duration'),
-                model: Gtk.StringList.new([_('Choose…'), ...EFFECT_PRESETS.map(p => presetNames[p.id])]),
-                selected: 0,
-            });
-            presetRow.connect('notify::selected', () => {
-                const preset = EFFECT_PRESETS[presetRow.selected - 1];
-                if (!preset)
-                    return;
-                for (const field of ['changeEffect', 'effectColor', 'effectDuration'])
-                    this._setOverride(entityId, field, preset[field]);
-                refill();
-            });
-
-            const types = ['', ...EFFECTS];
-            const effectRow = new Adw.ComboRow({
-                title: _('Effect'),
-                subtitle: _('Animated background behind the entity'),
-                model: Gtk.StringList.new(effectLabels()),
-                selected: Math.max(0, types.indexOf(entry.changeEffect ?? '')),
-            });
-            effectRow.connect('notify::selected', () => {
-                this._setOverride(entityId, 'changeEffect', types[effectRow.selected] ?? '');
-                refill();
-            });
-
-            const base = makeGroup([presetRow, effectRow], {
-                title: _('Default Effect'),
-                description: entry.effectRules?.length
-                    ? _('Played when the value changes, for the values that no rule below meets')
-                    : _('Played when the value changes'),
-            });
-
-            if (entry.changeEffect) {
-                const colorRow = new Adw.ActionRow({title: _('Color')});
-                const rgba = new Gdk.RGBA();
-                if (!rgba.parse(entry.effectColor ?? DEFAULT_EFFECT_COLOR))
-                    rgba.parse(DEFAULT_EFFECT_COLOR);
-                const colorButton = new Gtk.ColorDialogButton({
-                    dialog: new Gtk.ColorDialog({with_alpha: false, modal: true}),
-                    rgba,
-                    valign: Gtk.Align.CENTER,
-                });
-                colorButton.connect('notify::rgba', () => {
-                    const c = colorButton.rgba;
-                    this._setOverride(entityId, 'effectColor', `#${[c.red, c.green, c.blue]
-                        .map(v => Math.round(v * 255).toString(16).padStart(2, '0')).join('')}`);
-                });
-                colorRow.add_suffix(colorButton);
-                colorRow.activatable_widget = colorButton;
-                base.add(colorRow);
-
-                const durationRow = new Adw.SpinRow({
-                    title: _('Duration'),
-                    subtitle: _('In seconds, 0 to keep it until the menu is opened'),
-                    adjustment: new Gtk.Adjustment({
-                        lower: 0, upper: MAX_EFFECT_DURATION, step_increment: 1, page_increment: 10,
-                        value: entry.effectDuration ?? DEFAULT_EFFECT_DURATION,
-                    }),
-                });
-                durationRow.connect('notify::value', () =>
-                    this._setOverride(entityId, 'effectDuration', Math.round(durationRow.value)));
-                base.add(durationRow);
-            }
-
-            const rules = new Adw.PreferencesGroup();
-            addEffectRuleRows(this._editorContext(), rules, entityId);
-
-            const tryButton = new Gtk.Button({
-                label: _('Try'),
-                halign: Gtk.Align.CENTER,
-                css_classes: ['pill'],
-                tooltip_text: _('Plays the effect of the current value in the top bar'),
-            });
-            tryButton.connect('clicked', preview);
-            return [base, rules, makeGroup([tryButton])];
-        });
     }
 
     // --- Add Entities window --------------------------------------------------
