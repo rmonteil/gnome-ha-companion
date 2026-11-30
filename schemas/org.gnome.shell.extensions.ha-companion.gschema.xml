@@ -104,6 +104,52 @@
       <default>true</default>
       <summary>Show the Assist entry in the menu</summary>
     </key>
+    <!-- Keyboard shortcuts: accelerators of each slot, and what they do -->
+    <key name="shortcut-1" type="as">
+      <default>[]</default>
+      <summary>Keyboard shortcut 1</summary>
+    </key>
+    <key name="shortcut-2" type="as">
+      <default>[]</default>
+      <summary>Keyboard shortcut 2</summary>
+    </key>
+    <key name="shortcut-3" type="as">
+      <default>[]</default>
+      <summary>Keyboard shortcut 3</summary>
+    </key>
+    <key name="shortcut-4" type="as">
+      <default>[]</default>
+      <summary>Keyboard shortcut 4</summary>
+    </key>
+    <key name="shortcut-5" type="as">
+      <default>[]</default>
+      <summary>Keyboard shortcut 5</summary>
+    </key>
+    <key name="shortcut-6" type="as">
+      <default>[]</default>
+      <summary>Keyboard shortcut 6</summary>
+    </key>
+    <key name="shortcut-7" type="as">
+      <default>[]</default>
+      <summary>Keyboard shortcut 7</summary>
+    </key>
+    <key name="shortcut-8" type="as">
+      <default>[]</default>
+      <summary>Keyboard shortcut 8</summary>
+    </key>
+    <key name="shortcut-9" type="as">
+      <default>[]</default>
+      <summary>Keyboard shortcut 9</summary>
+    </key>
+    <key name="shortcut-10" type="as">
+      <default>[]</default>
+      <summary>Keyboard shortcut 10</summary>
+    </key>
+    <key name="shortcut-actions" type="s">
+      <default>'{}'</default>
+      <summary>What each keyboard shortcut does (JSON)</summary>
+      <description>{"1": {"type": "toggle", "entity": "light.office"}, "2": {"type": "action", "action": "script.leave", "entity": "", "data": {}}, "3": {"type": "assist", "text": "…"}, "4": {"type": "menu"}}</description>
+    </key>
     <key name="effect-preview" type="s">
       <default>''</default>
       <summary>Plays the effect of an entity (set by the preferences)</summary>

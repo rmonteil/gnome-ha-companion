@@ -66,6 +66,11 @@ controls entities from a menu.
   the temperature in the living room?") and read the answer of the
   conversation agent of Home Assistant. A conversation continues for 5
   minutes.
+- **Keyboard shortcuts** (Shortcuts tab): up to 10 shortcuts that work
+  anywhere in GNOME, to toggle an entity, run any Home Assistant action (for
+  example `light.turn_off` on `all` to turn off everything, or a script),
+  send a sentence to Assist (the answer shows as a notification) or open the
+  menu.
 - **Favorites**: in the "All entities" submenus, the star adds an entity to
   the menu or removes it.
 - **Home Assistant notifications**: new persistent notifications show on the
@@ -109,6 +114,10 @@ controls entities from a menu.
 <p>
   <img src="docs/prefs-entities.png" alt="Preferences: entities" width="380">
   <img src="docs/prefs-appearance.png" alt="Preferences: appearance" width="380">
+</p>
+
+<p>
+  <img src="docs/prefs-shortcuts.png" alt="Preferences: keyboard shortcuts" width="420">
 </p>
 
 ### Example: camera shown on detection
@@ -210,6 +219,7 @@ and translated in `po/`.
 | `indicator.js` | Top bar indicator and menu |
 | `notifier.js` | Desktop notifications |
 | `prefs.js` | Preferences window (libadwaita) |
+| `prefsShortcuts.js` | Keyboard shortcuts page of the preferences |
 | `prefsEditors.js` | Editors of the preferences: conditions, colors, texts |
 | `iconPicker.js` | Icon picker of the preferences |
 | `lib/haClient.js` | Home Assistant WebSocket client (Soup 3) |
@@ -223,6 +233,7 @@ and translated in `po/`.
 | `lib/entityList.js` | List of entities of the preferences, and migration |
 | `lib/history.js` | History graphs of the menu |
 | `lib/mobileApp.js` | Registration as a device, notifications with buttons |
+| `lib/shortcuts.js` | Keyboard shortcuts and their actions |
 | `lib/pcSensors.js` | Sensors of the computer sent to Home Assistant |
 | `lib/mdi.js` | Material Design icons (`mdi:`) |
 | `lib/mjpeg.js` | MJPEG video stream of the cameras |
