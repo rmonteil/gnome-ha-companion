@@ -73,6 +73,11 @@ controls entities from a menu.
   Notifications sent to it show on the desktop, with their buttons
   (`data.actions`); a button fires the `mobile_app_notification_action` event,
   or opens its `uri`. `clear_notification` and `tag` work as on the phone.
+- **Sensors of the computer** (with the same registration): screen locked,
+  user active (keyboard or mouse in the last 5 minutes, screen unlocked),
+  suspended, battery level and state. For automations like "I leave my desk →
+  turn off the office". The extension keeps running on the lock screen to
+  report it, with its indicator hidden there.
 - **Connection indicator**: state in the menu, dimmed icon always shown while
   offline, countdown to the next reconnection attempt.
 - **Internal / external URL depending on the network**, like the official
@@ -213,6 +218,7 @@ and translated in `po/`.
 | `lib/entityList.js` | List of entities of the preferences, and migration |
 | `lib/history.js` | History graphs of the menu |
 | `lib/mobileApp.js` | Registration as a device, notifications with buttons |
+| `lib/pcSensors.js` | Sensors of the computer sent to Home Assistant |
 | `lib/mdi.js` | Material Design icons (`mdi:`) |
 | `lib/mjpeg.js` | MJPEG video stream of the cameras |
 

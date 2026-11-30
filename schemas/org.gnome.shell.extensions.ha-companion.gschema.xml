@@ -91,6 +91,11 @@
       <default>''</default>
       <summary>Name of this computer in Home Assistant, empty for the host name</summary>
     </key>
+    <key name="mobile-app-sensors" type="b">
+      <default>true</default>
+      <summary>Send the sensors of the computer to Home Assistant</summary>
+      <description>Screen locked, user active, suspended, battery.</description>
+    </key>
     <key name="mobile-app-registration" type="s">
       <default>''</default>
       <summary>Registration returned by Home Assistant (JSON)</summary>
