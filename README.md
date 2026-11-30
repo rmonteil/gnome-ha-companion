@@ -38,6 +38,8 @@ permet de piloter les entités depuis un menu.
   la caméra, rafraîchie toutes les 2 secondes (réglable) tant que le menu est
   ouvert. Les entités `image.*` (par exemple le dernier instantané d’une
   détection, fourni par Frigate, Reolink…) affichent leur image.
+- **Texte selon l’état** : par entité, remplacer l’état affiché (par exemple
+  « on » → « Activé », ou « Chaud ({value}) » au-dessus de 25).
 - **Couleurs** : couleur de l’icône et du texte par entité, identique dans la
   barre et le menu ou différente, et règles selon l’état (par exemple orange
   au-dessus de 25 °C).
@@ -86,7 +88,7 @@ permet de piloter les entités depuis un menu.
 
 1. Onglet **Entités**, ajoutez la caméra au menu (et à la barre si vous voulez
    la voir apparaître dans la barre).
-2. Dépliez sa ligne dans l’onglet Entités, cliquez sur **+** dans « Conditions d’affichage » et
+2. Cliquez sur sa ligne dans l’onglet Entités pour ouvrir ses réglages, puis sur **+** dans « Conditions d’affichage » et
    saisissez `binary_sensor.mouvement_entree` **est** `on`.
 3. Activez « Envoyer une notification quand elle apparaît » et, si vous voulez
    que l’image s’affiche d’elle-même, « Ouvrir le menu quand elle apparaît ».

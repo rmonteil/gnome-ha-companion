@@ -10,7 +10,7 @@ import Gtk from 'gi://Gtk';
 import {ExtensionPreferences, gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
 import {pickIcon} from './iconPicker.js';
-import {addColorRows, addConditionRows} from './prefsEditors.js';
+import {addColorRows, addConditionRows, addStateLabelRows} from './prefsEditors.js';
 import {HAClient} from './lib/haClient.js';
 import {setKeepLoaded, setMdiDir} from './lib/mdi.js';
 import {NetworkMonitor, UrlLocation, resolveUrl} from './lib/network.js';
@@ -615,12 +615,13 @@ export default class HACompanionPreferences extends ExtensionPreferences {
         ids.forEach((entityId, index) => {
             const state = this._states.get(entityId);
             const name = getEntityName(entityId, state, overrides);
-            const row = new Adw.ExpanderRow({
+            const row = new Adw.ActionRow({
                 title: escape(name),
                 subtitle: name === entityId ? '' : escape(entityId),
+                activatable: true,
+                tooltip_text: _('Settings of the entity'),
             });
-            const preview = new Gtk.Image({gicon: getEntityIcon(entityId, state, overrides)});
-            row.add_prefix(preview);
+            row.add_prefix(new Gtk.Image({gicon: getEntityIcon(entityId, state, overrides)}));
 
             const up = makeButton('go-up-symbolic', _('Move up'), () => move(index, index - 1));
             up.sensitive = index > 0;
@@ -630,74 +631,118 @@ export default class HACompanionPreferences extends ExtensionPreferences {
                 this._settings.set_strv(key,
                     this._settings.get_strv(key).filter((_x, i) => i !== index));
             });
-            // Adw.ExpanderRow prepends suffixes: add them right to left.
-            row.add_suffix(remove);
-            row.add_suffix(down);
             row.add_suffix(up);
-
-            const nameRow = new Adw.EntryRow({
-                title: _('Custom name'),
-                text: overrides[entityId]?.name ?? '',
-                show_apply_button: true,
-            });
-            nameRow.connect('apply', () => {
-                this._setOverride(entityId, 'name', nameRow.text);
-                row.title = escape(getEntityName(entityId, state, this._getOverrides()));
-            });
-            row.add_row(nameRow);
-
-            const iconRow = new Adw.EntryRow({
-                title: _('Custom icon (mdi:name, icon name or image path)'),
-                text: overrides[entityId]?.icon ?? '',
-                show_apply_button: true,
-            });
-            const applyIcon = value => {
-                iconRow.text = value;
-                this._setOverride(entityId, 'icon', value);
-                preview.gicon = getEntityIcon(entityId, state, this._getOverrides());
-            };
-            iconRow.connect('apply', () => applyIcon(iconRow.text));
-            const resetIcon = makeButton('edit-clear-symbolic', _('Default icon'),
-                () => applyIcon(''));
-            const chooseIcon = makeButton('view-app-grid-symbolic', _('Choose an icon'),
-                () => pickIcon(this._window, iconRow.text.trim(), applyIcon));
-            iconRow.add_suffix(resetIcon);
-            iconRow.add_suffix(chooseIcon);
-            row.add_row(iconRow);
-
-            const inPanel = key === 'panel-entities';
-            const field = inPanel ? 'panelDisplay' : 'menuDisplay';
-            const legacyField = inPanel ? 'panelIcon' : 'menuIcon';
-            const displayValues = ['', 'both', 'icon', 'text'];
-            const current = overrides[entityId]?.[field] ??
-                {show: 'both', hide: 'text'}[overrides[entityId]?.[legacyField]] ?? '';
-            const displayRow = new Adw.ComboRow({
-                title: inPanel ? _('Show in the top bar') : _('Show in the menu'),
-                model: Gtk.StringList.new([
-                    _('Default (Appearance tab)'), _('Icon and text'), _('Icon only'), _('Text only'),
-                ]),
-                selected: Math.max(0, displayValues.indexOf(current)),
-            });
-            displayRow.connect('notify::selected', () => {
-                this._setOverride(entityId, legacyField, '');
-                this._setOverride(entityId, field, displayValues[displayRow.selected] ?? '');
-            });
-            row.add_row(displayRow);
-
-            const prefs = this;
-            const ctx = {
-                getOverrides: () => prefs._getOverrides(),
-                setOverride: (...args) => prefs._setOverride(...args),
-                get states() {
-                    return prefs._states;
-                },
-            };
-            addColorRows(ctx, row, entityId, inPanel ? 'panel' : 'menu');
-            addConditionRows(ctx, row, entityId);
+            row.add_suffix(down);
+            row.add_suffix(remove);
+            row.add_suffix(new Gtk.Image({icon_name: 'go-next-symbolic'}));
+            row.connect('activated', () =>
+                this._openEntitySettings(entityId, key === 'panel-entities' ? 'panel' : 'menu'));
 
             group.add(row);
             this[rowsField].push(row);
         });
+    }
+
+    /** Window with the settings of an entity in the top bar or the menu. */
+    _openEntitySettings(entityId, place) {
+        const state = this._states.get(entityId);
+        const overrides = this._getOverrides();
+        const inPanel = place === 'panel';
+
+        const page = new Adw.PreferencesPage();
+        const view = new Adw.ToolbarView({content: page});
+        view.add_top_bar(new Adw.HeaderBar());
+        const window = new Adw.Window({
+            title: fmt(inPanel ? _('%s in the top bar') : _('%s in the menu'),
+                getEntityName(entityId, state, overrides)),
+            modal: true,
+            transient_for: this._window,
+            default_width: 720,
+            default_height: 760,
+            content: view,
+        });
+
+        // --- General -------------------------------------------------------
+        const general = new Adw.PreferencesGroup({
+            title: _('General'),
+            description: escape(entityId),
+        });
+        page.add(general);
+
+        const nameRow = new Adw.EntryRow({
+            title: _('Custom name'),
+            text: overrides[entityId]?.name ?? '',
+            show_apply_button: true,
+        });
+        nameRow.connect('apply', () => {
+            this._setOverride(entityId, 'name', nameRow.text);
+            window.title = fmt(inPanel ? _('%s in the top bar') : _('%s in the menu'),
+                getEntityName(entityId, state, this._getOverrides()));
+        });
+        general.add(nameRow);
+
+        const iconRow = new Adw.EntryRow({
+            title: _('Custom icon (mdi:name, icon name or image path)'),
+            text: overrides[entityId]?.icon ?? '',
+            show_apply_button: true,
+        });
+        const preview = new Gtk.Image({gicon: getEntityIcon(entityId, state, overrides)});
+        iconRow.add_prefix(preview);
+        const applyIcon = value => {
+            iconRow.text = value;
+            this._setOverride(entityId, 'icon', value);
+            preview.gicon = getEntityIcon(entityId, state, this._getOverrides());
+        };
+        iconRow.connect('apply', () => applyIcon(iconRow.text));
+        iconRow.add_suffix(makeButton('edit-clear-symbolic', _('Default icon'),
+            () => applyIcon('')));
+        iconRow.add_suffix(makeButton('view-app-grid-symbolic', _('Choose an icon'),
+            () => pickIcon(window, iconRow.text.trim(), applyIcon)));
+        general.add(iconRow);
+
+        const field = inPanel ? 'panelDisplay' : 'menuDisplay';
+        const legacyField = inPanel ? 'panelIcon' : 'menuIcon';
+        const displayValues = ['', 'both', 'icon', 'text'];
+        const current = overrides[entityId]?.[field] ??
+            {show: 'both', hide: 'text'}[overrides[entityId]?.[legacyField]] ?? '';
+        const displayRow = new Adw.ComboRow({
+            title: inPanel ? _('Show in the top bar') : _('Show in the menu'),
+            model: Gtk.StringList.new([
+                _('Default (Appearance tab)'), _('Icon and text'), _('Icon only'), _('Text only'),
+            ]),
+            selected: Math.max(0, displayValues.indexOf(current)),
+        });
+        displayRow.connect('notify::selected', () => {
+            this._setOverride(entityId, legacyField, '');
+            this._setOverride(entityId, field, displayValues[displayRow.selected] ?? '');
+        });
+        general.add(displayRow);
+
+        // --- Editors -------------------------------------------------------
+        const prefs = this;
+        const ctx = {
+            getOverrides: () => prefs._getOverrides(),
+            setOverride: (...args) => prefs._setOverride(...args),
+            get states() {
+                return prefs._states;
+            },
+        };
+        const addGroup = build => {
+            const group = new Adw.PreferencesGroup();
+            page.add(group);
+            build(group);
+        };
+        addGroup(g => addStateLabelRows(ctx, g, entityId));
+        addGroup(g => addColorRows(ctx, g, entityId, place));
+        addGroup(g => addConditionRows(ctx, g, entityId));
+
+        // Names and icons of the lists may have changed.
+        window.connect('close-request', () => {
+            this._rebuildSelected();
+            return false;
+        });
+        window.present();
+        return window;
     }
 
     _updateSearch() {

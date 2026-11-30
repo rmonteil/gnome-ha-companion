@@ -213,6 +213,13 @@ function treeTests() {
         ['binary_sensor.motion', 'sensor.lux', 'sun.sun']);
     eq('legacy flat list', isEntityVisible({match: 'any', conditions: [door, dark]}, get), true);
 
+    // Texts depending on the state
+    const labels = [{op: 'eq', value: 'on', text: 'Activé'}, {op: 'gt', value: '25', text: 'Chaud ({value})'}];
+    eq('state label on', formatEntityState({state: 'on'}, 'switch.x', {labels}).value, 'Activé');
+    eq('state label off untouched', formatEntityState({state: 'off'}, 'switch.x', {labels}).value, 'Off');
+    eq('state label template', formatEntityState({state: '27', attributes: {unit_of_measurement: '°C'}},
+        'sensor.t', {labels}).value, 'Chaud (27\u00a0°C)');
+
     // Colors
     const temp = {state: '27'};
     const getT = id => (id === 'sensor.t' ? temp : undefined);

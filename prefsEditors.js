@@ -17,7 +17,6 @@ import {fmt, getEntityName} from './lib/entities.js';
 
 const INDENT = 24;
 
-const escape = text => GLib.markup_escape_text(text ?? '', -1);
 
 function operatorLabels() {
     return [_('is'), _('is not'), _('is above'), _('is below')];
@@ -113,25 +112,24 @@ function countConditions(group) {
 }
 
 /**
- * Rows editing the display conditions of an entity, inside its expander row.
+ * Rows editing the display conditions of an entity, in a preferences group.
  *
  * @param {object} ctx {getOverrides, setOverride, states}
- * @param {Adw.ExpanderRow} expander
+ * @param {Adw.PreferencesGroup} group
  * @param {string} entityId
  */
-export function addConditionRows(ctx, expander, entityId) {
+export function addConditionRows(ctx, group, entityId) {
     const override = ctx.getOverrides()[entityId] ?? {};
     const tree = cloneGroup({match: override.match, conditions: override.conditions});
 
-    const header = new Adw.ActionRow({
-        title: escape(_('Display conditions')),
-        subtitle: escape(_('Show this entity only while other entities are in a given state, e.g. a camera while motion is detected')),
-    });
-    expander.add_row(header);
+    group.title = _('Display conditions');
+    group.description = _('Show this entity only while other entities are in a given state, e.g. a camera while motion is detected');
+    const header = new Gtk.Box({spacing: 6, valign: Gtk.Align.CENTER});
+    group.set_header_suffix(header);
 
     const box = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, margin_bottom: 6});
     const treeRow = new Gtk.ListBoxRow({activatable: false, child: box});
-    expander.add_row(treeRow);
+    group.add(treeRow);
 
     const notifyRow = new Adw.SwitchRow({
         title: _('Notify when it appears'),
@@ -139,7 +137,7 @@ export function addConditionRows(ctx, expander, entityId) {
     });
     notifyRow.connect('notify::active', () =>
         ctx.setOverride(entityId, 'notify', notifyRow.active));
-    expander.add_row(notifyRow);
+    group.add(notifyRow);
 
     const popupRow = new Adw.SwitchRow({
         title: _('Open the menu when it appears'),
@@ -148,7 +146,7 @@ export function addConditionRows(ctx, expander, entityId) {
     });
     popupRow.connect('notify::active', () =>
         ctx.setOverride(entityId, 'popup', popupRow.active));
-    expander.add_row(popupRow);
+    group.add(popupRow);
 
     const saveNow = () => {
         const clean = cleanGroup(tree);
@@ -194,9 +192,9 @@ export function addConditionRows(ctx, expander, entityId) {
                 () => addGroup(group)));
         }
     };
-    header.add_suffix(button('view-list-bullet-symbolic', _('Add a group of conditions'),
+    header.append(button('view-list-bullet-symbolic', _('Add a group of conditions'),
         () => addGroup(tree)));
-    header.add_suffix(button('list-add-symbolic', _('Add a condition'), () => addCondition(tree)));
+    header.append(button('list-add-symbolic', _('Add a condition'), () => addCondition(tree)));
 
     const matchDropDown = group => {
         const d = dropDown([_('all of'), _('any of')], group.match === 'any' ? 1 : 0);
@@ -359,29 +357,26 @@ function colorChooser(label, value, onChange) {
 
 /**
  * Rows editing the colors of an entity in the top bar ('panel') or in the
- * menu ('menu'), inside its expander row.
+ * menu ('menu'), in a preferences group.
  *
  * @param {object} ctx {getOverrides, setOverride, states}
- * @param {Adw.ExpanderRow} expander
+ * @param {Adw.PreferencesGroup} group
  * @param {string} entityId
  * @param {string} place 'panel' or 'menu'
  */
-export function addColorRows(ctx, expander, entityId, place) {
-    const header = new Adw.ActionRow({
-        title: escape(_('Colors')),
-        subtitle: escape(_('Color of the icon and of the text, possibly depending on the state')),
-    });
-    expander.add_row(header);
+export function addColorRows(ctx, group, entityId, place) {
+    group.title = _('Colors');
+    group.description = _('Color of the icon and of the text, possibly depending on the state');
 
     const sameRow = new Adw.SwitchRow({
         title: _('Same colors in the top bar and in the menu'),
         active: hasSameColors(ctx.getOverrides()[entityId]),
     });
-    expander.add_row(sameRow);
+    group.add(sameRow);
 
     const box = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, margin_bottom: 6});
     const colorsRow = new Gtk.ListBoxRow({activatable: false, child: box});
-    expander.add_row(colorsRow);
+    group.add(colorsRow);
 
     let spec;
     const key = () => (place === 'menu' && !sameRow.active ? 'menuColors' : 'colors');
@@ -503,5 +498,99 @@ export function addColorRows(ctx, expander, entityId, place) {
     });
 
     load();
+    rebuild();
+}
+
+// =========================================================================
+// Text depending on the state
+// =========================================================================
+
+/**
+ * Rows editing the texts shown instead of the state, e.g. "Enabled" for
+ * "on", in a preferences group.
+ *
+ * @param {object} ctx {getOverrides, setOverride, states}
+ * @param {Adw.PreferencesGroup} group
+ * @param {string} entityId
+ */
+export function addStateLabelRows(ctx, group, entityId) {
+    group.title = _('Text depending on the state');
+    group.description = _('Replaces the state shown in the top bar and the menu. The first rule met applies. The text can use {value}, {state} and {unit}.');
+
+    const labels = (ctx.getOverrides()[entityId]?.stateLabels ?? [])
+        .filter(Boolean)
+        .map(l => ({
+            op: OPERATORS.includes(l.op) ? l.op : 'eq',
+            value: l.value ?? '',
+            text: l.text ?? '',
+        }));
+
+    const box = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, margin_top: 6, margin_bottom: 6});
+    const row = new Gtk.ListBoxRow({activatable: false, child: box});
+    group.add(row);
+
+    const saveNow = () => ctx.setOverride(entityId, 'stateLabels', labels
+        .filter(l => l.text.trim() !== '')
+        .map(l => ({op: l.op, value: l.value.trim(), text: l.text.trim()})));
+    const save = debouncer(row, saveNow);
+
+    const state = ctx.states.get(entityId);
+    const rebuild = () => {
+        clear(box);
+        for (const label of labels) {
+            const r = line(0);
+            r.append(new Gtk.Label({label: _('If the state'), css_classes: ['dim-label']}));
+            const operator = dropDown(operatorLabels(), OPERATORS.indexOf(label.op));
+            operator.connect('notify::selected', () => {
+                label.op = OPERATORS[operator.selected];
+                saveNow();
+            });
+            const valueEntry = new Gtk.Entry({
+                text: label.value,
+                placeholder_text: state?.state ?? 'on',
+                width_chars: 8,
+                tooltip_text: _('State to compare with. Several values can be separated by commas.'),
+            });
+            valueEntry.connect('changed', () => {
+                label.value = valueEntry.text;
+                save();
+            });
+            const textEntry = new Gtk.Entry({
+                text: label.text,
+                placeholder_text: _('Enabled'),
+                hexpand: true,
+                tooltip_text: _('Text to show'),
+            });
+            textEntry.connect('changed', () => {
+                label.text = textEntry.text;
+                save();
+            });
+            r.append(operator);
+            r.append(valueEntry);
+            r.append(new Gtk.Label({label: '→', css_classes: ['dim-label']}));
+            r.append(textEntry);
+            r.append(button('user-trash-symbolic', _('Remove'), () => {
+                labels.splice(labels.indexOf(label), 1);
+                rebuild();
+                saveNow();
+            }));
+            box.append(r);
+        }
+        if (labels.length === 0) {
+            box.append(new Gtk.Label({
+                label: state
+                    ? fmt(_('No custom text. Current state: %s'), state.state)
+                    : _('No custom text'),
+                css_classes: ['dim-label'],
+                margin_top: 6,
+                margin_bottom: 6,
+            }));
+        }
+    };
+
+    group.set_header_suffix(button('list-add-symbolic', _('Add a text'), () => {
+        labels.push({op: 'eq', value: state?.state ?? 'on', text: ''});
+        rebuild();
+    }));
     rebuild();
 }
