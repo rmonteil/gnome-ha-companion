@@ -57,15 +57,15 @@ function pureTests() {
     eq('ws url invalid', toWebSocketUrl('ftp://x'), null);
     eq('ws url empty', toWebSocketUrl(''), null);
 
-    const cfg = {mode: 'auto', internalUrl: 'http://in', externalUrl: 'https://out', homeSsids: ['Maison'], wiredIsHome: false};
-    eq('auto at home', resolveUrl(cfg, {available: true, ssids: ['Maison'], wired: false}).url, 'http://in');
-    eq('auto away', resolveUrl(cfg, {available: true, ssids: ['Café'], wired: false}).url, 'https://out');
+    const cfg = {mode: 'auto', internalUrl: 'http://in', externalUrl: 'https://out', homeSsids: ['HomeWifi'], wiredIsHome: false};
+    eq('auto at home', resolveUrl(cfg, {available: true, ssids: ['HomeWifi'], wired: false}).url, 'http://in');
+    eq('auto away', resolveUrl(cfg, {available: true, ssids: ['CafeWifi'], wired: false}).url, 'https://out');
     eq('auto no NM', resolveUrl(cfg, {available: false, ssids: [], wired: false}).url, 'https://out');
     eq('auto wired not home', resolveUrl(cfg, {available: true, ssids: [], wired: true}).url, 'https://out');
     eq('auto wired home', resolveUrl({...cfg, wiredIsHome: true}, {available: true, ssids: [], wired: true}).url, 'http://in');
     eq('auto no external', resolveUrl({...cfg, externalUrl: ''}, {available: true, ssids: [], wired: false}).url, 'http://in');
     eq('force internal', resolveUrl({...cfg, mode: 'internal'}, {available: true, ssids: [], wired: false}).url, 'http://in');
-    eq('force external', resolveUrl({...cfg, mode: 'external'}, {available: true, ssids: ['Maison'], wired: false}).url, 'https://out');
+    eq('force external', resolveUrl({...cfg, mode: 'external'}, {available: true, ssids: ['HomeWifi'], wired: false}).url, 'https://out');
     eq('nothing', resolveUrl({...cfg, internalUrl: '', externalUrl: ''}, {available: true, ssids: [], wired: false}).location, 'none');
 
     const m = new Map();
@@ -129,7 +129,7 @@ async function clientTests() {
     client.configure({url: fake.url, token: TOKEN});
     await until(() => client.entities.size === 2);
     eq('connected', client.state, ConnectionState.CONNECTED);
-    eq('config', client.config?.location_name, 'Maison');
+    eq('config', client.config?.location_name, 'Home');
     eq('filtered entities', [...client.entities.keys()].sort(), ['light.kitchen', 'sensor.living_room_temperature']);
 
     const states = await client.fetchStates();
@@ -152,8 +152,8 @@ async function clientTests() {
 
     // Areas (directly or through the device)
     await until(() => client.areas.size > 0);
-    eq('area direct', client.areas.get('light.kitchen'), 'Cuisine');
-    eq('area via device', client.areas.get('camera.entrance'), 'Entrée');
+    eq('area direct', client.areas.get('light.kitchen'), 'Kitchen');
+    eq('area via device', client.areas.get('camera.entrance'), 'Entrance');
     eq('no area', client.areas.get('lock.front'), undefined);
 
     // Persistent notifications
@@ -161,9 +161,9 @@ async function clientTests() {
     eq('notifications current', [...client.notifications.keys()], ['welcome']);
     let lastNotificationEvent = null;
     client.connect('notifications-changed', (_c, e) => (lastNotificationEvent = e));
-    fake.addNotification('Porte', 'La porte est ouverte');
+    fake.addNotification('Door', 'The door is open');
     await until(() => lastNotificationEvent?.type === 'added');
-    eq('notification added', client.notifications.get(lastNotificationEvent.ids[0])?.message, 'La porte est ouverte');
+    eq('notification added', client.notifications.get(lastNotificationEvent.ids[0])?.message, 'The door is open');
     await client.callService('persistent_notification', 'dismiss', undefined, {notification_id: 'welcome'});
     await until(() => !client.notifications.has('welcome'));
     eq('notification dismissed', client.notifications.has('welcome'), false);
@@ -254,11 +254,11 @@ function treeTests() {
     eq('legacy flat list', isEntityVisible({match: 'any', conditions: [door, dark]}, get), true);
 
     // Texts depending on the state
-    const labels = [{op: 'eq', value: 'on', text: 'Activé'}, {op: 'gt', value: '25', text: 'Chaud ({value})'}];
-    eq('state label on', formatEntityState({state: 'on'}, 'switch.x', {labels}).value, 'Activé');
+    const labels = [{op: 'eq', value: 'on', text: 'Enabled'}, {op: 'gt', value: '25', text: 'Hot ({value})'}];
+    eq('state label on', formatEntityState({state: 'on'}, 'switch.x', {labels}).value, 'Enabled');
     eq('state label off untouched', formatEntityState({state: 'off'}, 'switch.x', {labels}).value, 'Off');
     eq('state label template', formatEntityState({state: '27', attributes: {unit_of_measurement: '°C'}},
-        'sensor.t', {labels}).value, 'Chaud (27\u00a0°C)');
+        'sensor.t', {labels}).value, 'Hot (27\u00a0°C)');
 
     // Colors
     const temp = {state: '27'};
