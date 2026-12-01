@@ -26,6 +26,16 @@ Before each upload, update `version-name` in `metadata.json`. Do not add a
 4. Once accepted, the extension can be installed from the website and from
    the Extension Manager app.
 
+## Icon and screenshot
+
+extensions.gnome.org does not read them from the zip: upload them on the page
+of the extension once it exists.
+
+- **Icon**: `docs/icon.png` (256 × 256, rendered from `docs/icon.svg`). The
+  top-bar icon in the zip stays `icons/ha-companion-symbolic.svg`.
+- **Screenshot**: `docs/menu.png` (top bar and menu). `docs/card.png` (card
+  opened by a rule) is a good alternative.
+
 ## Notes for the reviewer
 
 These can be pasted in the review discussion if questions come up:
