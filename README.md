@@ -26,6 +26,7 @@ and keyboard shortcuts.
   - [Preferences](#preferences)
 - [Installation](#installation)
 - [Setup](#setup)
+- [Configuration file](#configuration-file)
 - [Examples](#examples)
 - [Development](#development)
 - [License](#license)
@@ -193,6 +194,9 @@ Each entity has an ordered list of rules: **"When <conditions>, then
   (name, entity id, state and icon), action fields the actions of Home
   Assistant, value fields the values the entity can take. Arrows and Enter,
   or a click, pick one.
+- **Configuration file**: the settings are also kept in
+  `~/.config/ha-companion/config.json`, so they can be versioned in git.
+  See [Configuration file](#configuration-file).
 - **Backup**: export the settings to a JSON file and import them, for
   example on another computer. The access token is not exported.
 - Translated into French.
@@ -242,6 +246,48 @@ gnome-extensions enable ha-companion@rmonteil.github.io
 <p>
   <img src="docs/prefs-server.png" alt="Server section" width="480">
 </p>
+
+## Configuration file
+
+The extension keeps its settings in a JSON file, by default
+`~/.config/ha-companion/config.json`, in sync with the preferences:
+
+- a change in the preferences rewrites the file;
+- a change of the file (edited by hand, `git pull`) applies at once. A
+  setting missing from the file goes back to its default.
+
+The file only holds the settings that differ from their default, with
+sorted keys, so diffs stay short:
+
+```json
+{
+  "format": "ha-companion-settings",
+  "version": 2,
+  "settings": {
+    "entity-order": ["sensor.living_room_temperature", "light.office"],
+    "entity-overrides": {
+      "sensor.living_room_temperature": {"icon": "mdi:thermometer"}
+    },
+    "internal-url": "http://homeassistant.local:8123",
+    "panel-entities": ["sensor.living_room_temperature"]
+  }
+}
+```
+
+The keys are those of the GSettings schema
+(`schemas/org.gnome.shell.extensions.ha-companion.gschema.xml`). To keep
+the file in a repository, choose its path in **Backup > Configuration file**
+or make `~/.config/ha-companion/config.json` a symbolic link to it.
+
+The file holds no secret: the access token stays in the keyring of each
+computer, and the registration of the computer in Home Assistant (with its
+webhook) and its device name stay in the settings of each computer.
+
+A file that is not valid JSON is never overwritten: a notification tells
+what is wrong, and the extension keeps its settings until the file is
+fixed. Values that do not fit their setting are skipped, with a
+notification. When both the file and the settings changed while the
+extension was off, the file wins.
 
 ## Examples
 
@@ -349,7 +395,8 @@ interface in English (`LANG=en_US.UTF-8`).
 | `lib/rules.js` | Rules of the entities, and conversion of older settings |
 | `lib/card.js` | Card of an entity: its blocks |
 | `lib/assist.js` | Assist conversations through the Assist pipeline |
-| `lib/configFile.js` | Export and import of the settings |
+| `lib/configFile.js` | Settings as JSON: export, import, configuration file |
+| `lib/configSync.js` | Keeps the configuration file and the settings in sync |
 | `lib/effects.js` | Background effects of the top bar |
 | `lib/colors.js` | Colors of the rules |
 | `lib/entityList.js` | List of entities of the preferences, and migration |

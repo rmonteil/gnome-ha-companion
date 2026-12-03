@@ -264,5 +264,15 @@
       <default>false</default>
       <summary>Show when each entity last changed</summary>
     </key>
+    <!-- Configuration file -->
+    <key name="config-file" type="s">
+      <default>''</default>
+      <summary>Configuration file</summary>
+      <description>JSON file kept in sync with these settings, to version them. Empty for ~/.config/ha-companion/config.json.</description>
+    </key>
+    <key name="config-file-synced" type="s">
+      <default>''</default>
+      <summary>Checksums of the configuration file and of the settings at the last sync</summary>
+    </key>
   </schema>
 </schemalist>

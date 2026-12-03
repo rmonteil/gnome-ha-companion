@@ -18,6 +18,7 @@ import {
     addClickActionRows, clickActionSummary,
 } from './prefsEditors.js';
 import {exportConfig, importConfig} from './lib/configFile.js';
+import {configFilePath} from './lib/configSync.js';
 import {notifyServiceName} from './lib/mobileApp.js';
 import {SENSOR_SWITCHES} from './lib/pcSensors.js';
 import {migrateOverrides, reconcileOrder, sortByOrder} from './lib/entityList.js';
@@ -1520,9 +1521,76 @@ export default class HACompanionPreferences extends ExtensionPreferences {
         });
         importRow.add_suffix(new Gtk.Image({icon_name: 'document-open-symbolic'}));
         importRow.connect('activated', () => this._importSettings());
-        return makePage([makeGroup([exportRow, importRow], {
+        return makePage([this._buildConfigFileGroup(), makeGroup([exportRow, importRow], {
+            title: _('Export and Import'),
             description: _('Save the settings to a file, or load them on another computer. The access token is not included.'),
         })]);
+    }
+
+    _buildConfigFileGroup() {
+        const s = this._settings;
+        const row = new Adw.ActionRow({
+            title: _('Configuration file'),
+            subtitle_selectable: true,
+        });
+        const button = (icon, tooltip, callback) => {
+            const b = new Gtk.Button({
+                icon_name: icon,
+                tooltip_text: tooltip,
+                valign: Gtk.Align.CENTER,
+                css_classes: ['flat'],
+            });
+            b.connect('clicked', callback);
+            row.add_suffix(b);
+            return b;
+        };
+        const resetButton = button('edit-undo-symbolic', _('Use the default file'),
+            () => s.reset('config-file'));
+        button('folder-open-symbolic', _('Show in Files'), () => {
+            const file = Gio.File.new_for_path(configFilePath(s.get_string('config-file')));
+            new Gtk.FileLauncher({file}).open_containing_folder(this._window, null, null);
+        });
+        button('document-edit-symbolic', _('Choose another file'), () => this._chooseConfigFile());
+
+        const update = () => {
+            const path = configFilePath(s.get_string('config-file'));
+            const home = GLib.get_home_dir();
+            row.subtitle = escape(path.startsWith(`${home}/`) ? `~${path.slice(home.length)}` : path);
+            resetButton.visible = s.get_string('config-file') !== '';
+        };
+        update();
+        const id = s.connect('changed::config-file', update);
+        row.connect('destroy', () => s.disconnect(id));
+
+        return makeGroup([row], {
+            title: _('Configuration File'),
+            description: _('The settings are also kept in this JSON file, so you can version it, with git for example. Changes to the file apply at once. The access token and the registration of this computer are not in it.'),
+        });
+    }
+
+    _chooseConfigFile() {
+        const current = Gio.File.new_for_path(configFilePath(this._settings.get_string('config-file')));
+        const dialog = new Gtk.FileDialog({
+            title: _('Configuration file'),
+            initial_file: current,
+            filters: this._configFilter(),
+            accept_label: _('Use'),
+            modal: true,
+        });
+        // A save dialog, to pick an existing file or name a new one.
+        dialog.save(this._window, null, (d, result) => {
+            let file;
+            try {
+                file = d.save_finish(result);
+            } catch {
+                return; // Cancelled.
+            }
+            const path = file.get_path();
+            if (!path)
+                return;
+            const fallback = configFilePath('');
+            this._settings.set_string('config-file', path === fallback ? '' : path);
+        });
     }
 
     _buildAboutSection() {
