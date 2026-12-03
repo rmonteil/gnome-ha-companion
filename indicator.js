@@ -55,6 +55,43 @@ function applyColors(indicator, entityId, place, icon, labels) {
         label.style = colorStyle(colors.text) || null;
 }
 
+/**
+ * Makes a menu item look and behave like a plain row when a click on it does
+ * nothing: no hover or focus highlight, no click. PopupBaseMenuItem has no
+ * setter for this, and turning `reactive` off would grey the row out.
+ */
+function setItemInteractive(item, interactive) {
+    if (item._interactive === interactive)
+        return;
+    item._interactive = interactive;
+    if (!item._interactiveEnterId) {
+        // The row under the pointer would otherwise keep the highlight of
+        // the row that had the focus before, as GNOME moves the focus to the
+        // hovered row only.
+        item._interactiveEnterId = item.connect('enter-event', () => {
+            const menuActor = item._getTopMenu()?.actor;
+            if (!isItemInteractive(item) && menuActor?.contains(global.stage.key_focus))
+                menuActor.grab_key_focus();
+            return Clutter.EVENT_PROPAGATE;
+        });
+    }
+    item.track_hover = interactive;
+    item.can_focus = interactive;
+    // GNOME 46+; GNOME 45 handles the clicks in the vfuncs, so activate()
+    // also checks isItemInteractive().
+    if (item._clickAction)
+        item._clickAction.enabled = interactive;
+    if (!interactive) {
+        item.hover = false;
+        item.remove_style_class_name('selected');
+        item.remove_style_pseudo_class('active');
+    }
+}
+
+function isItemInteractive(item) {
+    return item._interactive !== false;
+}
+
 const EntityMenuItem = GObject.registerClass(
 class EntityMenuItem extends PopupMenu.PopupBaseMenuItem {
     _init(entityId, indicator, {favoriteButton = false, inCard = false} = {}) {
@@ -194,6 +231,8 @@ class EntityMenuItem extends PopupMenu.PopupBaseMenuItem {
             this.remove_style_class_name('ha-companion-unavailable');
 
         this.accessible_name = `${this._nameLabel.text} ${value}`;
+        setItemInteractive(this, !this._customClick ||
+            indicator.hasClickAction(this._entityId, 'menu'));
 
         if (this._favoriteButton) {
             const favorite = indicator.isFavorite(this._entityId);
@@ -205,6 +244,8 @@ class EntityMenuItem extends PopupMenu.PopupBaseMenuItem {
     }
 
     activate(event) {
+        if (!isItemInteractive(this))
+            return;
         if (this._customClick && this._indicator.runClick(this._entityId, 'menu')) {
             super.activate(event);
             return;
@@ -328,6 +369,7 @@ class CameraMenuItem extends PopupMenu.PopupBaseMenuItem {
         this._icon.visible = indicator.showEntityIcon(this._entityId, 'menu');
         this._icon.gicon = getEntityIcon(this._entityId, entity, overrides);
         this._nameLabel.text = getEntityName(this._entityId, entity, overrides);
+        setItemInteractive(this, indicator.hasClickAction(this._entityId, 'menu'));
         const showText = indicator.showEntityText(this._entityId, 'menu');
         this._nameLabel.opacity = showText ? 255 : 0;
         this._valueLabel.visible = showText;
@@ -503,6 +545,8 @@ class CameraMenuItem extends PopupMenu.PopupBaseMenuItem {
     }
 
     activate(event) {
+        if (!isItemInteractive(this))
+            return;
         if (!this._indicator.runClick(this._entityId, 'menu'))
             this._indicator.openHistory(this._entityId);
         super.activate(event);
@@ -1510,6 +1554,15 @@ class HAIndicator extends PanelMenu.Button {
         default:
             return false;
         }
+    }
+
+    /**
+     * Whether a click on an entity in a place does something: false when
+     * its click action is "Nothing" (or incomplete).
+     */
+    hasClickAction(entityId, place) {
+        return resolveClick(getClickAction(this._overrides[entityId], place),
+            entityId).kind !== 'none';
     }
 
     openHistory(entityId) {
