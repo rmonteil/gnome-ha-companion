@@ -61,6 +61,8 @@ export function attachCompletion(widget, getItems, {multi = false, onPick = null
 
     let items = [];
     let picking = false;
+    // Number of suggestions the shown popover was sized for.
+    let shownCount = 0;
 
     const query = () => (multi ? lastSegment(widget.text).query : widget.text.trim());
 
@@ -109,11 +111,14 @@ export function attachCompletion(widget, getItems, {multi = false, onPick = null
         }
         list.select_row(list.get_row_at_index(0));
         scrolled.get_vadjustment().value = 0;
+        // A shown popover keeps the size of its first list on recent GTK
+        // versions, even after present(), which cut the new suggestions off:
+        // show it again to fit it to the new list.
+        if (popover.visible && items.length !== shownCount)
+            popover.popdown();
+        shownCount = items.length;
         if (!popover.visible)
             popover.popup();
-        else
-            // A shown popover keeps its size: fit it to the new list.
-            popover.present();
     };
 
     list.connect('row-activated', (_list, row) => {
