@@ -65,7 +65,8 @@ and keyboard shortcuts.
   card, show its history, open a page of Home Assistant
   (`/lovelace/energy`) or a URL, run any action (for example
   `input_number.set_value` with `{"value": 20}`) on this entity, another one
-  or none, or do nothing.
+  or none, or do nothing. A menu row that does nothing on click is not
+  highlighted under the pointer.
 - **Display precision**: numbers use the display precision set for the
   entity in Home Assistant, unless a number of decimal places is set in the
   preferences.
