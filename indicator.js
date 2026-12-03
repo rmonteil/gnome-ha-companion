@@ -27,7 +27,7 @@ import {paintEffect} from './lib/effects.js';
 import {isNumericEntity, paintSparkline, parseHistory} from './lib/history.js';
 import {cardEntities, getCard} from './lib/card.js';
 import {
-    effectOf, getRuleEntities, getRules, hasChangedCondition, isRuleMet, ruleColors, ruleEffect,
+    appliesIn, effectOf, getRuleEntities, getRules, hasChangedCondition, isRuleMet, ruleColors, ruleEffect,
     ruleEntities, ruleText, rulesHaveEffect, shownByRules,
 } from './lib/rules.js';
 import {getClickAction, resolveClick} from './lib/clickActions.js';
@@ -1265,7 +1265,7 @@ class HAIndicator extends PanelMenu.Button {
                 return;
             }
             const effect = effectOf(rule);
-            if (effect && rule.places.includes('panel'))
+            if (effect)
                 this._panelItems.get(id)?.forEach(item => item.playEffect(effect));
             if (rule.card !== undefined)
                 this.openCard(id, {auto: true, seconds: rule.card || 10});
@@ -1480,7 +1480,7 @@ class HAIndicator extends PanelMenu.Button {
             return true;
         const now = GLib.get_monotonic_time();
         return this.rulesOf(entityId).some((rule, index) => {
-            if (rule.show === undefined || !rule.places.includes(place))
+            if (!appliesIn(rule, 'show', place))
                 return false;
             if (rule.show > 0)
                 return (this._showUntil.get(`${entityId}#${index}`) ?? 0) > now;
@@ -1965,7 +1965,7 @@ class HAIndicator extends PanelMenu.Button {
                     this.openCard(id, {auto: true, seconds: rule.card});
                 // A change of the entity itself plays its effect already.
                 const effect = effectOf(rule);
-                if (effect && rule.places.includes('panel') && !changed?.has(id))
+                if (effect && !changed?.has(id))
                     this._panelItems.get(id)?.forEach(item => item.playEffect(effect));
             });
         }

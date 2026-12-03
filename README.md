@@ -92,7 +92,9 @@ Each entity has an ordered list of rules: **"When <conditions>, then
   time), play an effect, change the color of the icon and of the text,
   replace the text ("Hot ({value})"), open the card of the entity, send a
   GNOME notification.
-- Each rule applies to the top bar, the menu or both. From top to bottom,
+- Showing the entity, its color and its text each apply to the top bar,
+  the menu or both, so a rule can change the text in the top bar only and
+  the color everywhere. Effects play in the top bar. From top to bottom,
   the highest rule met wins.
 - An entity can be **visible always, or only when a rule shows it**: for
   example the motion sensor of the entrance only while motion is detected.
