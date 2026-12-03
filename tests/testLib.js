@@ -35,7 +35,7 @@ import {
 } from '../lib/effects.js';
 import {MjpegParser} from '../lib/mjpeg.js';
 import {
-    getRuleEntities, getRules, isRuleMet, legacyRules, migrateEntry, migrateRules, ruleColors,
+    appliesIn, getRuleEntities, getRules, isRuleMet, legacyRules, migrateEntry, migrateRules, ruleColors,
     ruleEffect, ruleText, rulesHaveEffect, shownByRules,
 } from '../lib/rules.js';
 import {cardEntities, defaultBlocks, getCard} from '../lib/card.js';
@@ -1014,6 +1014,20 @@ function ruleTests() {
     const placed = getRules({rules: [{conditions: [], places: ['menu'], color: {icon: '#123456'}}]}, id);
     eq('place of a rule', [ruleColors(placed, 'panel', get).icon, ruleColors(placed, 'menu', get).icon],
         [null, '#123456']);
+    // Each action has its own places; the places of a whole rule (older
+    // versions) become the places of each action.
+    eq('places of a rule become those of its actions', placed[0].where, {color: ['menu']});
+    const split = getRules({rules: [{conditions: [], show: 0, color: {icon: '#123456'}, text: 'Hi',
+        where: {text: ['panel'], color: ['panel', 'menu']}}]}, id);
+    eq('places per action', split[0].where, {show: ['panel', 'menu'], color: ['panel', 'menu'], text: ['panel']});
+    eq('text in the top bar only', [ruleText(split, 'panel', get), ruleText(split, 'menu', get)], ['Hi', null]);
+    eq('color in both', [ruleColors(split, 'panel', get).icon, ruleColors(split, 'menu', get).icon],
+        ['#123456', '#123456']);
+    check('shown in a place', appliesIn(split[0], 'show', 'menu') && !appliesIn(split[0], 'effect', 'panel'));
+    eq('effect of a rule out of the top bar dropped', getRules({rules: [
+        {conditions: [], places: ['menu'], effect: {type: 'blink'}}]}, id)[0].effect, undefined);
+    eq('effect kept with places per action', getRules({rules: [
+        {conditions: [], where: {text: ['menu']}, text: '', effect: {type: 'blink'}}]}, id)[0].effect.type, 'blink');
     eq('no effect wins', ruleEffect(getRules({rules: [
         {conditions: [], effect: {type: ''}}, {conditions: [], effect: {type: 'blink'}},
     ]}, id), get, new Set()), null);

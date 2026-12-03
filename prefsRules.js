@@ -22,7 +22,7 @@ import {
     DEFAULT_EFFECT_COLOR, DEFAULT_EFFECT_DURATION, EFFECTS, EFFECT_PRESETS, MAX_EFFECT_DURATION,
 } from './lib/effects.js';
 import {fmt, getEntityName} from './lib/entities.js';
-import {MAX_RULE_SECONDS, PLACES, getRules} from './lib/rules.js';
+import {MAX_RULE_SECONDS, PLACED_ACTIONS, PLACES, getRules} from './lib/rules.js';
 
 const escape = text => GLib.markup_escape_text(text ?? '', -1);
 
@@ -56,11 +56,14 @@ function secondsRow(title, subtitle, value, lower, onChange) {
     return row;
 }
 
-/** Labels of the places of a rule. */
-function placesLabel(places) {
+/** An action of a rule, with its place when it applies in one only. */
+function withPlace(rule, action, text) {
+    const places = rule.where?.[action] ?? PLACES;
     if (places.length === PLACES.length)
-        return _('Everywhere');
-    return places[0] === 'panel' ? _('Top bar') : _('Menu');
+        return text;
+    if (!places.length)
+        return fmt(_('%s (nowhere)'), text);
+    return places[0] === 'panel' ? fmt(_('%s (top bar)'), text) : fmt(_('%s (menu)'), text);
 }
 
 function effectName(effect) {
@@ -77,13 +80,13 @@ function effectName(effect) {
 export function ruleActionsText(rule) {
     const parts = [];
     if (rule.show !== undefined)
-        parts.push(rule.show ? fmt(_('shown %d s'), rule.show) : _('shown'));
+        parts.push(withPlace(rule, 'show', rule.show ? fmt(_('shown %d s'), rule.show) : _('shown')));
     if (rule.effect)
         parts.push(effectName(rule.effect).toLowerCase());
     if (rule.color)
-        parts.push(_('color'));
+        parts.push(withPlace(rule, 'color', _('color')));
     if (rule.text !== undefined)
-        parts.push(fmt(_('text “%s”'), rule.text));
+        parts.push(withPlace(rule, 'text', fmt(_('text “%s”'), rule.text)));
     if (rule.card !== undefined)
         parts.push(rule.card ? fmt(_('opens the card %d s'), rule.card) : _('opens the card'));
     if (rule.notify)
@@ -126,13 +129,8 @@ export class EntityRules {
         });
         const rules = this._rules(entityId);
         rules.forEach((rule, index) => {
-            const tag = new Gtk.Label({
-                label: placesLabel(rule.places),
-                css_classes: ['ha-tag'],
-                valign: Gtk.Align.CENTER,
-            });
             const row = navigationRow(conditionsText(rule, entityId, id => this._nameOf(id)),
-                ruleActionsText(rule), () => this.openRulePage(entityId, index), [tag]);
+                ruleActionsText(rule), () => this.openRulePage(entityId, index));
             row.add_prefix(new Gtk.Image({
                 icon_name: 'list-drag-handle-symbolic',
                 css_classes: ['dim-label'],
@@ -148,7 +146,6 @@ export class EntityRules {
             list.push({
                 match: 'all',
                 conditions: [{entity: entityId, op: 'eq', value: this._prefs.states.get(entityId)?.state ?? 'on'}],
-                places: [...PLACES],
             });
             this._saveRules(entityId, list);
             this.openRulePage(entityId, list.length - 1);
@@ -215,11 +212,40 @@ export class EntityRules {
                     refill();
             };
             const set = (field, value, rebuild = false) => {
-                if (value === undefined)
+                if (value === undefined) {
                     delete rule[field];
-                else
+                    delete rule.where?.[field];
+                } else {
                     rule[field] = value;
+                }
                 save(rebuild);
+            };
+
+            // Top bar and menu toggles of an action that applies in a place.
+            const placeToggles = field => {
+                const box = new Gtk.Box({css_classes: ['linked'], valign: Gtk.Align.CENTER});
+                const current = () => rule.where?.[field] ?? [...PLACES];
+                for (const [place, label] of [['panel', _('Top Bar')], ['menu', _('Menu')]]) {
+                    const toggle = new Gtk.ToggleButton({
+                        label,
+                        active: current().includes(place),
+                        tooltip_text: place === 'panel' ? _('Applies in the top bar')
+                            : _('Applies in the menu'),
+                    });
+                    toggle.connect('toggled', () => {
+                        const places = PLACES.filter(p =>
+                            p === place ? toggle.active : current().includes(p));
+                        // At least one place.
+                        if (!places.length) {
+                            toggle.active = true;
+                            return;
+                        }
+                        rule.where = {...rule.where, [field]: places};
+                        save();
+                    });
+                    box.append(toggle);
+                }
+                return box;
             };
 
             // --- When -----------------------------------------------------------
@@ -233,26 +259,11 @@ export class EntityRules {
                 save();
             }, entityId);
 
-            // --- Where ------------------------------------------------------
-            const placesRow = new Adw.ActionRow({title: _('Applies to')});
-            const box = new Gtk.Box({css_classes: ['linked'], valign: Gtk.Align.CENTER});
-            for (const [place, label] of [['panel', _('Top Bar')], ['menu', _('Menu')]]) {
-                const toggle = new Gtk.ToggleButton({label, active: rule.places.includes(place)});
-                toggle.connect('toggled', () => {
-                    const places = PLACES.filter(p => p === place ? toggle.active : rule.places.includes(p));
-                    // At least one place.
-                    if (!places.length) {
-                        toggle.active = true;
-                        return;
-                    }
-                    set('places', places);
-                });
-                box.append(toggle);
-            }
-            placesRow.add_suffix(box);
-
             // --- Then -----------------------------------------------------------
-            const then = new Adw.PreferencesGroup({title: _('Then')});
+            const then = new Adw.PreferencesGroup({
+                title: _('Then'),
+                description: _('The display, the color and the text apply in the top bar, in the menu or in both.'),
+            });
             const expander = (field, rowTitle, subtitle, enabledValue, build) => {
                 const row = new Adw.ExpanderRow({
                     title: rowTitle,
@@ -267,8 +278,11 @@ export class EntityRules {
                         return;
                     set(field, on ? enabledValue() : undefined, true);
                 });
-                if (rule[field] !== undefined)
+                if (rule[field] !== undefined) {
+                    if (PLACED_ACTIONS.includes(field))
+                        row.add_suffix(placeToggles(field));
                     build(row);
+                }
                 then.add(row);
                 return row;
             };
@@ -396,7 +410,7 @@ export class EntityRules {
             buttons.append(tryButton);
             buttons.append(removeButton);
 
-            return [when, makeGroup([placesRow]), then, makeGroup([buttons])];
+            return [when, then, makeGroup([buttons])];
         });
     }
 

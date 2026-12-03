@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: ha-companion\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-30 23:39+0100\n"
+"POT-Creation-Date: 2026-12-03 14:06+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -233,16 +233,15 @@ msgstr "Home Assistant"
 msgid "Server"
 msgstr "Serveur"
 
-#: prefs.js:168 prefs.js:190 prefsRules.js:436 prefsRules.js:485
+#: prefs.js:168 prefs.js:190 prefsRules.js:450 prefsRules.js:499
 msgid "Entities"
 msgstr "Entités"
 
-#: prefs.js:169 prefs.js:1025 prefsRules.js:239
+#: prefs.js:169 prefs.js:1025 prefsRules.js:228
 msgid "Top Bar"
 msgstr "Barre supérieure"
 
-#: prefs.js:170 prefs.js:856 prefs.js:1025 prefs.js:1224 prefsRules.js:63
-#: prefsRules.js:239
+#: prefs.js:170 prefs.js:856 prefs.js:1025 prefs.js:1224 prefsRules.js:228
 msgid "Menu"
 msgstr "Menu"
 
@@ -415,7 +414,7 @@ msgstr "Noms des réseaux (SSID), sensibles à la casse"
 msgid "Add a network"
 msgstr "Ajouter un réseau"
 
-#: prefs.js:426 prefsRules.js:466 prefsRules.js:541 prefsEditors.js:292
+#: prefs.js:426 prefsRules.js:480 prefsRules.js:555 prefsEditors.js:292
 msgid "Remove"
 msgstr "Retirer"
 
@@ -560,11 +559,11 @@ msgstr "Cliquez sur « Ajouter des entités » pour en choisir"
 msgid "Settings of the entity"
 msgstr "Réglages de l’entité"
 
-#: prefs.js:851 prefsRules.js:139
+#: prefs.js:851 prefsRules.js:137
 msgid "Drag to change the order, or press Alt+Up and Alt+Down"
 msgstr "Glisser pour changer l’ordre, ou Alt+Haut et Alt+Bas"
 
-#: prefs.js:856 prefs.js:1223 prefsRules.js:63
+#: prefs.js:856 prefs.js:1223
 msgid "Top bar"
 msgstr "Barre"
 
@@ -592,7 +591,7 @@ msgstr "Affichée dans"
 msgid "Custom name"
 msgstr "Nom personnalisé"
 
-#: prefs.js:1046 prefsRules.js:343
+#: prefs.js:1046 prefsRules.js:357
 msgid "Icon"
 msgstr "Icône"
 
@@ -835,7 +834,7 @@ msgstr "Nombre de décimales"
 msgid "-1 uses the display precision set in Home Assistant"
 msgstr "-1 utilise la précision d’affichage réglée dans Home Assistant"
 
-#: prefs.js:1292 prefsRules.js:345 prefsRules.js:351
+#: prefs.js:1292 prefsRules.js:359 prefsRules.js:365
 msgid "Text"
 msgstr "Texte"
 
@@ -899,7 +898,7 @@ msgid "Adds a submenu per domain listing every entity of Home Assistant"
 msgstr ""
 "Ajoute un sous-menu par domaine listant toutes les entités de Home Assistant"
 
-#: prefs.js:1324 prefsRules.js:454
+#: prefs.js:1324 prefsRules.js:468
 msgid "Content"
 msgstr "Contenu"
 
@@ -937,7 +936,7 @@ msgstr ""
 msgid "Camera image width"
 msgstr "Largeur de l’image des caméras"
 
-#: prefs.js:1337 prefsRules.js:508
+#: prefs.js:1337 prefsRules.js:522
 msgid "In pixels"
 msgstr "En pixels"
 
@@ -1143,50 +1142,61 @@ msgstr "Rechercher"
 msgid "No results"
 msgstr "Aucun résultat"
 
-#: prefsRules.js:62
-msgid "Everywhere"
-msgstr "Partout"
+#: prefsRules.js:65
+#, javascript-format
+msgid "%s (nowhere)"
+msgstr "%s (nulle part)"
 
-#: prefsRules.js:80
+#: prefsRules.js:66
+#, javascript-format
+msgid "%s (top bar)"
+msgstr "%s (barre supérieure)"
+
+#: prefsRules.js:66
+#, javascript-format
+msgid "%s (menu)"
+msgstr "%s (menu)"
+
+#: prefsRules.js:83
 #, javascript-format
 msgid "shown %d s"
 msgstr "affichée %d s"
 
-#: prefsRules.js:80
+#: prefsRules.js:83
 msgid "shown"
 msgstr "affichée"
 
-#: prefsRules.js:84
+#: prefsRules.js:87
 msgid "color"
 msgstr "couleur"
 
-#: prefsRules.js:86
+#: prefsRules.js:89
 #, javascript-format
 msgid "text “%s”"
 msgstr "texte « %s »"
 
-#: prefsRules.js:88
+#: prefsRules.js:91
 #, javascript-format
 msgid "opens the card %d s"
 msgstr "ouvre la fiche %d s"
 
-#: prefsRules.js:88
+#: prefsRules.js:91
 msgid "opens the card"
 msgstr "ouvre la fiche"
 
-#: prefsRules.js:90
+#: prefsRules.js:93
 msgid "notification"
 msgstr "notification"
 
-#: prefsRules.js:92
+#: prefsRules.js:95
 msgid "Does nothing yet"
 msgstr "Ne fait encore rien"
 
-#: prefsRules.js:124
+#: prefsRules.js:127
 msgid "Rules"
 msgstr "Règles"
 
-#: prefsRules.js:125
+#: prefsRules.js:128
 msgid ""
 "When their conditions are met, they change the color, the text or the "
 "visibility, play an effect, open the card or notify. From top to bottom: the "
@@ -1196,20 +1206,28 @@ msgstr ""
 "la visibilité, jouent un effet, ouvrent la fiche ou notifient. De haut en "
 "bas : la règle la plus haute l’emporte."
 
-#: prefsRules.js:144
+#: prefsRules.js:142
 msgid "Add a rule"
 msgstr "Ajouter une règle"
 
-#: prefsRules.js:204
+#: prefsRules.js:201
 #, javascript-format
 msgid "Rule · %s"
 msgstr "Règle · %s"
 
-#: prefsRules.js:227 prefsEditors.js:203
+#: prefsRules.js:232
+msgid "Applies in the top bar"
+msgstr "S’applique dans la barre supérieure"
+
+#: prefsRules.js:233
+msgid "Applies in the menu"
+msgstr "S’applique dans le menu"
+
+#: prefsRules.js:253 prefsEditors.js:203
 msgid "When"
 msgstr "Quand"
 
-#: prefsRules.js:228
+#: prefsRules.js:254
 msgid ""
 "“changes” is met at each change of the value: it plays an effect or opens "
 "the card every time."
@@ -1217,184 +1235,188 @@ msgstr ""
 "« change » est rempli à chaque changement de la valeur : l’effet est joué ou "
 "la fiche ouverte à chaque fois."
 
-#: prefsRules.js:237 prefsEditors.js:501
-msgid "Applies to"
-msgstr "S’applique à"
-
-#: prefsRules.js:255
+#: prefsRules.js:264
 msgid "Then"
 msgstr "Alors"
 
-#: prefsRules.js:276
+#: prefsRules.js:265
+msgid ""
+"The display, the color and the text apply in the top bar, in the menu or in "
+"both."
+msgstr ""
+"L’affichage, la couleur et le texte s’appliquent dans la barre supérieure, "
+"dans le menu ou les deux."
+
+#: prefsRules.js:290
 msgid "Show the entity"
 msgstr "Afficher l’entité"
 
-#: prefsRules.js:277
+#: prefsRules.js:291
 msgid "For entities shown “when a rule shows them”"
 msgstr "Pour les entités visibles « quand une règle les affiche »"
 
-#: prefsRules.js:278 prefsRules.js:363
+#: prefsRules.js:292 prefsRules.js:377
 msgid "Seconds"
 msgstr "Secondes"
 
-#: prefsRules.js:279
+#: prefsRules.js:293
 msgid "0: as long as the rule is met"
 msgstr "0 : tant que la règle est remplie"
 
-#: prefsRules.js:282
+#: prefsRules.js:296
 msgid "Effect in the top bar"
 msgstr "Effet dans la barre supérieure"
 
-#: prefsRules.js:285
+#: prefsRules.js:299
 msgid "Alert: red blink until the menu is opened"
 msgstr "Alerte : clignotement rouge jusqu’à l’ouverture du menu"
 
-#: prefsRules.js:286
+#: prefsRules.js:300
 msgid "Motion: orange heartbeat for 10 s"
 msgstr "Mouvement : battement de cœur orange pendant 10 s"
 
-#: prefsRules.js:287
+#: prefsRules.js:301
 msgid "Info: blue breathing for 5 s"
 msgstr "Info : respiration bleue pendant 5 s"
 
-#: prefsRules.js:288
+#: prefsRules.js:302
 msgid "Subtle: grey background for 3 s"
 msgstr "Discret : fond gris fixe pendant 3 s"
 
-#: prefsRules.js:291
+#: prefsRules.js:305
 msgid "Preset"
 msgstr "Préréglage"
 
-#: prefsRules.js:292 prefsRules.js:485
+#: prefsRules.js:306 prefsRules.js:499
 msgid "Choose…"
 msgstr "Choisir…"
 
-#: prefsRules.js:305
+#: prefsRules.js:319
 msgid "Effect"
 msgstr "Effet"
 
-#: prefsRules.js:306
+#: prefsRules.js:320
 msgid "“No effect” stops the effects of the rules below"
 msgstr "« Aucun effet » arrête les effets des règles en dessous"
 
-#: prefsRules.js:315 prefsRules.js:339
+#: prefsRules.js:329 prefsRules.js:353
 msgid "Color"
 msgstr "Couleur"
 
-#: prefsRules.js:327
+#: prefsRules.js:341
 msgid "Duration"
 msgstr "Durée"
 
-#: prefsRules.js:328
+#: prefsRules.js:342
 msgid "In seconds, 0 to keep it until the menu is opened"
 msgstr "En secondes, 0 pour le garder jusqu’à l’ouverture du menu"
 
-#: prefsRules.js:339
+#: prefsRules.js:353
 msgid "Of the icon and of the text"
 msgstr "De l’icône et du texte"
 
-#: prefsRules.js:341
+#: prefsRules.js:355
 msgid "Colors"
 msgstr "Couleurs"
 
-#: prefsRules.js:351
+#: prefsRules.js:365
 msgid "Replaces the state shown"
 msgstr "Remplace l’état affiché"
 
-#: prefsRules.js:353
+#: prefsRules.js:367
 msgid "Text, can use {value}, {state} and {unit}"
 msgstr "Texte, peut utiliser {value}, {state} et {unit}"
 
-#: prefsRules.js:361
+#: prefsRules.js:375
 msgid "Open the card"
 msgstr "Ouvrir la fiche"
 
-#: prefsRules.js:362
+#: prefsRules.js:376
 msgid "The window of the entity, under it in the top bar"
 msgstr "La fenêtre de l’entité, sous elle dans la barre supérieure"
 
-#: prefsRules.js:363
+#: prefsRules.js:377
 msgid "0: until it is closed"
 msgstr "0 : jusqu’à ce qu’elle soit fermée"
 
-#: prefsRules.js:365
+#: prefsRules.js:379
 msgid "Content of the card"
 msgstr "Contenu de la fiche"
 
-#: prefsRules.js:370
+#: prefsRules.js:384
 msgid "Notification"
 msgstr "Notification"
 
-#: prefsRules.js:371
+#: prefsRules.js:385
 msgid "On the desktop, with the states of the entities of the conditions"
 msgstr "Sur le bureau, avec l’état des entités des conditions"
 
-#: prefsRules.js:380
+#: prefsRules.js:394
 msgid "Try"
 msgstr "Essayer"
 
-#: prefsRules.js:382
+#: prefsRules.js:396
 msgid "Plays the effect and opens the card of this rule"
 msgstr "Joue l’effet et ouvre la fiche de cette règle"
 
-#: prefsRules.js:387
+#: prefsRules.js:401
 msgid "Remove the Rule"
 msgstr "Supprimer la règle"
 
-#: prefsRules.js:418
+#: prefsRules.js:432
 #, javascript-format
 msgid "Default: %s"
 msgstr "Par défaut : %s"
 
-#: prefsRules.js:424 prefsRules.js:485
+#: prefsRules.js:438 prefsRules.js:499
 msgid "Camera"
 msgstr "Caméra"
 
-#: prefsRules.js:427 prefsRules.js:485
+#: prefsRules.js:441 prefsRules.js:499
 msgid "Graph"
 msgstr "Graphique"
 
-#: prefsRules.js:428
+#: prefsRules.js:442
 #, javascript-format
 msgid "%s · %d h"
 msgstr "%s · %d h"
 
-#: prefsRules.js:432 prefsRules.js:486
+#: prefsRules.js:446 prefsRules.js:500
 msgid "State and attributes"
 msgstr "État et attributs"
 
-#: prefsRules.js:445
+#: prefsRules.js:459
 #, javascript-format
 msgid "Card · %s"
 msgstr "Fiche · %s"
 
-#: prefsRules.js:456
+#: prefsRules.js:470
 msgid "The blocks of the card, from top to bottom."
 msgstr "Les blocs de la fiche, de haut en bas."
 
-#: prefsRules.js:457
+#: prefsRules.js:471
 msgid "Not set up yet: the card shows these blocks. Change them to set it up."
 msgstr ""
 "Pas encore configurée : la fiche montre ces blocs. Modifiez-les pour la "
 "configurer."
 
-#: prefsRules.js:461
+#: prefsRules.js:475
 msgid "Move up"
 msgstr "Monter"
 
-#: prefsRules.js:484
+#: prefsRules.js:498
 msgid "Add a block"
 msgstr "Ajouter un bloc"
 
-#: prefsRules.js:507
+#: prefsRules.js:521
 msgid "Width"
 msgstr "Largeur"
 
-#: prefsRules.js:520
+#: prefsRules.js:534
 msgid "Open it"
 msgstr "L’ouvrir"
 
-#: prefsRules.js:521
+#: prefsRules.js:535
 msgid ""
 "With a rule (“Open the card”), or with a click: set “Open its card” as "
 "action on click"
@@ -1402,29 +1424,29 @@ msgstr ""
 "Avec une règle (« Ouvrir la fiche »), ou au clic : choisissez « Ouvrir sa "
 "fiche » comme action au clic"
 
-#: prefsRules.js:523
+#: prefsRules.js:537
 msgid "Options"
 msgstr "Options"
 
-#: prefsRules.js:529
+#: prefsRules.js:543
 #, javascript-format
 msgid "Block · %s"
 msgstr "Bloc · %s"
 
-#: prefsRules.js:550
+#: prefsRules.js:564
 msgid "Add an entity"
 msgstr "Ajouter une entité"
 
-#: prefsRules.js:565 prefsEditors.js:508 prefsShortcuts.js:252
+#: prefsRules.js:579 prefsEditors.js:508 prefsShortcuts.js:252
 #: prefsShortcuts.js:313
 msgid "Entity"
 msgstr "Entité"
 
-#: prefsRules.js:580
+#: prefsRules.js:594
 msgid "Hours"
 msgstr "Heures"
 
-#: prefsRules.js:591
+#: prefsRules.js:605
 msgid "On/off states are drawn as steps."
 msgstr "Les états marche/arrêt sont dessinés en créneaux."
 
@@ -1604,6 +1626,10 @@ msgstr "Page (par exemple /lovelace/energy) ou URL"
 #: prefsEditors.js:489
 msgid "Action (for example input_number.set_value or light.turn_on)"
 msgstr "Action (par exemple input_number.set_value ou light.turn_on)"
+
+#: prefsEditors.js:501
+msgid "Applies to"
+msgstr "S’applique à"
 
 #: prefsEditors.js:502
 msgid "This entity"
@@ -2233,6 +2259,9 @@ msgstr "Venteux"
 #: lib/entities.js:213
 msgid "Exceptional"
 msgstr "Exceptionnel"
+
+#~ msgid "Everywhere"
+#~ msgstr "Partout"
 
 #~ msgid "Text depending on the state"
 #~ msgstr "Texte selon l’état"
