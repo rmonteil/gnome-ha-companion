@@ -17,6 +17,7 @@ import {
 import {MAX_SLEEP_DELAY_MS, SleepMonitor} from '../lib/sleepMonitor.js';
 import Cairo from 'cairo';
 import {exportConfig, importConfig} from '../lib/configFile.js';
+import {ConfigSync, configFilePath} from '../lib/configSync.js';
 import {
     MobileApp, isRegistrationGone, notificationActions, notifyServiceName, slugify,
 } from '../lib/mobileApp.js';
@@ -840,13 +841,7 @@ async function sleepMonitorTests() {
 }
 
 function configFileTests() {
-    // Compiled copy of the schema, settings kept in memory.
-    const dir = GLib.dir_make_tmp('ha-schema-XXXXXX');
-    const repo = GLib.path_get_dirname(GLib.path_get_dirname(GLib.filename_from_uri(import.meta.url)[0]));
-    GLib.spawn_command_line_sync(`glib-compile-schemas --targetdir=${dir} ${repo}/schemas`);
-    const source = Gio.SettingsSchemaSource.new_from_directory(dir, null, false);
-    const schema = source.lookup('org.gnome.shell.extensions.ha-companion', false);
-    const make = () => new Gio.Settings({settings_schema: schema, backend: Gio.memory_settings_backend_new()});
+    const make = memorySettings;
     const a = make();
     a.set_strv('panel-entities', ['sensor.a']);
     a.set_string('entity-overrides', '{"sensor.a":{"name":"A"}}');
@@ -877,6 +872,82 @@ function configFileTests() {
         failed = true;
     }
     check('foreign file refused', failed);
+
+    // Only the values that differ from the default, JSON settings as JSON,
+    // nothing proper to this computer.
+    const d = make();
+    d.set_string('entity-overrides', '{"sensor.b":{"name":"B","icon":"x"},"sensor.a":{}}');
+    d.set_string('mobile-app-registration', '{"webhook_id":"secret"}');
+    d.set_string('mobile-app-device-name', 'laptop');
+    d.set_int('decimal-places', -1); // The default.
+    const written = JSON.parse(exportConfig(d));
+    eq('file content', written, {
+        format: 'ha-companion-settings',
+        version: 2,
+        settings: {'entity-overrides': {'sensor.a': {}, 'sensor.b': {icon: 'x', name: 'B'}}},
+    });
+    const e = make();
+    e.set_strv('home-ssids', ['Home']);
+    e.set_string('mobile-app-device-name', 'desktop');
+    importConfig(e, exportConfig(d), {resetMissing: true});
+    eq('reset missing', [e.get_strv('home-ssids'), e.get_string('mobile-app-device-name'),
+        JSON.parse(e.get_string('entity-overrides'))['sensor.b'].name], [[], 'desktop', 'B']);
+}
+
+async function configSyncTests() {
+    const dir = GLib.dir_make_tmp('ha-config-XXXXXX');
+    const path = `${dir}/sub/config.json`;
+    const file = Gio.File.new_for_path(path);
+    const read = () => JSON.parse(new TextDecoder().decode(file.load_contents(null)[1]));
+    const writeFile = text => file.replace_contents(new TextEncoder().encode(text), null, false,
+        Gio.FileCreateFlags.NONE, null);
+    eq('default path', configFilePath('').endsWith('/ha-companion/config.json'), true);
+    eq('home path', configFilePath('~/x.json'), `${GLib.get_home_dir()}/x.json`);
+
+    // Created from the settings.
+    const s = memorySettings();
+    s.set_string('config-file', path);
+    s.set_strv('panel-entities', ['sensor.a']);
+    const errors = [];
+    let sync = new ConfigSync({settings: s, onError: (_p, message) => errors.push(message)});
+    await wait(500);
+    eq('file created', read().settings, {'panel-entities': ['sensor.a']});
+
+    // A change of the settings rewrites it.
+    s.set_int('decimal-places', 3);
+    await wait(600);
+    eq('file updated', read().settings, {'decimal-places': 3, 'panel-entities': ['sensor.a']});
+
+    // A change of the file is applied, missing keys back to default.
+    writeFile('{"format": "ha-companion-settings", "version": 2, "settings": {"panel-entities": ["sensor.b"]}}');
+    await wait(800);
+    eq('file applied', [s.get_strv('panel-entities'), s.get_int('decimal-places')], [['sensor.b'], -1]);
+    eq('hand layout kept', new TextDecoder().decode(file.load_contents(null)[1]).startsWith('{"format"'), true);
+
+    // A broken file is reported and never overwritten.
+    writeFile('{oops');
+    await wait(800);
+    s.set_int('decimal-places', 2);
+    await wait(600);
+    eq('broken file kept', new TextDecoder().decode(file.load_contents(null)[1]), '{oops');
+    check('broken file reported', errors.length === 1, errors.join(';'));
+
+    // Changes made while the extension was off.
+    writeFile(exportConfig(s));
+    await wait(800);
+    sync.destroy();
+    s.set_strv('menu-entities', ['light.x']);
+    sync = new ConfigSync({settings: s, onError: () => {}});
+    await wait(500);
+    eq('settings changed while off', read().settings['menu-entities'], ['light.x']);
+    sync.destroy();
+    const fileOnly = read();
+    fileOnly.settings['menu-entities'] = ['light.y'];
+    writeFile(JSON.stringify(fileOnly));
+    sync = new ConfigSync({settings: s, onError: () => {}});
+    await wait(500);
+    eq('file changed while off', s.get_strv('menu-entities'), ['light.y']);
+    sync.destroy();
 }
 
 function historyTests() {
@@ -1068,7 +1139,7 @@ configFileTests();
 pcSensorTests();
 historyTests();
 mdiTests();
-clientTests().then(() => mobileAppTests()).then(() => sleepMonitorTests()).catch(e => {
+clientTests().then(() => mobileAppTests()).then(() => sleepMonitorTests()).then(() => configSyncTests()).catch(e => {
     failures++;
     print(`FAIL exception ${e}\n${e.stack}`);
 }).finally(() => loop.quit());

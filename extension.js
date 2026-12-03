@@ -22,6 +22,7 @@ import {Notifier} from './notifier.js';
 import {MobileApp} from './lib/mobileApp.js';
 import {PcSensors} from './lib/pcSensors.js';
 import {SleepMonitor} from './lib/sleepMonitor.js';
+import {ConfigSync} from './lib/configSync.js';
 import {renameEntityInSettings} from './lib/entityList.js';
 import {
     isActionComplete, parseShortcutActions, serviceCall, slotKey,
@@ -44,6 +45,16 @@ export default class HACompanionExtension extends Extension {
 
         this._notifier = new Notifier(Gio.FileIcon.new(
             this.dir.get_child('icons').get_child('ha-companion-symbolic.svg')));
+        // A change of the configuration file reaches the rest of the
+        // extension as a change of the settings.
+        this._configSync = new ConfigSync({
+            settings: this._settings,
+            onError: (path, message, skipped) => this._notifier?.notify(_('Configuration file'),
+                skipped
+                    ? fmt(_('Some settings of %s were not applied: %s'), path, message)
+                    : fmt(_('%s could not be read: %s'), path, message),
+                null, {tag: 'config-file'}),
+        });
         this._client = new HAClient();
         this._client.maxReconnectDelay = this._settings.get_int('reconnect-max-delay');
         this._updateFilter();
@@ -122,6 +133,9 @@ export default class HACompanionExtension extends Extension {
     disable() {
         this._settingsIds?.forEach(id => this._settings.disconnect(id));
         this._settingsIds = null;
+
+        this._configSync?.destroy();
+        this._configSync = null;
 
         this._unwatchPanel();
         if (this._placeIdleId)
