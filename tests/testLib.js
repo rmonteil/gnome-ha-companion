@@ -40,6 +40,9 @@ import {
     ruleEffect, ruleText, rulesHaveEffect, shownByRules,
 } from '../lib/rules.js';
 import {cardEntities, defaultBlocks, getCard} from '../lib/card.js';
+import {
+    findSoundFile, isSoundFile, listThemeSounds, normalizeSound, soundLabel, themeChain,
+} from '../lib/sounds.js';
 import {entityItems, lastSegment, matchItems, serviceItems, stateItems} from '../lib/completion.js';
 import {getClickAction, isValidClickUrl, resolveClick} from '../lib/clickActions.js';
 import {
@@ -1025,6 +1028,40 @@ function mdiTests() {
     GLib.spawn_command_line_sync(`rm -rf ${GLib.shell_quote(cache)}`);
 }
 
+function soundTests() {
+    eq('theme sound', normalizeSound(' bell '), 'bell');
+    eq('file sound', normalizeSound('/tmp/a.ogg'), '/tmp/a.ogg');
+    eq('invalid sounds', [normalizeSound(''), normalizeSound('a b'), normalizeSound('~/'), normalizeSound(3)],
+        [null, null, null, null]);
+    check('is file', isSoundFile('~/x.oga') && !isSoundFile('bell'));
+    eq('labels', [soundLabel('message-new-instant'), soundLabel('/x/door_bell.ogg')],
+        ['Message new instant', 'Door bell']);
+
+    // A theme inheriting another one, then freedesktop.
+    const root = GLib.dir_make_tmp('ha-sounds-XXXXXX');
+    const write = (path, text = '') => {
+        const full = GLib.build_filenamev([root, path]);
+        GLib.mkdir_with_parents(GLib.path_get_dirname(full), 0o755);
+        GLib.file_set_contents(full, text);
+        return full;
+    };
+    write('Mine/index.theme', '[Sound Theme]\nName=Mine\nInherits=Base\n');
+    const own = write('Mine/stereo/bell.oga');
+    write('Mine/stereo/readme.txt');
+    write('Base/stereo/complete.ogg');
+    write('Base/stereo/bell.oga');
+    const fallback = write('freedesktop/stereo/dialog-warning.oga');
+    const dirs = [root];
+    eq('theme chain', themeChain('Mine', dirs), ['Mine', 'Base', 'freedesktop']);
+    eq('theme sounds', listThemeSounds('Mine', dirs), ['bell', 'complete', 'dialog-warning']);
+    eq('own sound first', findSoundFile('bell', 'Mine', dirs), own);
+    eq('inherited sound', findSoundFile('dialog-warning', 'Mine', dirs), fallback);
+    eq('missing sound', findSoundFile('nope', 'Mine', dirs), null);
+    eq('sound file', findSoundFile(own, 'Mine', dirs), own);
+    eq('unknown theme', themeChain('Other', dirs), ['Other', 'freedesktop']);
+    GLib.spawn_command_line_sync(`rm -rf ${GLib.shell_quote(root)}`);
+}
+
 const loop = new GLib.MainLoop(null, false);
 function ruleTests() {
     const states = {
@@ -1105,6 +1142,9 @@ function ruleTests() {
     check('any of', isRuleMet(getRules({rules: [{match: 'any', conditions: [
         {entity: 'light.k', op: 'eq', value: 'on'}, {entity: 'binary_sensor.m', op: 'eq', value: 'on'},
     ]}]}, id)[0], get));
+    eq('sound kept', getRules({rules: [{conditions: [], sound: 'bell'}]}, id)[0].sound, 'bell');
+    eq('sound file kept', getRules({rules: [{conditions: [], sound: '~/a.ogg'}]}, id)[0].sound, '~/a.ogg');
+    check('invalid sound dropped', !('sound' in getRules({rules: [{conditions: [], sound: '../x'}]}, id)[0]));
     eq('invalid rules dropped', getRules({rules: [null, {conditions: [{entity: 'x', op: 'eq'}]}]}, id)
         .map(r => r.conditions.length), [0]);
     eq('rule entities', getRuleEntities({'sensor.t': old}, cardEntities).sort(),
@@ -1139,6 +1179,7 @@ configFileTests();
 pcSensorTests();
 historyTests();
 mdiTests();
+soundTests();
 clientTests().then(() => mobileAppTests()).then(() => sleepMonitorTests()).then(() => configSyncTests()).catch(e => {
     failures++;
     print(`FAIL exception ${e}\n${e.stack}`);

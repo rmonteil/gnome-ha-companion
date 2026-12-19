@@ -5,6 +5,7 @@
 
 import Adw from 'gi://Adw';
 import Gdk from 'gi://Gdk';
+import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Gtk from 'gi://Gtk';
 
@@ -23,6 +24,9 @@ import {
 } from './lib/effects.js';
 import {fmt, getEntityName} from './lib/entities.js';
 import {MAX_RULE_SECONDS, PLACED_ACTIONS, PLACES, getRules} from './lib/rules.js';
+import {
+    DEFAULT_SOUND, desktopSoundTheme, isSoundFile, listThemeSounds, soundLabel as fileSoundLabel,
+} from './lib/sounds.js';
 
 const escape = text => GLib.markup_escape_text(text ?? '', -1);
 
@@ -66,6 +70,47 @@ function withPlace(rule, action, text) {
     return places[0] === 'panel' ? fmt(_('%s (top bar)'), text) : fmt(_('%s (menu)'), text);
 }
 
+/** Names of the sounds of the freedesktop theme, which most themes keep. */
+function knownSoundNames() {
+    return {
+        'alarm-clock-elapsed': _('Alarm clock'),
+        'audio-volume-change': _('Volume change'),
+        'battery-low': _('Battery low'),
+        'bell': _('Bell'),
+        'camera-shutter': _('Camera shutter'),
+        'complete': _('Complete'),
+        'device-added': _('Device added'),
+        'device-removed': _('Device removed'),
+        'dialog-error': _('Error'),
+        'dialog-information': _('Information'),
+        'dialog-question': _('Question'),
+        'dialog-warning': _('Warning'),
+        'message': _('Message'),
+        'message-new-email': _('New email'),
+        'message-new-instant': _('New message'),
+        'network-connectivity-established': _('Network connected'),
+        'network-connectivity-lost': _('Network lost'),
+        'phone-incoming-call': _('Incoming call'),
+        'phone-outgoing-busy': _('Busy line'),
+        'phone-outgoing-calling': _('Outgoing call'),
+        'power-plug': _('Power plugged in'),
+        'power-unplug': _('Power unplugged'),
+        'screen-capture': _('Screenshot'),
+        'service-login': _('Login'),
+        'service-logout': _('Logout'),
+        'suspend-error': _('Suspend error'),
+        'system-ready': _('System ready'),
+        'trash-empty': _('Empty trash'),
+        'window-attention': _('Attention'),
+        'window-question': _('Window question'),
+    };
+}
+
+/** A readable, translated name of a sound. */
+function soundLabel(sound) {
+    return (!isSoundFile(sound) && knownSoundNames()[sound]) || fileSoundLabel(sound);
+}
+
 function effectName(effect) {
     const types = ['', ...EFFECTS];
     return effectLabels()[types.indexOf(effect.type)] ?? effect.type;
@@ -91,6 +136,8 @@ export function ruleActionsText(rule) {
         parts.push(rule.card ? fmt(_('opens the card %d s'), rule.card) : _('opens the card'));
     if (rule.notify)
         parts.push(_('notification'));
+    if (rule.sound)
+        parts.push(fmt(_('sound “%s”'), soundLabel(rule.sound)));
     if (!parts.length)
         return _('Does nothing yet');
     const text = parts.join(' · ');
@@ -125,7 +172,7 @@ export class EntityRules {
     rulesGroup(entityId, refill) {
         const group = new Adw.PreferencesGroup({
             title: _('Rules'),
-            description: _('When their conditions are met, they change the color, the text or the visibility, play an effect, open the card or notify. From top to bottom: the highest rule wins.'),
+            description: _('When their conditions are met, they change the color, the text or the visibility, play an effect or a sound, open the card or notify. From top to bottom: the highest rule wins.'),
         });
         const rules = this._rules(entityId);
         rules.forEach((rule, index) => {
@@ -251,7 +298,7 @@ export class EntityRules {
             // --- When -----------------------------------------------------------
             const when = new Adw.PreferencesGroup({
                 title: _('When'),
-                description: _('“changes” is met at each change of the value: it plays an effect or opens the card every time.'),
+                description: _('“changes” is met at each change of the value: it plays an effect or a sound, or opens the card, every time.'),
             });
             addConditionTreeRows(prefs.editorContext(), when, rule, tree => {
                 rule.match = tree.match;
@@ -388,12 +435,21 @@ export class EntityRules {
             notifyRow.connect('notify::active', () => set('notify', notifyRow.active || undefined));
             then.add(notifyRow);
 
+            const themeSounds = listThemeSounds(desktopSoundTheme());
+            const firstSound = () => themeSounds.includes(DEFAULT_SOUND) ? DEFAULT_SOUND
+                : themeSounds[0] ?? 'bell';
+            expander('sound', _('Sound'), rule.sound ? soundLabel(rule.sound) : '', firstSound, row => {
+                this._addSoundRows(row, rule, value => set('sound', value, true), themeSounds,
+                    () => prefs.settings.set_string('effect-preview',
+                        `${entityId}|${Date.now()}|${index}|sound`));
+            });
+
             // --- Buttons --------------------------------------------------------
             const buttons = new Gtk.Box({spacing: 12, halign: Gtk.Align.CENTER});
             const tryButton = new Gtk.Button({
                 label: _('Try'),
                 css_classes: ['pill'],
-                tooltip_text: _('Plays the effect and opens the card of this rule'),
+                tooltip_text: _('Plays the effect and the sound, and opens the card of this rule'),
             });
             tryButton.connect('clicked', () => prefs.settings.set_string('effect-preview',
                 `${entityId}|${Date.now()}|${index}`));
@@ -412,6 +468,73 @@ export class EntityRules {
 
             return [when, then, makeGroup([buttons])];
         });
+    }
+
+    /**
+     * Rows choosing the sound of a rule: a sound of the desktop theme or a
+     * file, and a button to listen to it.
+     */
+    _addSoundRows(row, rule, onChange, themeSounds, listen) {
+        const names = [...themeSounds].sort((a, b) => soundLabel(a).localeCompare(soundLabel(b)));
+        const custom = isSoundFile(rule.sound);
+        // A sound of another theme stays selectable.
+        if (!custom && !names.includes(rule.sound))
+            names.unshift(rule.sound);
+        const soundRow = new Adw.ComboRow({
+            title: _('Sound to play'),
+            subtitle: _('From the sound theme of the desktop, or a file'),
+            model: Gtk.StringList.new([...names.map(soundLabel), _('Sound file…')]),
+            selected: custom ? names.length : names.indexOf(rule.sound),
+            enable_search: true,
+        });
+        const listenButton = new Gtk.Button({
+            icon_name: 'media-playback-start-symbolic',
+            valign: Gtk.Align.CENTER,
+            css_classes: ['flat'],
+            tooltip_text: _('Listen'),
+        });
+        listenButton.connect('clicked', listen);
+        soundRow.add_suffix(listenButton);
+
+        const chooseFile = () => {
+            const filter = new Gtk.FileFilter({name: _('Sounds')});
+            filter.add_mime_type('audio/*');
+            const filters = new Gio.ListStore({item_type: Gtk.FileFilter});
+            filters.append(filter);
+            const dialog = new Gtk.FileDialog({title: _('Choose a Sound'), modal: true, filters});
+            dialog.open(row.get_root(), null, (_d, result) => {
+                try {
+                    const path = dialog.open_finish(result)?.get_path();
+                    if (path)
+                        onChange(path);
+                } catch {
+                    // Cancelled: back to the sound chosen before.
+                    if (!isSoundFile(rule.sound))
+                        soundRow.selected = names.indexOf(rule.sound);
+                }
+            });
+        };
+        soundRow.connect('notify::selected', () => {
+            if (soundRow.selected < names.length) {
+                if (names[soundRow.selected] !== rule.sound)
+                    onChange(names[soundRow.selected]);
+            } else if (!isSoundFile(rule.sound)) {
+                chooseFile();
+            }
+        });
+        row.add_row(soundRow);
+
+        if (custom) {
+            const fileRow = new Adw.ActionRow({
+                title: _('File'),
+                subtitle: escape(rule.sound),
+                subtitle_lines: 2,
+            });
+            const fileButton = new Gtk.Button({label: _('Choose…'), valign: Gtk.Align.CENTER});
+            fileButton.connect('clicked', chooseFile);
+            fileRow.add_suffix(fileButton);
+            row.add_row(fileRow);
+        }
     }
 
     // --- Page of the card -------------------------------------------------------

@@ -92,7 +92,7 @@ Each entity has an ordered list of rules: **"When <conditions>, then
 - **Actions**: show the entity (as long as the rule is met, or for a set
   time), play an effect, change the color of the icon and of the text,
   replace the text ("Hot ({value})"), open the card of the entity, send a
-  GNOME notification.
+  GNOME notification, play a sound.
 - Showing the entity, its color and its text each apply to the top bar,
   the menu or both, so a rule can change the text in the top bar only and
   the color everywhere. Effects play in the top bar. From top to bottom,
@@ -103,7 +103,12 @@ Each entity has an ordered list of rules: **"When <conditions>, then
   (static, heartbeat, breathing, blink, comet, marching ants, hue shift),
   with its color and duration, or until the menu is opened. Four presets:
   Alert, Motion, Info and Subtle. The **Try** button of a rule plays its
-  effect and opens its card right away.
+  effect and its sound and opens its card right away.
+- **Sounds**: a rule can play a sound of the desktop sound theme (bell,
+  message, alarm clock, warning…) or any sound file (OGG, WAV…), with a
+  button to listen to it. With a "changes" condition, the sound plays at
+  each change, for example a doorbell when the entrance door opens. When
+  several rules fire at the same time, only the first sound plays.
 - **Card**: a small window under the entity in the top bar, made of blocks:
   camera, history graph (numbers, or on/off states as steps), other entities
   with their controls, state and attributes. It opens with a click ("Open
