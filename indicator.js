@@ -24,6 +24,7 @@ import {UrlLocation} from './lib/network.js';
 import {colorStyle} from './lib/colors.js';
 import {MjpegParser} from './lib/mjpeg.js';
 import {paintEffect} from './lib/effects.js';
+import {isSoundFile, soundPath} from './lib/sounds.js';
 import {isNumericEntity, paintSparkline, parseHistory} from './lib/history.js';
 import {cardEntities, getCard} from './lib/card.js';
 import {
@@ -1256,10 +1257,16 @@ class HAIndicator extends PanelMenu.Button {
                 }
             }));
 
-        // "Try" button of the preferences: "<entity id>|<time>[|<rule index>]".
+        // "Try" button of the preferences: "<entity id>|<time>[|<rule index>[|sound]]".
+        // "sound" plays only the sound of the rule.
         this._settingsIds.push(settings.connect('changed::effect-preview', () => {
-            const [id, , index] = settings.get_string('effect-preview').split('|');
+            const [id, , index, what] = settings.get_string('effect-preview').split('|');
             const rule = index !== undefined ? this.rulesOf(id)[Number(index)] : null;
+            if (what === 'sound') {
+                if (rule?.sound)
+                    this.playSound(rule.sound, id);
+                return;
+            }
             if (!rule) {
                 this._panelItems.get(id)?.forEach(item => item.playEffect());
                 return;
@@ -1269,6 +1276,8 @@ class HAIndicator extends PanelMenu.Button {
                 this._panelItems.get(id)?.forEach(item => item.playEffect(effect));
             if (rule.card !== undefined)
                 this.openCard(id, {auto: true, seconds: rule.card || 10});
+            if (rule.sound)
+                this.playSound(rule.sound, id);
         }));
 
         this._clientIds = [
@@ -1945,6 +1954,7 @@ class HAIndicator extends PanelMenu.Button {
             return;
         const get = id => this.getEntity(id);
         const ids = new Set([...this._panelItems.keys(), ...this._menuItems.keys()]);
+        let sound = null;
         for (const id of ids) {
             this.rulesOf(id).forEach((rule, index) => {
                 const key = `${id}#${index}`;
@@ -1961,6 +1971,9 @@ class HAIndicator extends PanelMenu.Button {
                     return;
                 if (rule.notify)
                     this._notifyRule(id, rule);
+                // One sound at a time: the first rule wins.
+                if (rule.sound && !sound)
+                    sound = {id, sound: rule.sound};
                 if (rule.card !== undefined)
                     this.openCard(id, {auto: true, seconds: rule.card});
                 // A change of the entity itself plays its effect already.
@@ -1969,7 +1982,28 @@ class HAIndicator extends PanelMenu.Button {
                     this._panelItems.get(id)?.forEach(item => item.playEffect(effect));
             });
         }
+        if (sound)
+            this.playSound(sound.sound, sound.id);
         this._rulesReady = true;
+    }
+
+    /**
+     * Plays a sound of the sound theme or a sound file.
+     *
+     * @param {string} sound see lib/sounds.js
+     * @param {string} entityId entity whose rule plays it
+     */
+    playSound(sound, entityId) {
+        try {
+            const player = global.display.get_sound_player();
+            const description = getEntityName(entityId, this.getEntity(entityId), this._overrides);
+            if (isSoundFile(sound))
+                player.play_from_file(Gio.File.new_for_path(soundPath(sound)), description, null);
+            else
+                player.play_from_theme(sound, description, null);
+        } catch (e) {
+            console.warn(`[ha-companion] cannot play the sound ${sound}: ${e.message}`);
+        }
     }
 
     // --- Home Assistant notifications -------------------------------------
