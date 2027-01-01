@@ -6,7 +6,7 @@ import System from 'system';
 
 import {FakeHomeAssistant, TOKEN} from './fakeHomeAssistant.js';
 import {HAClient, ConnectionState, toWebSocketUrl, applyEntitiesUpdate} from '../lib/haClient.js';
-import {resolveUrl} from '../lib/network.js';
+import {insecureTlsOk, resolveUrl} from '../lib/network.js';
 import {
     DisplayTimer, forPlace, isEntityVisible, getConditionEntities, getConditions, getVisibleFor, evaluateCondition,
 } from '../lib/conditions.js';
@@ -29,7 +29,7 @@ import {
     CONVERSATION_TIMEOUT_MS, Conversation, findRegisteredDevice, pipelineEventResult, pipelineRunCommand,
     preferredAgent,
 } from '../lib/assist.js';
-import {historyCommand, isNumericEntity, paintSparkline, parseHistory} from '../lib/history.js';
+import {historyCommand, isNumericEntity, paintSparkline, parseHistory, thinPoints} from '../lib/history.js';
 import {getEntityColors} from '../lib/colors.js';
 import {
     DEFAULT_EFFECT_DURATION, EFFECTS, EFFECT_PRESETS, effectAlpha, getEffect, getEffectRules, hasEffect, paintEffect, rotateHue,
@@ -44,12 +44,13 @@ import {
     findSoundFile, isSoundFile, listThemeSounds, normalizeSound, soundLabel, themeChain,
 } from '../lib/sounds.js';
 import {entityItems, lastSegment, matchItems, serviceItems, stateItems} from '../lib/completion.js';
-import {getClickAction, isValidClickUrl, resolveClick} from '../lib/clickActions.js';
+import {getClickAction, isValidClickUrl, resolveClick, webUrl} from '../lib/clickActions.js';
 import {
     SHORTCUT_SLOTS, firstFreeSlot, isActionComplete, parseActionData, parseShortcutActions,
     serviceCall, slotKey,
 } from '../lib/shortcuts.js';
-import {formatEntityState, applyTemplate, getEntityAction, getEntityIcon, isEntityActive} from '../lib/entities.js';
+import {formatEntityState, applyTemplate, describeError, getEntityAction, getEntityIcon, isEntityActive} from '../lib/entities.js';
+import {decodeImage, imageType} from '../lib/image.js';
 import {getMdiIcon, listMdiIcons, setMdiDir, unloadMdi} from '../lib/mdi.js';
 
 let failures = 0;
@@ -87,6 +88,31 @@ function pureTests() {
     eq('ws url empty', toWebSocketUrl(''), null);
 
     const cfg = {mode: 'auto', internalUrl: 'http://in', externalUrl: 'https://out', homeSsids: ['HomeWifi'], wiredIsHome: false};
+
+    // An invalid certificate is only accepted for the internal URL, where it
+    // is meant to be used.
+    const away = {available: true, ssids: ['CafeWifi'], wired: false};
+    const home = {available: true, ssids: ['HomeWifi'], wired: false};
+    eq('insecure at home', resolveUrl(cfg, home).insecureOk, true);
+    eq('insecure never for the external URL', resolveUrl(cfg, away).insecureOk, false);
+    eq('insecure not for the internal URL used away', resolveUrl({...cfg, externalUrl: ''}, away).insecureOk, false);
+    eq('insecure not in external mode without external URL',
+        resolveUrl({...cfg, mode: 'external', externalUrl: ''}, away).insecureOk, false);
+    eq('insecure when the internal URL is forced', resolveUrl({...cfg, mode: 'internal'}, away).insecureOk, true);
+    eq('insecure without home networks', resolveUrl({...cfg, homeSsids: [], externalUrl: ''}, away).insecureOk, true);
+    eq('insecure rule alone', insecureTlsOk({...cfg, wiredIsHome: true, homeSsids: []}, away), false);
+
+    // Links received in notifications: web pages only.
+    eq('web url', webUrl('https://example.org/a?b=1', 'http://ha:8123'), 'https://example.org/a?b=1');
+    eq('web path', webUrl('/lovelace/0', 'http://ha:8123/'), 'http://ha:8123/lovelace/0');
+    eq('web relative', webUrl('lovelace', 'http://ha:8123'), 'http://ha:8123/lovelace');
+    for (const bad of ['file:///etc/passwd', 'smb://host/share', 'ssh://host', 'javascript:alert(1)',
+        'foo:bar', '//evil.example/x', 'http://', 'https://a b', '', null, {}, ' \n'])
+        eq(`not a web page: ${JSON.stringify(bad)}`, webUrl(bad, 'http://ha:8123'), null);
+    eq('web path without server', webUrl('/lovelace', ''), null);
+
+    eq('error code in words', describeError('not-connected'), 'not connected to Home Assistant');
+    eq('other error kept', describeError('HTTP 500'), 'HTTP 500');
     eq('auto at home', resolveUrl(cfg, {available: true, ssids: ['HomeWifi'], wired: false}).url, 'http://in');
     eq('auto away', resolveUrl(cfg, {available: true, ssids: ['CafeWifi'], wired: false}).url, 'https://out');
     eq('auto no NM', resolveUrl(cfg, {available: false, ssids: [], wired: false}).url, 'https://out');
@@ -895,6 +921,25 @@ function configFileTests() {
     importConfig(e, exportConfig(d), {resetMissing: true});
     eq('reset missing', [e.get_strv('home-ssids'), e.get_string('mobile-app-device-name'),
         JSON.parse(e.get_string('entity-overrides'))['sensor.b'].name], [[], 'desktop', 'B']);
+
+    // After an import, the settings object still writes at once.
+    e.set_int('decimal-places', 3);
+    check('no pending change after an import', !e.has_unapplied);
+    const other = new Gio.Settings({settings_schema: e.settings_schema, backend: e.backend});
+    eq('written after an import', other.get_int('decimal-places'), 3);
+
+    // The option that accepts invalid certificates stays on each computer.
+    const f = make();
+    f.set_boolean('allow-insecure-tls', true);
+    check('insecure TLS not exported', !exportConfig(f).includes('allow-insecure-tls'));
+    const g = make();
+    const insecure = importConfig(g, JSON.stringify({format: 'ha-companion-settings', version: 2,
+        settings: {'allow-insecure-tls': true, 'internal-url': 'https://ha'}}), {resetMissing: true});
+    eq('insecure TLS not imported', [g.get_boolean('allow-insecure-tls'), insecure.skipped,
+        g.get_string('internal-url')], [false, ['allow-insecure-tls'], 'https://ha']);
+    f.set_boolean('allow-insecure-tls', true);
+    importConfig(f, exportConfig(g), {resetMissing: true});
+    eq('insecure TLS kept by an import', f.get_boolean('allow-insecure-tls'), true);
 }
 
 async function configSyncTests() {
@@ -962,6 +1007,32 @@ function historyTests() {
     eq('parse long form', parseHistory({'sensor.t': [{state: '3', last_updated: '1970-01-01T00:00:05Z'}]}, 'sensor.t'),
         [{t: 5, v: 3}]);
     eq('parse missing', parseHistory({}, 'sensor.t'), []);
+
+    // Long histories are thinned, keeping the peaks and the last value.
+    const many = Array.from({length: 20000}, (_v, i) => ({t: i, v: i === 12345 ? 1000 : i === 777 ? -1000 : i % 7}));
+    const thin = thinPoints(many);
+    check('thinned', thin.length <= 402 && thin.length >= 200, `${thin.length}`);
+    check('thinned keeps the peaks', thin.some(p => p.v === 1000) && thin.some(p => p.v === -1000));
+    check('thinned sorted', thin.every((p, i) => i === 0 || p.t > thin[i - 1].t));
+    eq('thinned keeps the ends', [thin[0].t, thin[thin.length - 1].t], [0, 19999]);
+    eq('short history kept', thinPoints(many.slice(0, 50)).length, 50);
+    check('parse thins', parseHistory({'sensor.t': many.map(p => ({s: `${p.v}`, lu: p.t}))}, 'sensor.t').length <= 402);
+
+    // Images: known formats only, decoded at the shown width.
+    eq('jpeg type', imageType(new Uint8Array([0xFF, 0xD8, 0xFF, 0xE0])), 'jpeg');
+    eq('png type', imageType(new Uint8Array([0x89, 0x50, 0x4E, 0x47])), 'png');
+    eq('svg refused', imageType(new TextEncoder().encode('<svg xmlns="x"/>')), null);
+    let refused = false;
+    try {
+        decodeImage(new TextEncoder().encode('<svg xmlns="x"/>'), 100);
+    } catch {
+        refused = true;
+    }
+    check('unknown image refused', refused);
+    // A 1x1 PNG.
+    const png = GLib.base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==');
+    const decoded = decodeImage(png, 40);
+    eq('image decoded at the width', [decoded.get_width(), decoded.get_height()], [40, 40]);
     const command = historyCommand(['sensor.t'], 24, Date.parse('2026-11-30T12:00:00Z'));
     eq('history command', [command.type, command.start_time, command.minimal_response],
         ['history/history_during_period', '2026-11-29T12:00:00.000Z', true]);
@@ -1097,6 +1168,9 @@ function ruleTests() {
         entry.rules[5].effect.type], ['changed', ['panel'], 'breathing']);
     check('migrated once', !migrateEntry(entry, id).changed);
     check('nothing to migrate', !migrateEntry({name: 'x'}, id).changed);
+    // Old fields next to rules (a file edited by hand) are only removed.
+    const mixed = migrateEntry({name: 'x', rules: [], notify: true, conditions: []}, id);
+    eq('old fields removed next to rules', [mixed.changed, mixed.entry], [true, {name: 'x', rules: []}]);
     eq('menu with its own conditions', legacyRules({menuOwn: true,
         conditions: [{entity: 'binary_sensor.m', op: 'eq', value: 'on'}]}, id).rules
         .map(r => [r.places, r.conditions.length]), [[['panel'], 1], [['menu'], 0]]);

@@ -12,7 +12,8 @@ import {gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions
 import {fmt, getEntityName} from './lib/entities.js';
 import {applyEntryRow, completeActions, completeEntities} from './prefsCompletion.js';
 import {
-    SHORTCUT_TYPES, firstFreeSlot, parseActionData, parseShortcutActions, slotKey,
+    SHORTCUT_TYPES, firstFreeSlot, isActionComplete, parseActionData, parseShortcutActions,
+    slotKey,
 } from './lib/shortcuts.js';
 
 const escape = text => GLib.markup_escape_text(text ?? '', -1);
@@ -184,6 +185,8 @@ export class ShortcutsPage {
         for (const [slot, action] of Object.entries(actions)) {
             const row = new Adw.ActionRow({
                 title: escape(this.describe(action)),
+                // Not bound to its keys until it is complete.
+                subtitle: isActionComplete(action) ? '' : _('Incomplete: does nothing yet'),
                 activatable: true,
             });
             row.add_suffix(new Gtk.ShortcutLabel({
@@ -289,8 +292,10 @@ export class ShortcutsPage {
         });
         dataRow.connect('apply', () => {
             const data = parseActionData(dataRow.text);
-            if (!data)
+            if (!data) {
+                this._prefs.toast?.(_('Not saved: the data is not a JSON object'));
                 return;
+            }
             action.data = data;
             save();
         });
@@ -331,9 +336,23 @@ export class ShortcutsPage {
 
         const {navPage} = this._prefs.pushPage(_('Shortcut'), [keyGroup, what, removeGroup]);
         removeButton.connect('clicked', () => {
+            const keys = this._settings.get_strv(slotKey(slot));
+            const removed = this._actions()[slot];
             this._settings.set_strv(slotKey(slot), []);
             this._setAction(slot, null);
             this._prefs.popPage();
+            if (!removed)
+                return;
+            this._prefs.toast?.(_('Shortcut removed'), {
+                button: _('Undo'),
+                onClicked: () => {
+                    if (this._actions()[slot])
+                        return; // The place was taken meanwhile.
+                    this._settings.set_strv(slotKey(slot), keys);
+                    this._setAction(slot, removed);
+                    this._rebuild();
+                },
+            });
         });
         navPage.connect('hidden', () => this._rebuild());
         if (capture)

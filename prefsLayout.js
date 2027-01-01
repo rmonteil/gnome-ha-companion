@@ -244,8 +244,19 @@ export class SidebarLayout {
             this._nav.push(subpage.page);
     }
 
-    toast(text) {
-        this._toasts.add_toast(new Adw.Toast({title: text, timeout: 3}));
+    /**
+     * @param {string} text
+     * @param {object} [options]
+     * @param {string} [options.button] label of a button, "Undo" for example
+     * @param {Function} [options.onClicked] called when the button is clicked
+     */
+    toast(text, {button = null, onClicked = null} = {}) {
+        const toast = new Adw.Toast({title: text, timeout: button ? 6 : 3});
+        if (button) {
+            toast.button_label = button;
+            toast.connect('button-clicked', () => onClicked?.());
+        }
+        this._toasts.add_toast(toast);
     }
 
     /**
@@ -264,7 +275,8 @@ export class SidebarLayout {
                 const title = plainText(row.title, row.use_markup);
                 items.push({
                     key: title,
-                    label: where,
+                    // The explanation under the title is searched too.
+                    label: `${where} ${plainText(row.subtitle ?? '', true)}`.trim(),
                     title,
                     subtitle: where,
                     open: () => {

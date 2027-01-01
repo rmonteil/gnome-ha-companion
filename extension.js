@@ -11,9 +11,10 @@ import {Extension, gettext as _} from 'resource:///org/gnome/shell/extensions/ex
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {HAClient} from './lib/haClient.js';
-import {NetworkMonitor, UrlLocation, resolveUrl} from './lib/network.js';
+import {NetworkMonitor, resolveUrl} from './lib/network.js';
+import {webUrl} from './lib/clickActions.js';
 import {lookupToken} from './lib/tokenStore.js';
-import {fmt, parseOverrides, setGettext} from './lib/entities.js';
+import {describeError, fmt, parseOverrides, setGettext} from './lib/entities.js';
 import {cardEntities} from './lib/card.js';
 import {getRuleEntities} from './lib/rules.js';
 import {setMdiDir, unloadMdi} from './lib/mdi.js';
@@ -52,7 +53,7 @@ export default class HACompanionExtension extends Extension {
             onError: (path, message, skipped) => this._notifier?.notify(_('Configuration file'),
                 skipped
                     ? fmt(_('Some settings of %s were not applied: %s'), path, message)
-                    : fmt(_('%s could not be read: %s'), path, message),
+                    : fmt(_('%s could not be read: %s'), path, describeError(message)),
                 null, {tag: 'config-file'}),
         });
         this._client = new HAClient();
@@ -205,7 +206,7 @@ export default class HACompanionExtension extends Extension {
         if (action.type === 'assist') {
             this._indicator?.askAssist(action.text)
                 .then(answer => this._notifier.notify('Assist', answer.speech || _('Done')))
-                .catch(e => Main.notifyError(this.metadata.name, e.message));
+                .catch(e => Main.notifyError(this.metadata.name, describeError(e.message)));
             return;
         }
         const call = serviceCall(action);
@@ -213,23 +214,35 @@ export default class HACompanionExtension extends Extension {
             return;
         this._client.callService(call.domain, call.service, call.entityId, call.data)
             .catch(e => Main.notifyError(this.metadata.name,
-                fmt(_('The shortcut action failed: %s'), e.message)));
+                fmt(_('The shortcut action failed: %s'), describeError(e.message))));
     }
 
     _updateLocked() {
         const locked = Main.sessionMode.isLocked;
-        if (this._indicator)
+        if (this._indicator) {
             this._indicator.container.visible = !locked;
+            // Nothing stays open over the lock screen, a card opened by a
+            // rule for example, and its camera stops.
+            if (locked) {
+                this._indicator.menu.close();
+                this._indicator.closeCard();
+            }
+        }
         this._pcSensors?.setLocked(locked || Boolean(Main.screenShield?.locked));
     }
 
-    /** Opens a URL, or a path of the Home Assistant frontend ("/lovelace/0"). */
-    _openUrl(url) {
-        if (!/^[a-z][a-z0-9+.-]*:/i.test(url)) {
-            const base = this._client?.baseUrl || this._connectionInfo.url;
-            if (!base)
-                return;
-            url = `${base.replace(/\/+$/, '')}/${url.replace(/^\/+/, '')}`;
+    /**
+     * Opens a web page, or a path of the Home Assistant frontend
+     * ("/lovelace/0"). The URL comes from a notification, so from anything
+     * that can send one: only web pages are opened, never a file or another
+     * application.
+     */
+    _openUrl(target) {
+        const url = webUrl(target, this._client?.baseUrl || this._connectionInfo.url);
+        if (!url) {
+            console.warn('[ha-companion] Not opened, not a web page: ' +
+                `${String(target).slice(0, 200)}`);
+            return;
         }
         try {
             Gio.AppInfo.launch_default_for_uri(url, global.create_app_launch_context(0, -1));
@@ -360,11 +373,11 @@ export default class HACompanionExtension extends Extension {
         this._client.configure({
             url: this._connectionInfo.url,
             token: this._token,
-            // Self-signed certificates are accepted on the home network
-            // only: on the Internet, an invalid certificate may be an
-            // interception of the access token.
+            // Self-signed certificates are accepted for the internal URL
+            // on the home network only: on the Internet, an invalid
+            // certificate may be an interception of the access token.
             allowInsecure: s.get_boolean('allow-insecure-tls') &&
-                this._connectionInfo.location === UrlLocation.INTERNAL,
+                this._connectionInfo.insecureOk,
             force: networkChanged && !this._client.isConnected,
         });
         this._indicator?.updateConnectionInfo();

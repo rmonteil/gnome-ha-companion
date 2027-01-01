@@ -172,7 +172,7 @@
     <key name="entity-overrides" type="s">
       <default>'{}'</default>
       <summary>Per-entity customisation</summary>
-      <description>JSON object mapping an entity id to {"name": "...", "icon": "...", "conditions": [{"entity": "binary_sensor.motion", "op": "eq|ne|gt|lt", "value": "on"}], "match": "all|any", "notify": true, "popup": false}.</description>
+      <description>JSON object mapping an entity id to {"name": "...", "icon": "...", "panelDisplay": "both|icon|text", "menuDisplay": "both|icon|text", "cameraMode": "stream|snapshot", "visibility": "rules", "rules": [{"match": "all|any", "conditions": [{"entity": "binary_sensor.motion", "op": "eq|ne|gt|lt|changed", "value": "on"}], "show": 0, "color": {...}, "text": "...", "effect": {...}, "sound": "...", "notify": true, "card": 0, "where": {...}}], "card": {"width": 400, "blocks": [...]}, "panelClick": {"type": "..."}, "menuClick": {"type": "..."}}. The preferences write it; see lib/rules.js, lib/card.js and lib/clickActions.js for the fields.</description>
     </key>
     <key name="show-all-entities" type="b">
       <default>false</default>
@@ -182,7 +182,7 @@
     <key name="enable-actions" type="b">
       <default>true</default>
       <summary>Enable actions</summary>
-      <description>Allow toggling, pressing or activating entities from the menu.</description>
+      <description>Allow toggling, pressing or activating entities with a plain click in the menu and with the rich controls. The click actions set for an entity and the keyboard shortcuts are not concerned.</description>
     </key>
 
     <!-- Appearance -->
@@ -221,7 +221,7 @@
       <range min="-1" max="6"/>
       <default>-1</default>
       <summary>Decimal places for numeric values</summary>
-      <description>-1 keeps the precision sent by Home Assistant.</description>
+      <description>-1 uses the display precision set for the entity in Home Assistant, or else the value as it is sent.</description>
     </key>
     <key name="menu-group-by" enum="org.gnome.shell.extensions.ha-companion.MenuGrouping">
       <default>'domain'</default>
@@ -231,7 +231,7 @@
     <key name="show-rich-controls" type="b">
       <default>true</default>
       <summary>Show rich controls</summary>
-      <description>Sliders for brightness, volume, position and numbers, and buttons for thermostats, below the menu entities.</description>
+      <description>Sliders for brightness, volume, position, fan speed and numbers, and buttons for thermostats, below the menu entities.</description>
     </key>
     <key name="relay-notifications" type="b">
       <default>true</default>

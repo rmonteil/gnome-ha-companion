@@ -17,7 +17,7 @@ import {EntityRules} from './prefsRules.js';
 import {
     addClickActionRows, clickActionSummary,
 } from './prefsEditors.js';
-import {exportConfig, importConfig} from './lib/configFile.js';
+import {exportConfig, importConfig, parseConfig} from './lib/configFile.js';
 import {configFilePath} from './lib/configSync.js';
 import {notifyServiceName} from './lib/mobileApp.js';
 import {SENSOR_SWITCHES} from './lib/pcSensors.js';
@@ -25,11 +25,11 @@ import {migrateOverrides, reconcileOrder, sortByOrder} from './lib/entityList.js
 import {PLACES, getRules, migrateRules, shownByRules} from './lib/rules.js';
 import {HAClient, normalizeBaseUrl} from './lib/haClient.js';
 import {setKeepLoaded, setMdiDir} from './lib/mdi.js';
-import {NetworkMonitor, UrlLocation, resolveUrl} from './lib/network.js';
+import {NetworkMonitor, UrlLocation, insecureTlsOk, resolveUrl} from './lib/network.js';
 import {keyringAvailable, lookupToken, storeToken} from './lib/tokenStore.js';
 import {
-    fmt, formatEntityState, getDomain, getDomainName, getEntityIcon, getEntityName,
-    parseOverrides, setGettext,
+    describeError, fmt, formatEntityState, getDomain, getDomainName, getEntityIcon,
+    getEntityName, parseOverrides, setGettext,
 } from './lib/entities.js';
 
 const MAX_SEARCH_RESULTS = 100;
@@ -64,10 +64,17 @@ function bindCombo(settings, key, row, values) {
 }
 
 /** Binds a string setting to an Adw.EntryRow saved with its apply button. */
-function bindEntry(settings, key, row) {
+function bindEntry(settings, key, row, {trim = true} = {}) {
+    const clean = text => trim ? text.trim() : text;
     row.text = settings.get_string(key);
     row.show_apply_button = true;
-    row.connect('apply', () => settings.set_string(key, row.text.trim()));
+    row.connect('apply', () => settings.set_string(key, clean(row.text)));
+    // Follows the setting: an import, the configuration file.
+    const id = settings.connect(`changed::${key}`, () => {
+        if (clean(row.text) !== settings.get_string(key))
+            row.text = settings.get_string(key);
+    });
+    row.connect('destroy', () => settings.disconnect(id));
 }
 
 /** Boolean setting shown as an Adw.SwitchRow. */
@@ -162,6 +169,7 @@ export default class HACompanionPreferences extends ExtensionPreferences {
             getOverrides: () => this._getOverrides(),
             pushPage: (title, groups) => this._pushPage(title, groups),
             popPage: () => layout.pop(),
+            toast: (...args) => layout.toast(...args),
         });
 
         const sections = [
@@ -296,12 +304,14 @@ export default class HACompanionPreferences extends ExtensionPreferences {
         const externalRow = new Adw.EntryRow({title: _('External URL (everywhere else)')});
         bindEntry(s, 'external-url', externalRow);
         externalRow.input_purpose = Gtk.InputPurpose.URL;
+        this._urlRows = [['internal-url', internalRow], ['external-url', externalRow]];
 
         this._tokenRow = new Adw.PasswordEntryRow({
             title: _('Long-lived access token'),
             show_apply_button: true,
         });
-        this._tokenRow.connect('apply', async () => {
+        this._tokenRow.connect('apply', () => this._saveToken());
+        this._saveToken = async ({load = true} = {}) => {
             this._token = this._tokenRow.text.trim();
             const where = await storeToken(s, this._token);
             if (!this._token)
@@ -310,11 +320,11 @@ export default class HACompanionPreferences extends ExtensionPreferences {
                 this._toast(_('Access token saved in the GNOME keyring'));
             else
                 this._toast(_('Access token saved in the extension settings'));
-            if (this._token)
-                this._loadEntities({silent: true});
-            else
+            if (!this._token)
                 this._setStatus('none');
-        });
+            else if (load)
+                this._loadEntities({silent: true});
+        };
         keyringAvailable().then(available => {
             if (!available)
                 this._tokenRow.title = _('Long-lived access token (keyring unavailable)');
@@ -347,7 +357,7 @@ export default class HACompanionPreferences extends ExtensionPreferences {
 
         // --- Advanced ------------------------------------------------------
         const tlsRow = switchRow(s, 'allow-insecure-tls', _('Accept invalid certificates'),
-            _('For a self-signed certificate on the internal URL only. The external URL always needs a valid certificate.'));
+            _('For a self-signed certificate on the internal URL only, and only on a home network when some are set. The external URL always needs a valid certificate.'));
         const delayRow = spinRow(s, 'reconnect-max-delay',
             _('Maximum delay between reconnection attempts'), _('In seconds'), 5, 600, 5, 30);
         const openAdvanced = this._layout.addSubpage('server', _('Advanced'),
@@ -364,6 +374,12 @@ export default class HACompanionPreferences extends ExtensionPreferences {
             }),
             ...['internal-url', 'external-url', 'connection-mode', 'wired-is-home']
                 .map(key => s.connect(`changed::${key}`, () => this._updateNetworkRows())),
+            // A URL saved after the token: the status and the entities follow.
+            ...['internal-url', 'external-url', 'connection-mode']
+                .map(key => s.connect(`changed::${key}`, () => {
+                    if (this._token && !this._testing)
+                        this._loadEntities({silent: true});
+                })),
         ];
         page.connect('destroy', () => ids.forEach(id => s.disconnect(id)));
         this._updateNetworkRows();
@@ -513,6 +529,19 @@ export default class HACompanionPreferences extends ExtensionPreferences {
 
     async _testConnection() {
         const s = this._settings;
+        // What is typed is tested, even when not applied yet.
+        this._testing = true;
+        try {
+            for (const [key, row] of this._urlRows) {
+                if (row.text.trim() !== s.get_string(key))
+                    s.set_string(key, row.text.trim());
+            }
+            const typed = this._tokenRow.text.trim();
+            if (typed && typed !== this._token)
+                await this._saveToken({load: false});
+        } finally {
+            this._testing = false;
+        }
         const token = this._token;
         if (!token) {
             this._setStatus('none', '', _('Save an access token first'));
@@ -549,6 +578,9 @@ export default class HACompanionPreferences extends ExtensionPreferences {
             ok ? fmt(_('Connected to %s'), connected.location_name ?? 'Home Assistant') : '',
             results.join('\n'));
         this._testButton.sensitive = true;
+        // The entities to add come with a working connection.
+        if (ok && this._states.size === 0)
+            this._loadEntities({silent: true});
     }
 
     async _tryConnect(url, token) {
@@ -557,20 +589,22 @@ export default class HACompanionPreferences extends ExtensionPreferences {
             client.configure({
                 url,
                 token,
-                // As in the extension: only for the internal URL.
+                // As in the extension: only for the internal URL, where it
+                // is meant to be used.
                 allowInsecure: this._settings.get_boolean('allow-insecure-tls') &&
-                    normalizeBaseUrl(url) === normalizeBaseUrl(this._settings.get_string('internal-url')),
+                    normalizeBaseUrl(url) === normalizeBaseUrl(this._settings.get_string('internal-url')) &&
+                    insecureTlsOk(this._connectionConfig(), this._network),
             });
             await client.waitForConnection();
             return {ok: true, client, config: client.config};
         } catch (e) {
-            let error = e.message;
+            let error = describeError(e.message);
             if (client.state === 'auth-failed')
                 error = _('invalid access token');
             else if (client.state === 'invalid-url')
                 error = _('invalid URL');
-            else if (error === 'timeout')
-                error = _('no answer');
+            else if (/certificate/i.test(e.message) || e.matches?.(Gio.TlsError, Gio.TlsError.BAD_CERTIFICATE))
+                error = fmt(_('%s (for a self-signed certificate on the internal URL, see Advanced › Accept invalid certificates)'), error);
             client.destroy();
             return {ok: false, error};
         }
@@ -631,8 +665,11 @@ export default class HACompanionPreferences extends ExtensionPreferences {
         this._rebuildList();
         this._updateSearch();
 
-        const ids = ['panel-entities', 'menu-entities', 'entity-order'].map(key =>
+        const ids = ['panel-entities', 'menu-entities', 'entity-order', 'entity-overrides'].map(key =>
             s.connect(`changed::${key}`, () => {
+                // An entity starred in the menu joins the list.
+                if (key !== 'entity-order' && key !== 'entity-overrides')
+                    this._reconcile();
                 this._rebuildList();
                 this._syncSearchToggles();
             }));
@@ -926,6 +963,7 @@ export default class HACompanionPreferences extends ExtensionPreferences {
         return {
             getOverrides: () => prefs._getOverrides(),
             setOverride: (...args) => prefs._setOverride(...args),
+            toast: (...args) => prefs._layout.toast(...args),
             get states() {
                 return prefs._states;
             },
@@ -1276,7 +1314,8 @@ export default class HACompanionPreferences extends ExtensionPreferences {
         });
         formatHelp.add_css_class('property');
         const separatorRow = new Adw.EntryRow({title: _('Separator between entities')});
-        bindEntry(s, 'panel-separator', separatorRow);
+        // Spaces count: " | ".
+        bindEntry(s, 'panel-separator', separatorRow, {trim: false});
 
         return makePage([
             makeGroup([positionRow, indexRow], {title: _('Place')}),
@@ -1314,12 +1353,16 @@ export default class HACompanionPreferences extends ExtensionPreferences {
         });
         bindCombo(s, 'camera-mode', cameraModeRow, ['stream', 'snapshot']);
 
+        const richRow = switchRow(s, 'show-rich-controls', _('Rich controls'),
+            _('Sliders for brightness, volume, cover position, fan speed and numbers, buttons for thermostats'));
+        // They only control: nothing to show without the controls.
+        s.bind('enable-actions', richRow, 'sensitive', Gio.SettingsBindFlags.GET);
+
         return makePage([
             makeGroup([
                 switchRow(s, 'enable-actions', _('Control entities from the menu'),
-                    _('Toggle lights and switches, lock or unlock, activate scenes and scripts, press buttons')),
-                switchRow(s, 'show-rich-controls', _('Rich controls'),
-                    _('Sliders for brightness, volume, cover position and numbers, buttons for thermostats')),
+                    _('A click toggles lights and switches, locks or unlocks, activates scenes and scripts, presses buttons. The click actions set for an entity and the keyboard shortcuts always work.')),
+                richRow,
                 switchRow(s, 'show-all-entities', _('Show all entities'),
                     _('Adds a submenu per domain listing every entity of Home Assistant')),
             ], {title: _('Content')}),
@@ -1360,7 +1403,7 @@ export default class HACompanionPreferences extends ExtensionPreferences {
         this._setPipelines(null);
 
         const shortcutsRow = navigationRow(_('Keyboard shortcuts'),
-            _('A shortcut can open Assist or send a sentence'),
+            _('A shortcut can open the menu or send a sentence to Assist'),
             () => this._layout.select('shortcuts'));
 
         return makePage([
@@ -1516,7 +1559,7 @@ export default class HACompanionPreferences extends ExtensionPreferences {
         exportRow.connect('activated', () => this._exportSettings());
         const importRow = new Adw.ActionRow({
             title: _('Import settings'),
-            subtitle: _('Replaces the current settings, except the connection token'),
+            subtitle: _('Replaces the current settings, except the access token and what is proper to this computer'),
             activatable: true,
         });
         importRow.add_suffix(new Gtk.Image({icon_name: 'document-open-symbolic'}));
@@ -1564,7 +1607,7 @@ export default class HACompanionPreferences extends ExtensionPreferences {
 
         return makeGroup([row], {
             title: _('Configuration File'),
-            description: _('The settings are also kept in this JSON file, so you can version it, with git for example. Changes to the file apply at once. The access token and the registration of this computer are not in it.'),
+            description: _('The settings are also kept in this JSON file, so you can version it, with git for example. Changes to the file apply at once. The access token and the registration of this computer are not in it. Choosing a file that already exists loads its settings in place of the current ones.'),
         });
     }
 
@@ -1646,7 +1689,8 @@ export default class HACompanionPreferences extends ExtensionPreferences {
             }
             try {
                 file.replace_contents(new TextEncoder().encode(exportConfig(this._settings)),
-                    null, false, Gio.FileCreateFlags.REPLACE_DESTINATION, null);
+                    null, false,
+                    Gio.FileCreateFlags.REPLACE_DESTINATION | Gio.FileCreateFlags.PRIVATE, null);
                 this._toast(_('Settings exported'));
             } catch (e) {
                 this._toast(fmt(_('Could not export the settings: %s'), e.message));
@@ -1667,13 +1711,57 @@ export default class HACompanionPreferences extends ExtensionPreferences {
             } catch {
                 return; // Cancelled.
             }
+            let text;
             try {
                 const [, bytes] = file.load_contents(null);
-                const {applied} = importConfig(this._settings, new TextDecoder().decode(bytes));
-                this._toast(fmt(_('%d settings imported'), applied.length));
+                text = new TextDecoder().decode(bytes);
+                parseConfig(text);
             } catch (e) {
-                this._toast(fmt(_('Could not import the settings: %s'), e.message));
+                this._toast(fmt(_('Could not import the settings: %s'), describeError(e.message)));
+                return;
+            }
+            this._confirmImport(text);
+        });
+    }
+
+    /** Asks before replacing the settings, naming a change of server. */
+    _confirmImport(text) {
+        const s = this._settings;
+        const values = parseConfig(text);
+        const urls = ['internal-url', 'external-url']
+            .filter(key => typeof values[key] === 'string' && values[key].trim() &&
+                values[key].trim() !== s.get_string(key))
+            .map(key => values[key].trim());
+        let body = _('The current settings are replaced by those of the file. The access token is kept.');
+        if (urls.length && this._token) {
+            body += `\n\n${fmt(_('The file changes the address of Home Assistant: the access token will be sent to %s. Only import a file you trust.'),
+                urls.join(', '))}`;
+        }
+        const dialog = new Adw.MessageDialog({
+            transient_for: this._window,
+            modal: true,
+            heading: _('Import settings?'),
+            body,
+        });
+        dialog.add_response('cancel', _('Cancel'));
+        dialog.add_response('import', _('Import'));
+        dialog.set_response_appearance('import', Adw.ResponseAppearance.DESTRUCTIVE);
+        dialog.set_default_response('cancel');
+        dialog.set_close_response('cancel');
+        dialog.connect('response', (_d, response) => {
+            if (response !== 'import')
+                return;
+            try {
+                // As for the configuration file: what the file does not
+                // set goes back to its default.
+                const {applied, skipped} = importConfig(s, text, {resetMissing: true});
+                this._toast(skipped.length
+                    ? fmt(_('%d settings imported, %d ignored'), applied.length, skipped.length)
+                    : fmt(_('%d settings imported'), applied.length));
+            } catch (e) {
+                this._toast(fmt(_('Could not import the settings: %s'), describeError(e.message)));
             }
         });
+        dialog.present();
     }
 }
