@@ -20,6 +20,13 @@
     opacity: 0.55;
 }
 
+/* Values kept from before the disconnection. */
+.ha-companion-menu-offline .ha-companion-entity-value,
+.ha-companion-menu-offline .ha-companion-control-value,
+.ha-companion-menu-offline .ha-companion-history-graph {
+    opacity: 0.55;
+}
+
 .ha-companion-status-title {
     font-weight: bold;
 }

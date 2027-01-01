@@ -17,7 +17,7 @@ import {
 import {applyEntryRow, completeEntities} from './prefsCompletion.js';
 import {
     DEFAULT_CARD_WIDTH, DEFAULT_GRAPH_HOURS, MAX_CARD_WIDTH, MAX_GRAPH_HOURS, MIN_CARD_WIDTH,
-    getCard,
+    getCard, isEntityId,
 } from './lib/card.js';
 import {
     DEFAULT_EFFECT_COLOR, DEFAULT_EFFECT_DURATION, EFFECTS, EFFECT_PRESETS, MAX_EFFECT_DURATION,
@@ -459,9 +459,17 @@ export class EntityRules {
             });
             removeButton.connect('clicked', () => {
                 const list = this._rules(entityId);
-                list.splice(index, 1);
+                const [removed] = list.splice(index, 1);
                 this._saveRules(entityId, list);
                 prefs.layout.pop();
+                prefs.layout.toast(_('Rule removed'), {
+                    button: _('Undo'),
+                    onClicked: () => {
+                        const now = this._rules(entityId);
+                        now.splice(Math.min(index, now.length), 0, removed);
+                        this._saveRules(entityId, now);
+                    },
+                });
             });
             buttons.append(tryButton);
             buttons.append(removeButton);
@@ -545,7 +553,11 @@ export class EntityRules {
     }
 
     _saveCard(entityId, card) {
-        this._prefs.setOverride(entityId, 'card', {width: card.width, blocks: card.blocks});
+        // A card that is not set up keeps following the default content.
+        const current = this._card(entityId);
+        const sameBlocks = JSON.stringify(card.blocks) === JSON.stringify(current.blocks);
+        this._prefs.setOverride(entityId, 'card', !current.custom && sameBlocks
+            ? {width: card.width} : {width: card.width, blocks: card.blocks});
     }
 
     /** One line describing the card of an entity. */
@@ -687,7 +699,9 @@ export class EntityRules {
                 const addRow = new Adw.EntryRow({title: _('Add an entity'), show_apply_button: true});
                 addRow.connect('apply', () => {
                     const id = addRow.text.trim();
-                    if (id.includes('.') && !block.entities.includes(id)) {
+                    if (!isEntityId(id)) {
+                        ctx.toast?.(fmt(_('Not an entity id: %s'), id));
+                    } else if (!block.entities.includes(id)) {
                         block.entities.push(id);
                         save();
                         refill();
@@ -705,9 +719,11 @@ export class EntityRules {
             });
             entityRow.connect('apply', () => {
                 const id = entityRow.text.trim();
-                if (id.includes('.')) {
+                if (isEntityId(id)) {
                     block.entity = id;
                     save();
+                } else {
+                    ctx.toast?.(fmt(_('Not an entity id: %s'), id));
                 }
             });
             completeEntities(entityRow, ctx, {onPick: () => applyEntryRow(entityRow)});

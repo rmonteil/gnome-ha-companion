@@ -479,7 +479,12 @@ export function addClickActionRows(ctx, group, entityId, place) {
     };
     urlRow.connect('changed', checkUrl);
     urlRow.connect('apply', () => {
-        action.url = urlRow.text.trim();
+        const url = urlRow.text.trim();
+        if (url && !isValidClickUrl(url)) {
+            ctx.toast?.(_('Not saved: enter a path of Home Assistant such as /lovelace, or a full URL'));
+            return;
+        }
+        action.url = url;
         save();
     });
     checkUrl();
@@ -540,8 +545,10 @@ export function addClickActionRows(ctx, group, entityId, place) {
     });
     dataRow.connect('apply', () => {
         const data = parseData();
-        if (!data)
+        if (!data) {
+            ctx.toast?.(_('Not saved: the data is not a JSON object'));
             return;
+        }
         action.data = data;
         save();
     });

@@ -23,6 +23,7 @@ import {ConnectionState} from './lib/haClient.js';
 import {UrlLocation} from './lib/network.js';
 import {colorStyle} from './lib/colors.js';
 import {MjpegParser} from './lib/mjpeg.js';
+import {decodeImage} from './lib/image.js';
 import {paintEffect} from './lib/effects.js';
 import {isSoundFile, soundPath} from './lib/sounds.js';
 import {isNumericEntity, paintSparkline, parseHistory} from './lib/history.js';
@@ -34,7 +35,7 @@ import {
 import {getClickAction, resolveClick} from './lib/clickActions.js';
 import {AssistErrorCode, Conversation} from './lib/assist.js';
 import {
-    applyTemplate, fmt, formatEntityState, formatRelativeTime, getDomain,
+    applyTemplate, describeError, fmt, formatEntityState, formatRelativeTime, getDomain,
     getDomainName, getEntityAction, getEntityIcon, getEntityName,
     isEntityActive, parseOverrides,
 } from './lib/entities.js';
@@ -293,6 +294,8 @@ function pixbufToContent(pixbuf) {
 }
 
 const MIN_FRAME_INTERVAL_US = 1000000 / 15;
+// Rows of an "all entities" submenu built in one go.
+const POPULATE_CHUNK = 30;
 const STREAM_RETRY_MS = 1000;
 
 /** Reads up to `count` bytes; an empty GLib.Bytes at the end of the stream. */
@@ -524,13 +527,9 @@ class CameraMenuItem extends PopupMenu.PopupBaseMenuItem {
 
     _showJpeg(data) {
         try {
-            const loader = new GdkPixbuf.PixbufLoader();
-            loader.write(data);
-            loader.close();
-            let pixbuf = loader.get_pixbuf();
             const width = this._indicator.cameraWidth;
-            const height = Math.max(1, Math.round(pixbuf.get_height() * width / pixbuf.get_width()));
-            pixbuf = pixbuf.scale_simple(width, height, GdkPixbuf.InterpType.BILINEAR);
+            const pixbuf = decodeImage(data, width);
+            const height = pixbuf.get_height();
 
             this._image.content = pixbufToContent(pixbuf);
             this._setImageSize(width, height);
@@ -880,7 +879,7 @@ class AssistBox extends St.BoxLayout {
             this._entry.text = '';
             this._showReply(answer.speech || _('Done'), answer.error, assistHint(answer.code));
         } catch (e) {
-            this._showReply(fmt(_('Assist is not available: %s'), e.message), true);
+            this._showReply(fmt(_('Assist is not available: %s'), describeError(e.message)), true);
         } finally {
             this._busy = false;
         }
@@ -920,6 +919,7 @@ class PanelEntity extends St.Widget {
         // Background effect, behind the icon and the text.
         this._effectArea = new St.DrawingArea({x_expand: true, y_expand: true, visible: false});
         this._effectArea.connect('repaint', area => this._paintEffect(area));
+        this._effectArea.connect('notify::mapped', () => this._syncEffectFrames());
         this.add_child(this._effectArea);
 
         this._box = new St.BoxLayout({
@@ -1006,18 +1006,32 @@ class PanelEntity extends St.Widget {
         this._effectStart = GLib.get_monotonic_time();
         this._effectArea.show();
         this._effectArea.queue_repaint();
-        if (effect.type !== 'static') {
-            this._frameId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 33, () => {
-                this._effectArea.queue_repaint();
-                return GLib.SOURCE_CONTINUE;
-            });
-        }
+        this._syncEffectFrames();
         if (effect.duration > 0) {
             this._endId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, effect.duration, () => {
                 this._endId = 0;
                 this.stopEffect();
                 return GLib.SOURCE_REMOVE;
             });
+        }
+    }
+
+    /**
+     * Animates the effect only while it is on screen: not behind the lock
+     * screen, a fullscreen window, or while the entity is hidden.
+     */
+    _syncEffectFrames() {
+        const animate = Boolean(this._effect) && this._effect.type !== 'static' &&
+            this._effectArea.mapped;
+        if (animate && !this._frameId) {
+            this._effectArea.queue_repaint();
+            this._frameId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 33, () => {
+                this._effectArea.queue_repaint();
+                return GLib.SOURCE_CONTINUE;
+            });
+        } else if (!animate && this._frameId) {
+            GLib.source_remove(this._frameId);
+            this._frameId = 0;
         }
     }
 
@@ -1106,6 +1120,9 @@ class CardGraphItem extends PopupMenu.PopupBaseMenuItem {
         this._area = new St.DrawingArea({style_class: 'ha-companion-card-graph', x_expand: true});
         this._area.connect('repaint', area => this._paint(area));
         this.add_child(this._area);
+        this.connect('destroy', () => {
+            this._destroyed = true;
+        });
         this.update();
         this._load();
     }
@@ -1119,6 +1136,8 @@ class CardGraphItem extends PopupMenu.PopupBaseMenuItem {
     async _load() {
         try {
             const {result, start} = await this._indicator.loadHistory(this._entityId, this._hours);
+            if (this._destroyed)
+                return;
             const end = Date.now() / 1000;
             const binary = !isNumericEntity(this._entityId, this._indicator.getEntity(this._entityId));
             const points = parseHistory(result, this._entityId, {binary});
@@ -1242,19 +1261,31 @@ class HAIndicator extends PanelMenu.Button {
         this._loadSettings();
         this._rebuild();
 
+        // Rebuilt once for the settings that change together: an imported
+        // file, a renamed entity.
         this._settingsIds = APPEARANCE_KEYS.map(key =>
             settings.connect(`changed::${key}`, () => {
-                this._loadSettings();
-                this._clearExpiryTimeouts();
-                if (key === 'menu-entities') {
-                    // Keep the "all entities" submenus open (favorite stars).
-                    this._rebuildEntitiesSection();
-                    this._applyVisibility();
-                    if (this.menu.isOpen)
-                        this._setCamerasActive(true);
-                } else {
-                    this._rebuild();
-                }
+                // For the list of the menu alone, the "all entities"
+                // submenus stay open (favorite stars).
+                this._rebuildAll ||= key !== 'menu-entities';
+                if (this._rebuildIdleId)
+                    return;
+                this._rebuildIdleId = GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+                    this._rebuildIdleId = 0;
+                    const all = this._rebuildAll;
+                    this._rebuildAll = false;
+                    this._loadSettings();
+                    this._clearExpiryTimeouts();
+                    if (all) {
+                        this._rebuild();
+                    } else {
+                        this._rebuildEntitiesSection();
+                        this._applyVisibility();
+                        if (this.menu.isOpen)
+                            this._setCamerasActive(true);
+                    }
+                    return GLib.SOURCE_REMOVE;
+                });
             }));
 
         // "Try" button of the preferences: "<entity id>|<time>[|<rule index>[|sound]]".
@@ -1525,7 +1556,9 @@ class HAIndicator extends PanelMenu.Button {
             .catch(e => {
                 console.warn(`[ha-companion] ${action.domain}.${action.service} failed for ${entityId}: ${e.message}`);
                 Main.notifyError(this._extension.metadata.name,
-                    fmt(_('Could not run the action on %s'), entityId));
+                    fmt(_('Could not run the action on %s: %s'),
+                        getEntityName(entityId, this.getEntity(entityId), this._overrides),
+                        describeError(e.message)));
                 this._queueUpdate([entityId]);
             });
     }
@@ -1557,7 +1590,7 @@ class HAIndicator extends PanelMenu.Button {
                 .catch(e => {
                     console.warn(`[ha-companion] ${click.domain}.${click.service} failed: ${e.message}`);
                     Main.notifyError(this._extension.metadata.name,
-                        fmt(_('The click action failed: %s'), e.message));
+                        fmt(_('The click action failed: %s'), describeError(e.message)));
                 });
             return true;
         default:
@@ -1791,6 +1824,9 @@ class HAIndicator extends PanelMenu.Button {
     }
 
     _rebuildAllSection() {
+        for (const id of this._populateIds?.values() ?? [])
+            GLib.source_remove(id);
+        this._populateIds?.clear();
         this._allSection.removeAll();
         this._allItems.clear();
         this._allDomainsKey = '';
@@ -1847,14 +1883,34 @@ class HAIndicator extends PanelMenu.Button {
             .filter(id => getDomain(id) === domain)
             .sort((a, b) => getEntityName(a, this.getEntity(a), this._overrides)
                 .localeCompare(getEntityName(b, this.getEntity(b), this._overrides)));
-        for (const id of ids) {
-            const item = new EntityMenuItem(id, this, {favoriteButton: true});
-            this._allItems.set(id, [...this._allItems.get(id) ?? [], item]);
-            sub.menu.addMenuItem(item);
-        }
+        // A few at a time: hundreds of rows built at once freeze the shell.
+        this._populateIds ??= new Map();
+        let next = 0;
+        const addSome = () => {
+            for (const id of ids.slice(next, next + POPULATE_CHUNK)) {
+                const item = new EntityMenuItem(id, this, {favoriteButton: true});
+                this._allItems.set(id, [...this._allItems.get(id) ?? [], item]);
+                sub.menu.addMenuItem(item);
+            }
+            next += POPULATE_CHUNK;
+            return next < ids.length;
+        };
+        if (!addSome())
+            return;
+        this._populateIds.set(sub, GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+            if (addSome())
+                return GLib.SOURCE_CONTINUE;
+            this._populateIds.delete(sub);
+            return GLib.SOURCE_REMOVE;
+        }));
     }
 
     _clearDomain(sub, {placeholder = true} = {}) {
+        const populateId = this._populateIds?.get(sub);
+        if (populateId) {
+            GLib.source_remove(populateId);
+            this._populateIds.delete(sub);
+        }
         for (const item of sub.menu._getMenuItems()) {
             if (item instanceof EntityMenuItem) {
                 const list = (this._allItems.get(item.entityId) ?? []).filter(i => i !== item);
@@ -2254,26 +2310,33 @@ class HAIndicator extends PanelMenu.Button {
             .filter(id => isNumericEntity(id, this.getEntity(id))))];
         if (ids.length === 0 || !this._client.isConnected)
             return;
-        // At most once a minute.
+        // At most every five minutes: the current value is added to it.
         const key = `${hours}|${ids.join(',')}`;
         const now = Date.now();
-        if (this._historyCache?.key === key && now - this._historyCache.time < 60000) {
+        if (this._historyCache?.key === key && now - this._historyCache.time < 300000) {
             this._applyHistory(items, this._historyCache);
             return;
         }
         try {
             const result = await this._client.fetchHistory(ids, hours);
-            this._historyCache = {key, time: now, result, start: now / 1000 - hours * 3600};
-            this._applyHistory(items, this._historyCache);
+            if (this._destroyed)
+                return;
+            // Only the points of the graphs are kept, not the whole answer.
+            const points = Object.fromEntries(ids.map(id => [id, parseHistory(result, id)]));
+            this._historyCache = {key, time: now, points, start: now / 1000 - hours * 3600};
+            // The menu may have been rebuilt meanwhile.
+            this._applyHistory([...this._menuItems.entries()].flatMap(([id, list]) =>
+                list.filter(item => item.setHistory).map(item => [id, item])),
+            this._historyCache);
         } catch (e) {
             console.warn(`[ha-companion] Could not load the history: ${e.message}`);
         }
     }
 
-    _applyHistory(items, {result, start}) {
+    _applyHistory(items, {points: cached, start}) {
         const end = Date.now() / 1000;
         for (const [id, item] of items) {
-            const points = parseHistory(result, id);
+            const points = [...cached[id] ?? []];
             // The current value lasts until now.
             const value = Number(this.getEntity(id)?.state);
             if (points.length && Number.isFinite(value))
@@ -2350,7 +2413,7 @@ class HAIndicator extends PanelMenu.Button {
             subtitle = _('No URL configured');
         }
         if (state === ConnectionState.ERROR && this._client.lastError)
-            subtitle = `${subtitle}\n${this._client.lastError}`;
+            subtitle = `${subtitle}\n${describeError(this._client.lastError)}`;
         const retryAt = this._client.nextRetryAt;
         if (retryAt) {
             const seconds = Math.max(0, Math.ceil((retryAt - Date.now()) / 1000));
@@ -2364,10 +2427,15 @@ class HAIndicator extends PanelMenu.Button {
         const connected = state === ConnectionState.CONNECTED;
         // Always show the icon while disconnected, so the state is visible.
         this._haIcon.visible = this._showPanelIcon || !connected;
-        if (connected)
+        // The values are the last ones known: dimmed while disconnected,
+        // in the menu as in the top bar.
+        if (connected) {
             this.remove_style_class_name('ha-companion-offline');
-        else
+            this.menu.box.remove_style_class_name('ha-companion-menu-offline');
+        } else {
             this.add_style_class_name('ha-companion-offline');
+            this.menu.box.add_style_class_name('ha-companion-menu-offline');
+        }
 
         this._openItem.setSensitive(Boolean(info.url));
     }
@@ -2390,6 +2458,13 @@ class HAIndicator extends PanelMenu.Button {
     }
 
     _onDestroy() {
+        this._destroyed = true;
+        if (this._rebuildIdleId)
+            GLib.source_remove(this._rebuildIdleId);
+        this._rebuildIdleId = 0;
+        for (const id of this._populateIds?.values() ?? [])
+            GLib.source_remove(id);
+        this._populateIds?.clear();
         if (this._fullSubscriptionTimeoutId)
             GLib.source_remove(this._fullSubscriptionTimeoutId);
         this._fullSubscriptionTimeoutId = 0;

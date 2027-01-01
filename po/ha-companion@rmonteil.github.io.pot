@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: ha-companion\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-19 13:05+0000\n"
+"POT-Creation-Date: 2027-01-01 13:13+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -17,60 +17,60 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
-#: extension.js:52 prefs.js:1533 prefs.js:1574
+#: extension.js:53 prefs.js:1576 prefs.js:1617
 msgid "Configuration file"
-msgstr ""
-
-#: extension.js:54
-#, javascript-format
-msgid "Some settings of %s were not applied: %s"
 msgstr ""
 
 #: extension.js:55
 #, javascript-format
+msgid "Some settings of %s were not applied: %s"
+msgstr ""
+
+#: extension.js:56
+#, javascript-format
 msgid "%s could not be read: %s"
 msgstr ""
 
-#: extension.js:207 indicator.js:881
+#: extension.js:208 indicator.js:880
 msgid "Done"
 msgstr ""
 
-#: extension.js:216
+#: extension.js:217
 #, javascript-format
 msgid "The shortcut action failed: %s"
 msgstr ""
 
-#: indicator.js:242
+#: indicator.js:243
 msgid "Remove from the menu"
 msgstr ""
 
-#: indicator.js:243
+#: indicator.js:244
 msgid "Add to the menu"
 msgstr ""
 
-#: indicator.js:350
+#: indicator.js:353
 msgid "Loading the camera image…"
 msgstr ""
 
-#: indicator.js:544
+#: indicator.js:543
 #, javascript-format
 msgid "Camera image unavailable: %s"
 msgstr ""
 
-#: indicator.js:592
+#: indicator.js:591
 msgid "Decrease"
 msgstr ""
 
-#: indicator.js:598
+#: indicator.js:597
 msgid "Increase"
 msgstr ""
 
-#: indicator.js:730
+#: indicator.js:729
 #, javascript-format
 msgid "Target: %s"
 msgstr ""
 
-#: indicator.js:796
+#: indicator.js:795
 msgid ""
 "Home Assistant understood the sentence but found no matching device. Check "
 "that the device is exposed to Assist and that its name and area are right. "
@@ -79,1058 +79,1095 @@ msgid ""
 "Assistant."
 msgstr ""
 
-#: indicator.js:798
+#: indicator.js:797
 msgid ""
 "The sentence was not recognized. Check the language of the assistant in Home "
 "Assistant (Settings, Voice assistants), or try a sentence such as “turn on "
 "the kitchen light”."
 msgstr ""
 
-#: indicator.js:817
+#: indicator.js:816
 msgid "Ask Home Assistant…"
 msgstr ""
 
-#: indicator.js:877
+#: indicator.js:876
 msgid "…"
 msgstr ""
 
-#: indicator.js:883
+#: indicator.js:882
 #, javascript-format
 msgid "Assist is not available: %s"
 msgstr ""
 
-#: indicator.js:1069
+#: indicator.js:1083
 msgid "Close"
 msgstr ""
 
-#: indicator.js:1115
+#: indicator.js:1132
 #, javascript-format
 msgid "%s · last %d h"
 msgstr ""
 
-#: indicator.js:1129
+#: indicator.js:1148
 msgid "no history"
 msgstr ""
 
-#: indicator.js:1171
+#: indicator.js:1190
 msgid "State"
 msgstr ""
 
-#: indicator.js:1528
+#: indicator.js:1559
 #, javascript-format
-msgid "Could not run the action on %s"
+msgid "Could not run the action on %s: %s"
 msgstr ""
 
-#: indicator.js:1560
+#: indicator.js:1593
 #, javascript-format
 msgid "The click action failed: %s"
 msgstr ""
 
-#: indicator.js:1622
+#: indicator.js:1655
 msgid "All entities"
 msgstr ""
 
-#: indicator.js:1645
+#: indicator.js:1678
 msgid "Open Home Assistant"
 msgstr ""
 
-#: indicator.js:1647
+#: indicator.js:1680
 msgid "Reconnect"
 msgstr ""
 
-#: indicator.js:1649
+#: indicator.js:1682
 msgid "Settings"
 msgstr ""
 
-#: indicator.js:1736
+#: indicator.js:1769
 msgid "Choose entities to show…"
 msgstr ""
 
-#: indicator.js:1763
+#: indicator.js:1796
 msgid "Other"
 msgstr ""
 
-#: indicator.js:1815
+#: indicator.js:1851
 msgid "No entities"
 msgstr ""
 
-#: indicator.js:1815
+#: indicator.js:1851
 msgid "Not connected"
 msgstr ""
 
-#: indicator.js:1870
+#: indicator.js:1926
 msgid "Loading…"
 msgstr ""
 
-#: indicator.js:2038
+#: indicator.js:2094
 #, javascript-format
 msgid "Notifications (%d)"
 msgstr ""
 
-#: indicator.js:2066
+#: indicator.js:2122
 msgid "Dismiss"
 msgstr ""
 
-#: indicator.js:2076
+#: indicator.js:2132
 msgid "Dismiss all notifications"
 msgstr ""
 
-#: indicator.js:2113 prefs.js:545
+#: indicator.js:2169 prefs.js:574
 #, javascript-format
 msgid "%s: %s"
 msgstr ""
 
-#: indicator.js:2309 prefs.js:549 prefs.js:704
+#: indicator.js:2372 prefs.js:578 prefs.js:741
 #, javascript-format
 msgid "Connected to %s"
 msgstr ""
 
-#: indicator.js:2314 prefs.js:278 prefs.js:487
+#: indicator.js:2377 prefs.js:286 prefs.js:503
 msgid "Connecting…"
 msgstr ""
 
-#: indicator.js:2318
+#: indicator.js:2381
 msgid "Authentication failed, check the access token"
 msgstr ""
 
-#: indicator.js:2322
+#: indicator.js:2385
 msgid "Invalid Home Assistant URL"
 msgstr ""
 
-#: indicator.js:2326
+#: indicator.js:2389
 msgid "Not configured"
 msgstr ""
 
-#: indicator.js:2330
+#: indicator.js:2393
 msgid "Connection lost, retrying…"
 msgstr ""
 
-#: indicator.js:2334 lib/entities.js:138
+#: indicator.js:2397 lib/entities.js:138
 msgid "Disconnected"
 msgstr ""
 
-#: indicator.js:2340
+#: indicator.js:2403
 msgid "Set the URL and the access token in the settings"
 msgstr ""
 
-#: indicator.js:2343
+#: indicator.js:2406
 msgid "Home network · internal URL"
 msgstr ""
 
-#: indicator.js:2344 prefs.js:467
+#: indicator.js:2407 prefs.js:483
 msgid "Internal URL"
 msgstr ""
 
-#: indicator.js:2347
+#: indicator.js:2410
 msgid "Home network · external URL"
 msgstr ""
 
-#: indicator.js:2348
+#: indicator.js:2411
 msgid "Away from home · external URL"
 msgstr ""
 
-#: indicator.js:2350 prefs.js:471 prefs.js:682
+#: indicator.js:2413 prefs.js:487 prefs.js:719
 msgid "No URL configured"
 msgstr ""
 
-#: indicator.js:2357
+#: indicator.js:2420
 #, javascript-format
 msgid "Retrying in %d s"
 msgstr ""
 
-#: prefs.js:151 iconPicker.js:111
+#: prefs.js:158 iconPicker.js:111
 msgid "Home Assistant"
 msgstr ""
 
-#: prefs.js:168
+#: prefs.js:176
 msgid "Server"
 msgstr ""
 
-#: prefs.js:169 prefs.js:191 prefsRules.js:573 prefsRules.js:622
+#: prefs.js:177 prefs.js:199 prefsRules.js:585 prefsRules.js:634
 msgid "Entities"
 msgstr ""
 
-#: prefs.js:170 prefs.js:1026 prefsRules.js:275
+#: prefs.js:178 prefs.js:1064 prefsRules.js:275
 msgid "Top Bar"
 msgstr ""
 
-#: prefs.js:171 prefs.js:857 prefs.js:1026 prefs.js:1225 prefsRules.js:275
+#: prefs.js:179 prefs.js:894 prefs.js:1064 prefs.js:1263 prefsRules.js:275
 msgid "Menu"
 msgstr ""
 
-#: prefs.js:172
+#: prefs.js:180
 msgid "Assist"
 msgstr ""
 
-#: prefs.js:173
+#: prefs.js:181
 msgid "Notifications"
 msgstr ""
 
-#: prefs.js:175
+#: prefs.js:183
 msgid "This Computer"
 msgstr ""
 
-#: prefs.js:176 prefsShortcuts.js:128
+#: prefs.js:184 prefsShortcuts.js:129
 msgid "Keyboard Shortcuts"
 msgstr ""
 
-#: prefs.js:178
+#: prefs.js:186
 msgid "Backup"
 msgstr ""
 
-#: prefs.js:179
+#: prefs.js:187
 msgid "About"
 msgstr ""
 
-#: prefs.js:283
+#: prefs.js:291
 msgid "Test"
 msgstr ""
 
-#: prefs.js:285
+#: prefs.js:293
 msgid "Checks the internal and the external URL"
 msgstr ""
 
-#: prefs.js:292
+#: prefs.js:300
 msgid "Internal URL (home network)"
 msgstr ""
 
-#: prefs.js:296
+#: prefs.js:304
 msgid "External URL (everywhere else)"
 msgstr ""
 
-#: prefs.js:301
+#: prefs.js:310
 msgid "Long-lived access token"
 msgstr ""
 
-#: prefs.js:308
+#: prefs.js:318
 msgid "Access token removed"
 msgstr ""
 
-#: prefs.js:310
+#: prefs.js:320
 msgid "Access token saved in the GNOME keyring"
 msgstr ""
 
-#: prefs.js:312
+#: prefs.js:322
 msgid "Access token saved in the extension settings"
 msgstr ""
 
-#: prefs.js:320
+#: prefs.js:330
 msgid "Long-lived access token (keyring unavailable)"
 msgstr ""
 
-#: prefs.js:324
+#: prefs.js:334
 msgid "Addresses"
 msgstr ""
 
-#: prefs.js:325
+#: prefs.js:335
 msgid ""
 "Create a long-lived access token from your Home Assistant profile page, in "
 "the Security tab."
 msgstr ""
 
-#: prefs.js:330
+#: prefs.js:340
 msgid "URL to use"
 msgstr ""
 
-#: prefs.js:332
+#: prefs.js:342
 msgid "Automatic"
 msgstr ""
 
-#: prefs.js:333
+#: prefs.js:343
 msgid "Always the internal URL"
 msgstr ""
 
-#: prefs.js:334
+#: prefs.js:344
 msgid "Always the external URL"
 msgstr ""
 
-#: prefs.js:339
+#: prefs.js:349
 msgid "Home Networks"
 msgstr ""
 
-#: prefs.js:341
+#: prefs.js:351
 msgid "Home networks"
 msgstr ""
 
-#: prefs.js:344
+#: prefs.js:354
 msgid "Choice of the Address"
 msgstr ""
 
-#: prefs.js:345
+#: prefs.js:355
 msgid ""
 "Like the official Android app, the internal URL is used while connected to "
 "one of your home networks, and the external URL everywhere else."
 msgstr ""
 
-#: prefs.js:349
+#: prefs.js:359
 msgid "Accept invalid certificates"
 msgstr ""
 
-#: prefs.js:350
+#: prefs.js:360
 msgid ""
-"For a self-signed certificate on the internal URL only. The external URL "
-"always needs a valid certificate."
+"For a self-signed certificate on the internal URL only, and only on a home "
+"network when some are set. The external URL always needs a valid certificate."
 msgstr ""
 
-#: prefs.js:352
+#: prefs.js:362
 msgid "Maximum delay between reconnection attempts"
 msgstr ""
 
-#: prefs.js:352
+#: prefs.js:362
 msgid "In seconds"
 msgstr ""
 
-#: prefs.js:353 prefs.js:355
+#: prefs.js:363 prefs.js:365
 msgid "Advanced"
 msgstr ""
 
-#: prefs.js:356
+#: prefs.js:366
 msgid "Certificates, reconnection delay"
 msgstr ""
 
-#: prefs.js:377
+#: prefs.js:393
 msgid "Current network"
 msgstr ""
 
-#: prefs.js:378
+#: prefs.js:394
 msgid "Detecting…"
 msgstr ""
 
-#: prefs.js:381
+#: prefs.js:397
 msgid "Add as home network"
 msgstr ""
 
-#: prefs.js:395
+#: prefs.js:411
 msgid "Wired connections are at home"
 msgstr ""
 
-#: prefs.js:396
+#: prefs.js:412
 msgid "Use the internal URL whenever an Ethernet cable is plugged in"
 msgstr ""
 
-#: prefs.js:399
+#: prefs.js:415
 msgid "Home Wi-Fi Networks"
 msgstr ""
 
-#: prefs.js:400
+#: prefs.js:416
 msgid "Network names (SSID), case sensitive"
 msgstr ""
 
-#: prefs.js:404
+#: prefs.js:420
 msgid "Add a network"
 msgstr ""
 
-#: prefs.js:427 prefsRules.js:603 prefsRules.js:678 prefsEditors.js:292
+#: prefs.js:443 prefsRules.js:615 prefsRules.js:690 prefsEditors.js:292
 msgid "Remove"
 msgstr ""
 
-#: prefs.js:448
+#: prefs.js:464
 msgid "NetworkManager is not available"
 msgstr ""
 
-#: prefs.js:450
+#: prefs.js:466
 #, javascript-format
 msgid "Wi-Fi: %s"
 msgstr ""
 
-#: prefs.js:452
+#: prefs.js:468
 msgid "Wired connection"
 msgstr ""
 
-#: prefs.js:454
+#: prefs.js:470
 msgid "Not connected to a Wi-Fi network"
 msgstr ""
 
-#: prefs.js:460
+#: prefs.js:476
 msgid "wired connections"
 msgstr ""
 
-#: prefs.js:462
+#: prefs.js:478
 msgid "None: the external URL is always used in automatic mode"
 msgstr ""
 
-#: prefs.js:469
+#: prefs.js:485
 msgid "External URL"
 msgstr ""
 
-#: prefs.js:486
+#: prefs.js:502
 msgid "Not set up"
 msgstr ""
 
-#: prefs.js:488 lib/entities.js:138
+#: prefs.js:504 lib/entities.js:138
 msgid "Connected"
 msgstr ""
 
-#: prefs.js:489
+#: prefs.js:505
 msgid "Could not connect"
 msgstr ""
 
-#: prefs.js:502
+#: prefs.js:518
 msgid "Enter the address of Home Assistant and an access token"
 msgstr ""
 
-#: prefs.js:518 prefs.js:671
+#: prefs.js:547 prefs.js:708
 msgid "Save an access token first"
 msgstr ""
 
-#: prefs.js:523
+#: prefs.js:552
 msgid "Internal"
 msgstr ""
 
-#: prefs.js:524
+#: prefs.js:553
 msgid "External"
 msgstr ""
 
-#: prefs.js:527
+#: prefs.js:556
 msgid "Enter at least one URL"
 msgstr ""
 
-#: prefs.js:532
+#: prefs.js:561
 msgid "Testing…"
 msgstr ""
 
-#: prefs.js:542
+#: prefs.js:571
 #, javascript-format
 msgid "%s: connected to %s (%s)"
 msgstr ""
 
-#: prefs.js:569
+#: prefs.js:603 lib/entities.js:254
 msgid "invalid access token"
 msgstr ""
 
-#: prefs.js:571
+#: prefs.js:605 lib/entities.js:252
 msgid "invalid URL"
 msgstr ""
 
-#: prefs.js:573
-msgid "no answer"
+#: prefs.js:607
+#, javascript-format
+msgid ""
+"%s (for a self-signed certificate on the internal URL, see Advanced › Accept "
+"invalid certificates)"
 msgstr ""
 
-#: prefs.js:587
+#: prefs.js:621
 msgid ""
 "Click an entity to set it up. Drag it to change the order, used in the top "
 "bar and in the menu."
 msgstr ""
 
-#: prefs.js:592 prefs.js:651
+#: prefs.js:626 prefs.js:688
 msgid "Add Entities"
 msgstr ""
 
-#: prefs.js:602
+#: prefs.js:636
 msgid ""
 "Entities are loaded from Home Assistant. Use the Top Bar and Menu buttons to "
 "show or hide an entity."
 msgstr ""
 
-#: prefs.js:604
+#: prefs.js:638
 msgid "Reload entities"
 msgstr ""
 
-#: prefs.js:609
+#: prefs.js:643
 msgid "Search by name or entity id"
 msgstr ""
 
-#: prefs.js:674
+#: prefs.js:711
 msgid "Loading entities…"
 msgstr ""
 
-#: prefs.js:705
+#: prefs.js:742
 #, javascript-format
 msgid "Home Assistant %s · %d entities"
 msgstr ""
 
-#: prefs.js:707
+#: prefs.js:744
 #, javascript-format
 msgid "%d entities loaded"
 msgstr ""
 
-#: prefs.js:715
+#: prefs.js:752
 #, javascript-format
 msgid "Could not load the entities: %s"
 msgstr ""
 
-#: prefs.js:825
+#: prefs.js:862
 msgid "No entities yet"
 msgstr ""
 
-#: prefs.js:826
+#: prefs.js:863
 msgid "Click “Add Entities” to choose some"
 msgstr ""
 
-#: prefs.js:844
+#: prefs.js:881
 msgid "Settings of the entity"
 msgstr ""
 
-#: prefs.js:852 prefsRules.js:184
+#: prefs.js:889 prefsRules.js:184
 msgid "Drag to change the order, or press Alt+Up and Alt+Down"
 msgstr ""
 
-#: prefs.js:857 prefs.js:1224
+#: prefs.js:894 prefs.js:1262
 msgid "Top bar"
 msgstr ""
 
-#: prefs.js:863
+#: prefs.js:900
 msgid "Shown in the top bar"
 msgstr ""
 
-#: prefs.js:863
+#: prefs.js:900
 msgid "Shown in the menu"
 msgstr ""
 
-#: prefs.js:864
+#: prefs.js:901
 msgid "Not in the top bar"
 msgstr ""
 
-#: prefs.js:864
+#: prefs.js:901
 msgid "Not in the menu"
 msgstr ""
 
-#: prefs.js:1023
+#: prefs.js:1061
 msgid "Shown in"
 msgstr ""
 
-#: prefs.js:1038
+#: prefs.js:1076
 msgid "Custom name"
 msgstr ""
 
-#: prefs.js:1047 prefsRules.js:404
+#: prefs.js:1085 prefsRules.js:404
 msgid "Icon"
 msgstr ""
 
-#: prefs.js:1047
+#: prefs.js:1085
 msgid "Icon from Home Assistant"
 msgstr ""
 
-#: prefs.js:1051
+#: prefs.js:1089
 msgid "Appearance"
 msgstr ""
 
-#: prefs.js:1060
+#: prefs.js:1098
 msgid "Display in the top bar"
 msgstr ""
 
-#: prefs.js:1060
+#: prefs.js:1098
 msgid "Display in the menu"
 msgstr ""
 
-#: prefs.js:1061
+#: prefs.js:1099
 msgid "Display"
 msgstr ""
 
-#: prefs.js:1063
+#: prefs.js:1101
 msgid "Default (Top Bar section)"
 msgstr ""
 
-#: prefs.js:1063 prefs.js:1080
+#: prefs.js:1101 prefs.js:1118
 msgid "Default (Menu section)"
 msgstr ""
 
-#: prefs.js:1064
+#: prefs.js:1102
 msgid "Icon and text"
 msgstr ""
 
-#: prefs.js:1064
+#: prefs.js:1102
 msgid "Icon only"
 msgstr ""
 
-#: prefs.js:1064
+#: prefs.js:1102
 msgid "Text only"
 msgstr ""
 
-#: prefs.js:1078
+#: prefs.js:1116
 msgid "Camera in the menu"
 msgstr ""
 
-#: prefs.js:1080 prefs.js:1313
+#: prefs.js:1118 prefs.js:1352
 msgid "Live video"
 msgstr ""
 
-#: prefs.js:1080 prefs.js:1313
+#: prefs.js:1118 prefs.js:1352
 msgid "Refreshed image"
 msgstr ""
 
-#: prefs.js:1092
+#: prefs.js:1130
 msgid "Visible"
 msgstr ""
 
-#: prefs.js:1094
+#: prefs.js:1132
 msgid "No rule shows it yet: add one with “Show the entity”"
 msgstr ""
 
-#: prefs.js:1095 prefsEditors.js:137 prefsEditors.js:329
+#: prefs.js:1133 prefsEditors.js:137 prefsEditors.js:329
 msgid "Always"
 msgstr ""
 
-#: prefs.js:1095
+#: prefs.js:1133
 msgid "When a rule shows it"
 msgstr ""
 
-#: prefs.js:1105 prefs.js:1109
+#: prefs.js:1143 prefs.js:1147
 msgid "Card"
 msgstr ""
 
-#: prefs.js:1110
+#: prefs.js:1148
 msgid ""
 "A small window under the entity in the top bar, with a camera, a graph or "
 "other entities. It opens on a click or with a rule."
 msgstr ""
 
-#: prefs.js:1114
+#: prefs.js:1152
 msgid "On Click"
 msgstr ""
 
-#: prefs.js:1118
+#: prefs.js:1156
 msgid "In the top bar"
 msgstr ""
 
-#: prefs.js:1118
+#: prefs.js:1156
 msgid "In the menu"
 msgstr ""
 
-#: prefs.js:1119
+#: prefs.js:1157
 msgid "Action on click"
 msgstr ""
 
-#: prefs.js:1130
+#: prefs.js:1168
 msgid "Remove from the list"
 msgstr ""
 
-#: prefs.js:1131
+#: prefs.js:1169
 msgid "Hides it from the top bar and the menu. Its settings are kept."
 msgstr ""
 
-#: prefs.js:1148
+#: prefs.js:1186
 msgid "Custom icon (mdi:name, icon name or image path)"
 msgstr ""
 
-#: prefs.js:1160
+#: prefs.js:1198
 msgid "Default icon"
 msgstr ""
 
-#: prefs.js:1162 iconPicker.js:56
+#: prefs.js:1200 iconPicker.js:56
 msgid "Choose an icon"
 msgstr ""
 
-#: prefs.js:1165
+#: prefs.js:1203
 msgid "Choose an Icon…"
-msgstr ""
-
-#: prefs.js:1171
-#, javascript-format
-msgid "Icon · %s"
-msgstr ""
-
-#: prefs.js:1173
-msgid "Empty: the icon of the entity in Home Assistant"
-msgstr ""
-
-#: prefs.js:1189
-msgid ""
-"No entities loaded yet. Check the connection, then press the reload button."
-msgstr ""
-
-#: prefs.js:1190
-msgid "Configure the connection first, then press the reload button."
-msgstr ""
-
-#: prefs.js:1208
-#, javascript-format
-msgid "%d entities match, showing the first %d. Refine the search."
 msgstr ""
 
 #: prefs.js:1209
 #, javascript-format
+msgid "Icon · %s"
+msgstr ""
+
+#: prefs.js:1211
+msgid "Empty: the icon of the entity in Home Assistant"
+msgstr ""
+
+#: prefs.js:1227
+msgid ""
+"No entities loaded yet. Check the connection, then press the reload button."
+msgstr ""
+
+#: prefs.js:1228
+msgid "Configure the connection first, then press the reload button."
+msgstr ""
+
+#: prefs.js:1246
+#, javascript-format
+msgid "%d entities match, showing the first %d. Refine the search."
+msgstr ""
+
+#: prefs.js:1247
+#, javascript-format
 msgid "%d entities"
 msgstr ""
 
-#: prefs.js:1224
+#: prefs.js:1262
 msgid "Show in the top bar"
 msgstr ""
 
-#: prefs.js:1225
+#: prefs.js:1263
 msgid "Show in the menu"
 msgstr ""
 
-#: prefs.js:1264
+#: prefs.js:1302
 msgid "Position"
 msgstr ""
 
-#: prefs.js:1265
+#: prefs.js:1303
 msgid "Left"
 msgstr ""
 
-#: prefs.js:1265
+#: prefs.js:1303
 msgid "Center"
 msgstr ""
 
-#: prefs.js:1265
+#: prefs.js:1303
 msgid "Right"
 msgstr ""
 
-#: prefs.js:1268
+#: prefs.js:1306
 msgid "Order"
 msgstr ""
 
-#: prefs.js:1269
+#: prefs.js:1307
 msgid "Place among the visible indicators of the area, 0 is the first one"
 msgstr ""
 
-#: prefs.js:1271
+#: prefs.js:1309
 msgid "Text format"
 msgstr ""
 
-#: prefs.js:1274
+#: prefs.js:1312
 msgid "Available placeholders"
 msgstr ""
 
-#: prefs.js:1275
+#: prefs.js:1313
 msgid ""
 "{value}: state with its unit, {state}: state only, {unit}: unit, {name}: "
 "entity name. Example: {name} {value}"
 msgstr ""
 
-#: prefs.js:1278
+#: prefs.js:1316
 msgid "Separator between entities"
 msgstr ""
 
-#: prefs.js:1282
+#: prefs.js:1321
 msgid "Place"
 msgstr ""
 
-#: prefs.js:1284
+#: prefs.js:1323
 msgid "Show the Home Assistant icon"
 msgstr ""
 
-#: prefs.js:1285
+#: prefs.js:1324
 msgid "Always shown when no entity is selected for the top bar"
 msgstr ""
 
-#: prefs.js:1286 prefs.js:1328
+#: prefs.js:1325 prefs.js:1371
 msgid "Show entity icons"
 msgstr ""
 
-#: prefs.js:1287 prefs.js:1329
+#: prefs.js:1326 prefs.js:1372
 msgid "Can be changed for each entity, in Entities"
 msgstr ""
 
-#: prefs.js:1288
+#: prefs.js:1327
 msgid "Icons"
 msgstr ""
 
-#: prefs.js:1291
+#: prefs.js:1330
 msgid "Decimal places"
 msgstr ""
 
-#: prefs.js:1292
+#: prefs.js:1331
 msgid "-1 uses the display precision set in Home Assistant"
 msgstr ""
 
-#: prefs.js:1293 prefsRules.js:406 prefsRules.js:412
+#: prefs.js:1332 prefsRules.js:406 prefsRules.js:412
 msgid "Text"
 msgstr ""
 
-#: prefs.js:1305
+#: prefs.js:1344
 msgid "Group entities"
 msgstr ""
 
-#: prefs.js:1306
+#: prefs.js:1345
 msgid "No grouping"
 msgstr ""
 
-#: prefs.js:1306
+#: prefs.js:1345
 msgid "By domain"
 msgstr ""
 
-#: prefs.js:1306
+#: prefs.js:1345
 msgid "By area (room)"
 msgstr ""
 
-#: prefs.js:1311
+#: prefs.js:1350
 msgid "Mode"
 msgstr ""
 
-#: prefs.js:1312
+#: prefs.js:1351
 msgid ""
 "Live video uses the MJPEG stream of Home Assistant while the menu is open"
 msgstr ""
 
-#: prefs.js:1319
-msgid "Control entities from the menu"
-msgstr ""
-
-#: prefs.js:1320
-msgid ""
-"Toggle lights and switches, lock or unlock, activate scenes and scripts, "
-"press buttons"
-msgstr ""
-
-#: prefs.js:1321
+#: prefs.js:1356
 msgid "Rich controls"
 msgstr ""
 
-#: prefs.js:1322
+#: prefs.js:1357
 msgid ""
-"Sliders for brightness, volume, cover position and numbers, buttons for "
-"thermostats"
+"Sliders for brightness, volume, cover position, fan speed and numbers, "
+"buttons for thermostats"
 msgstr ""
 
-#: prefs.js:1323
+#: prefs.js:1363
+msgid "Control entities from the menu"
+msgstr ""
+
+#: prefs.js:1364
+msgid ""
+"A click toggles lights and switches, locks or unlocks, activates scenes and "
+"scripts, presses buttons. The click actions set for an entity and the "
+"keyboard shortcuts always work."
+msgstr ""
+
+#: prefs.js:1366
 msgid "Show all entities"
 msgstr ""
 
-#: prefs.js:1324
+#: prefs.js:1367
 msgid "Adds a submenu per domain listing every entity of Home Assistant"
 msgstr ""
 
-#: prefs.js:1325 prefsRules.js:591
+#: prefs.js:1368 prefsRules.js:603
 msgid "Content"
 msgstr ""
 
-#: prefs.js:1330
+#: prefs.js:1373
 msgid "Show when entities last changed"
 msgstr ""
 
-#: prefs.js:1331
+#: prefs.js:1374
 msgid "History graphs"
 msgstr ""
 
-#: prefs.js:1332
+#: prefs.js:1375
 msgid "Hours drawn next to the numeric sensors, 0 to hide the graphs"
 msgstr ""
 
-#: prefs.js:1333
+#: prefs.js:1376
 msgid "Presentation"
 msgstr ""
 
-#: prefs.js:1336
+#: prefs.js:1379
 msgid "Camera refresh interval"
 msgstr ""
 
-#: prefs.js:1337
+#: prefs.js:1380
 msgid ""
 "Seconds between two images while the menu is open, for refreshed images and "
 "cameras without video"
 msgstr ""
 
-#: prefs.js:1338
+#: prefs.js:1381
 msgid "Camera image width"
 msgstr ""
 
-#: prefs.js:1338 prefsRules.js:645
+#: prefs.js:1381 prefsRules.js:657
 msgid "In pixels"
 msgstr ""
 
-#: prefs.js:1339 lib/entities.js:64
+#: prefs.js:1382 lib/entities.js:64
 msgid "Cameras"
 msgstr ""
 
-#: prefs.js:1350
+#: prefs.js:1393
 msgid "Assistant"
 msgstr ""
 
-#: prefs.js:1351
+#: prefs.js:1394
 msgid "Assist pipeline of Home Assistant used by the menu and the shortcuts"
 msgstr ""
 
-#: prefs.js:1362
+#: prefs.js:1405
 msgid "Keyboard shortcuts"
 msgstr ""
 
-#: prefs.js:1363
-msgid "A shortcut can open Assist or send a sentence"
+#: prefs.js:1406
+msgid "A shortcut can open the menu or send a sentence to Assist"
 msgstr ""
 
-#: prefs.js:1368
+#: prefs.js:1411
 msgid "Assist in the menu"
 msgstr ""
 
-#: prefs.js:1369
+#: prefs.js:1412
 msgid "Type a sentence for Home Assistant, e.g. “turn off the kitchen”"
 msgstr ""
 
-#: prefs.js:1372
+#: prefs.js:1415
 msgid "Talk to Home Assistant with sentences, as in its Assist dialog."
 msgstr ""
 
-#: prefs.js:1385
+#: prefs.js:1428
 #, javascript-format
 msgid "Preferred (%s)"
 msgstr ""
 
-#: prefs.js:1385
+#: prefs.js:1428
 msgid "Preferred"
 msgstr ""
 
-#: prefs.js:1405
+#: prefs.js:1448
 msgid "This computer"
 msgstr ""
 
-#: prefs.js:1406
+#: prefs.js:1449
 msgid "Register it to receive notifications with buttons"
 msgstr ""
 
-#: prefs.js:1410
+#: prefs.js:1453
 msgid "Home Assistant notifications"
 msgstr ""
 
-#: prefs.js:1411
+#: prefs.js:1454
 msgid ""
 "Show new Home Assistant notifications on the desktop and list them in the "
 "menu"
 msgstr ""
 
-#: prefs.js:1414
+#: prefs.js:1457
 msgid "Notifications with Buttons"
 msgstr ""
 
-#: prefs.js:1415
+#: prefs.js:1458
 msgid ""
 "Automations can send notifications with buttons to this computer, like to "
 "the mobile app, once it is registered in Home Assistant."
 msgstr ""
 
-#: prefs.js:1427
+#: prefs.js:1470
 msgid "Register this computer in Home Assistant"
 msgstr ""
 
-#: prefs.js:1428
+#: prefs.js:1471
 msgid ""
 "Like the mobile app: a device with its sensors and its notifications. To "
 "remove it, delete the device in Home Assistant."
 msgstr ""
 
-#: prefs.js:1431
+#: prefs.js:1474
 #, javascript-format
 msgid "Name in Home Assistant (empty: %s)"
 msgstr ""
 
-#: prefs.js:1435
+#: prefs.js:1478
 msgid "Notification action"
 msgstr ""
 
-#: prefs.js:1445
+#: prefs.js:1488
 msgid "not registered yet"
 msgstr ""
 
-#: prefs.js:1446
+#: prefs.js:1489
 msgid "Turn on the registration first"
 msgstr ""
 
-#: prefs.js:1449
+#: prefs.js:1492
 msgid "Device"
 msgstr ""
 
-#: prefs.js:1454
+#: prefs.js:1497
 msgid "Screen locked"
 msgstr ""
 
-#: prefs.js:1455
+#: prefs.js:1498
 msgid "User active"
 msgstr ""
 
-#: prefs.js:1455
+#: prefs.js:1498
 msgid "Keyboard or mouse input in the last 5 minutes"
 msgstr ""
 
-#: prefs.js:1456
+#: prefs.js:1499
 msgid "Suspended"
 msgstr ""
 
-#: prefs.js:1457
+#: prefs.js:1500
 msgid "Battery"
 msgstr ""
 
-#: prefs.js:1457
+#: prefs.js:1500
 msgid "Level and state, on computers with a battery"
 msgstr ""
 
-#: prefs.js:1460 lib/entities.js:87
+#: prefs.js:1503 lib/entities.js:87
 msgid "Sensors"
 msgstr ""
 
-#: prefs.js:1461
+#: prefs.js:1504
 msgid "Sent to Home Assistant as entities of the device"
 msgstr ""
 
-#: prefs.js:1512 prefs.js:1635
+#: prefs.js:1555 prefs.js:1678
 msgid "Export the settings"
 msgstr ""
 
-#: prefs.js:1518 prefs.js:1659
+#: prefs.js:1561 prefs.js:1703
 msgid "Import settings"
 msgstr ""
 
-#: prefs.js:1519
-msgid "Replaces the current settings, except the connection token"
+#: prefs.js:1562
+msgid ""
+"Replaces the current settings, except the access token and what is proper to "
+"this computer"
 msgstr ""
 
-#: prefs.js:1525
+#: prefs.js:1568
 msgid "Export and Import"
 msgstr ""
 
-#: prefs.js:1526
+#: prefs.js:1569
 msgid ""
 "Save the settings to a file, or load them on another computer. The access "
 "token is not included."
 msgstr ""
 
-#: prefs.js:1547
+#: prefs.js:1590
 msgid "Use the default file"
 msgstr ""
 
-#: prefs.js:1549
+#: prefs.js:1592
 msgid "Show in Files"
 msgstr ""
 
-#: prefs.js:1553
+#: prefs.js:1596
 msgid "Choose another file"
 msgstr ""
 
-#: prefs.js:1566
+#: prefs.js:1609
 msgid "Configuration File"
 msgstr ""
 
-#: prefs.js:1567
+#: prefs.js:1610
 msgid ""
 "The settings are also kept in this JSON file, so you can version it, with "
 "git for example. Changes to the file apply at once. The access token and the "
-"registration of this computer are not in it."
+"registration of this computer are not in it. Choosing a file that already "
+"exists loads its settings in place of the current ones."
 msgstr ""
 
-#: prefs.js:1577
+#: prefs.js:1620
 msgid "Use"
 msgstr ""
 
-#: prefs.js:1610
+#: prefs.js:1653
 #, javascript-format
 msgid "Version %s"
 msgstr ""
 
-#: prefs.js:1615
+#: prefs.js:1658
 msgid "Website"
 msgstr ""
 
-#: prefs.js:1626
+#: prefs.js:1669
 msgid "Settings (JSON)"
 msgstr ""
 
-#: prefs.js:1650
+#: prefs.js:1694
 msgid "Settings exported"
 msgstr ""
 
-#: prefs.js:1652
+#: prefs.js:1696
 #, javascript-format
 msgid "Could not export the settings: %s"
 msgstr ""
 
-#: prefs.js:1673
-#, javascript-format
-msgid "%d settings imported"
-msgstr ""
-
-#: prefs.js:1675
+#: prefs.js:1720 prefs.js:1762
 #, javascript-format
 msgid "Could not import the settings: %s"
+msgstr ""
+
+#: prefs.js:1735
+msgid ""
+"The current settings are replaced by those of the file. The access token is "
+"kept."
+msgstr ""
+
+#: prefs.js:1737
+#, javascript-format
+msgid ""
+"The file changes the address of Home Assistant: the access token will be "
+"sent to %s. Only import a file you trust."
+msgstr ""
+
+#: prefs.js:1743
+msgid "Import settings?"
+msgstr ""
+
+#: prefs.js:1746
+msgid "Cancel"
+msgstr ""
+
+#: prefs.js:1747
+msgid "Import"
+msgstr ""
+
+#: prefs.js:1759
+#, javascript-format
+msgid "%d settings imported, %d ignored"
+msgstr ""
+
+#: prefs.js:1760
+#, javascript-format
+msgid "%d settings imported"
 msgstr ""
 
 #: prefsLayout.js:64
@@ -1404,7 +1441,7 @@ msgstr ""
 msgid "Preset"
 msgstr ""
 
-#: prefsRules.js:353 prefsRules.js:533 prefsRules.js:622
+#: prefsRules.js:353 prefsRules.js:541 prefsRules.js:634
 msgid "Choose…"
 msgstr ""
 
@@ -1484,114 +1521,127 @@ msgstr ""
 msgid "Remove the Rule"
 msgstr ""
 
-#: prefsRules.js:484
+#: prefsRules.js:465
+msgid "Rule removed"
+msgstr ""
+
+#: prefsRules.js:466 prefsShortcuts.js:347
+msgid "Undo"
+msgstr ""
+
+#: prefsRules.js:492
 msgid "Sound to play"
 msgstr ""
 
-#: prefsRules.js:485
+#: prefsRules.js:493
 msgid "From the sound theme of the desktop, or a file"
 msgstr ""
 
-#: prefsRules.js:486
+#: prefsRules.js:494
 msgid "Sound file…"
 msgstr ""
 
-#: prefsRules.js:494
+#: prefsRules.js:502
 msgid "Listen"
 msgstr ""
 
-#: prefsRules.js:500
+#: prefsRules.js:508
 msgid "Sounds"
 msgstr ""
 
-#: prefsRules.js:504
+#: prefsRules.js:512
 msgid "Choose a Sound"
 msgstr ""
 
-#: prefsRules.js:529
+#: prefsRules.js:537
 msgid "File"
 msgstr ""
 
-#: prefsRules.js:555
+#: prefsRules.js:567
 #, javascript-format
 msgid "Default: %s"
 msgstr ""
 
-#: prefsRules.js:561 prefsRules.js:622
+#: prefsRules.js:573 prefsRules.js:634
 msgid "Camera"
 msgstr ""
 
-#: prefsRules.js:564 prefsRules.js:622
+#: prefsRules.js:576 prefsRules.js:634
 msgid "Graph"
 msgstr ""
 
-#: prefsRules.js:565
+#: prefsRules.js:577
 #, javascript-format
 msgid "%s · %d h"
 msgstr ""
 
-#: prefsRules.js:569 prefsRules.js:623
+#: prefsRules.js:581 prefsRules.js:635
 msgid "State and attributes"
 msgstr ""
 
-#: prefsRules.js:582
+#: prefsRules.js:594
 #, javascript-format
 msgid "Card · %s"
 msgstr ""
 
-#: prefsRules.js:593
+#: prefsRules.js:605
 msgid "The blocks of the card, from top to bottom."
 msgstr ""
 
-#: prefsRules.js:594
+#: prefsRules.js:606
 msgid "Not set up yet: the card shows these blocks. Change them to set it up."
 msgstr ""
 
-#: prefsRules.js:598
+#: prefsRules.js:610
 msgid "Move up"
 msgstr ""
 
-#: prefsRules.js:621
+#: prefsRules.js:633
 msgid "Add a block"
 msgstr ""
 
-#: prefsRules.js:644
+#: prefsRules.js:656
 msgid "Width"
 msgstr ""
 
-#: prefsRules.js:657
+#: prefsRules.js:669
 msgid "Open it"
 msgstr ""
 
-#: prefsRules.js:658
+#: prefsRules.js:670
 msgid ""
 "With a rule (“Open the card”), or with a click: set “Open its card” as "
 "action on click"
 msgstr ""
 
-#: prefsRules.js:660
+#: prefsRules.js:672
 msgid "Options"
 msgstr ""
 
-#: prefsRules.js:666
+#: prefsRules.js:678
 #, javascript-format
 msgid "Block · %s"
 msgstr ""
 
-#: prefsRules.js:687
+#: prefsRules.js:699
 msgid "Add an entity"
 msgstr ""
 
-#: prefsRules.js:702 prefsEditors.js:508 prefsShortcuts.js:252
-#: prefsShortcuts.js:313
+#: prefsRules.js:703 prefsRules.js:726
+#, javascript-format
+msgid "Not an entity id: %s"
+msgstr ""
+
+#: prefsRules.js:716 prefsEditors.js:513 prefsShortcuts.js:255
+#: prefsShortcuts.js:318
 msgid "Entity"
 msgstr ""
 
-#: prefsRules.js:717
+#: prefsRules.js:733
 msgid "Hours"
 msgstr ""
 
-#: prefsRules.js:728
+#: prefsRules.js:744
 msgid "On/off states are drawn as steps."
 msgstr ""
 
@@ -1729,7 +1779,7 @@ msgstr ""
 msgid "Open a page"
 msgstr ""
 
-#: prefsEditors.js:402 prefsShortcuts.js:23
+#: prefsEditors.js:402 prefsShortcuts.js:24
 msgid "Run an action"
 msgstr ""
 
@@ -1763,159 +1813,176 @@ msgstr ""
 msgid "Page (for example /lovelace/energy) or URL"
 msgstr ""
 
-#: prefsEditors.js:489
+#: prefsEditors.js:484
+msgid ""
+"Not saved: enter a path of Home Assistant such as /lovelace, or a full URL"
+msgstr ""
+
+#: prefsEditors.js:494
 msgid "Action (for example input_number.set_value or light.turn_on)"
 msgstr ""
 
-#: prefsEditors.js:501
+#: prefsEditors.js:506
 msgid "Applies to"
 msgstr ""
 
-#: prefsEditors.js:502
+#: prefsEditors.js:507
 msgid "This entity"
 msgstr ""
 
-#: prefsEditors.js:502
+#: prefsEditors.js:507
 msgid "Another entity"
 msgstr ""
 
-#: prefsEditors.js:502
+#: prefsEditors.js:507
 msgid "No entity"
 msgstr ""
 
-#: prefsEditors.js:520
+#: prefsEditors.js:525
 msgid "Data (JSON, for example {\"value\": 20})"
 msgstr ""
 
-#: prefsEditors.js:575
+#: prefsEditors.js:549 prefsShortcuts.js:296
+msgid "Not saved: the data is not a JSON object"
+msgstr ""
+
+#: prefsEditors.js:582
 msgid "No effect"
 msgstr ""
 
-#: prefsEditors.js:575
+#: prefsEditors.js:582
 msgid "Static"
 msgstr ""
 
-#: prefsEditors.js:575
+#: prefsEditors.js:582
 msgid "Heartbeat"
 msgstr ""
 
-#: prefsEditors.js:575
+#: prefsEditors.js:582
 msgid "Breathing"
 msgstr ""
 
-#: prefsEditors.js:575
+#: prefsEditors.js:582
 msgid "Blink"
 msgstr ""
 
-#: prefsEditors.js:576
+#: prefsEditors.js:583
 msgid "Comet"
 msgstr ""
 
-#: prefsEditors.js:576
+#: prefsEditors.js:583
 msgid "Marching ants"
 msgstr ""
 
-#: prefsEditors.js:576
+#: prefsEditors.js:583
 msgid "Hue shift"
 msgstr ""
 
-#: prefsShortcuts.js:22
+#: prefsShortcuts.js:23
 msgid "Toggle an entity"
 msgstr ""
 
-#: prefsShortcuts.js:24
+#: prefsShortcuts.js:25
 msgid "Send a sentence to Assist"
 msgstr ""
 
-#: prefsShortcuts.js:25
+#: prefsShortcuts.js:26
 msgid "Open the menu"
 msgstr ""
 
-#: prefsShortcuts.js:40
+#: prefsShortcuts.js:41
 msgid "Set Shortcut"
 msgstr ""
 
-#: prefsShortcuts.js:59
+#: prefsShortcuts.js:60
 msgid "Press the new shortcut"
 msgstr ""
 
-#: prefsShortcuts.js:65
+#: prefsShortcuts.js:66
 msgid "Escape to cancel, Backspace to remove the shortcut."
 msgstr ""
 
-#: prefsShortcuts.js:123
+#: prefsShortcuts.js:124
 msgid "Shortcuts"
 msgstr ""
 
-#: prefsShortcuts.js:129
+#: prefsShortcuts.js:130
 msgid ""
 "Run Home Assistant actions from anywhere, for example to turn off everything "
 "when leaving."
 msgstr ""
 
-#: prefsShortcuts.js:168
+#: prefsShortcuts.js:169
 #, javascript-format
 msgid "Toggle %s"
 msgstr ""
 
-#: prefsShortcuts.js:174
+#: prefsShortcuts.js:175
 #, javascript-format
 msgid "Assist: “%s”"
 msgstr ""
 
-#: prefsShortcuts.js:191 prefsShortcuts.js:228
+#: prefsShortcuts.js:189
+msgid "Incomplete: does nothing yet"
+msgstr ""
+
+#: prefsShortcuts.js:194 prefsShortcuts.js:231
 msgid "No shortcut"
 msgstr ""
 
-#: prefsShortcuts.js:202
+#: prefsShortcuts.js:205
 msgid "Add a Shortcut"
 msgstr ""
 
-#: prefsShortcuts.js:202
+#: prefsShortcuts.js:205
 msgid "All the shortcuts are used"
 msgstr ""
 
-#: prefsShortcuts.js:222 prefsShortcuts.js:332
+#: prefsShortcuts.js:225 prefsShortcuts.js:337
 msgid "Shortcut"
 msgstr ""
 
-#: prefsShortcuts.js:223
+#: prefsShortcuts.js:226
 msgid "Click to change"
 msgstr ""
 
-#: prefsShortcuts.js:241
+#: prefsShortcuts.js:244
 msgid "Action"
 msgstr ""
 
-#: prefsShortcuts.js:245
+#: prefsShortcuts.js:248
 msgid "When pressed"
 msgstr ""
 
-#: prefsShortcuts.js:268
+#: prefsShortcuts.js:271
 msgid "Action (for example light.turn_off or script.leave)"
 msgstr ""
 
-#: prefsShortcuts.js:280
+#: prefsShortcuts.js:283
 msgid "Data (JSON, optional)"
 msgstr ""
 
-#: prefsShortcuts.js:300
+#: prefsShortcuts.js:305
 msgid "Sentence"
 msgstr ""
 
-#: prefsShortcuts.js:313
+#: prefsShortcuts.js:318
 msgid "Entity (optional)"
 msgstr ""
 
-#: prefsShortcuts.js:326
+#: prefsShortcuts.js:331
 msgid "Remove the Shortcut"
 msgstr ""
 
-#: prefsShortcuts.js:347
+#: prefsShortcuts.js:346
+msgid "Shortcut removed"
+msgstr ""
+
+#: prefsShortcuts.js:366
 msgid "Choose an entity"
 msgstr ""
 
-#: prefsShortcuts.js:369
+#: prefsShortcuts.js:388
 msgid "No entity in the list"
 msgstr ""
 
@@ -2390,4 +2457,24 @@ msgstr ""
 
 #: lib/entities.js:213
 msgid "Exceptional"
+msgstr ""
+
+#: lib/entities.js:246
+msgid "not connected to Home Assistant"
+msgstr ""
+
+#: lib/entities.js:248
+msgid "no answer"
+msgstr ""
+
+#: lib/entities.js:250
+msgid "the connection is not set up"
+msgstr ""
+
+#: lib/entities.js:256
+msgid "not a JSON file"
+msgstr ""
+
+#: lib/entities.js:258
+msgid "not a settings file of this extension"
 msgstr ""

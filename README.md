@@ -153,7 +153,8 @@ Each entity has an ordered list of rules: **"When <conditions>, then
   device of Home Assistant, like the mobile app, with its own
   `notify.mobile_app_<name>` action. Notifications sent to it show on the
   desktop **with their buttons** (`data.actions`): a button fires the
-  `mobile_app_notification_action` event, or opens its `uri`.
+  `mobile_app_notification_action` event, or opens its `uri`. Only web
+  pages (`http`, `https`, or a path of Home Assistant) are opened.
   `clear_notification` and `tag` work as on the phone. Renaming the computer
   keeps the same device (with its area and entities); if the device is
   deleted in Home Assistant while the option is on, the computer registers
@@ -183,7 +184,10 @@ Each entity has an ordered list of rules: **"When <conditions>, then
   with a countdown to the next attempt.
 - **Access token in the GNOME keyring** (libsecret), falling back to the
   settings of the extension when no keyring is available. Invalid
-  (self-signed) certificates can be accepted for the internal URL only.
+  (self-signed) certificates can be accepted for the internal URL only, and
+  only on a home network when some are set: away from home, an invalid
+  certificate may be an interception of the token. The token is not sent
+  along when Home Assistant redirects to another server.
 
 ### Preferences
 
@@ -203,7 +207,9 @@ Each entity has an ordered list of rules: **"When <conditions>, then
   `~/.config/ha-companion/config.json`, so they can be versioned in git.
   See [Configuration file](#configuration-file).
 - **Backup**: export the settings to a JSON file and import them, for
-  example on another computer. The access token is not exported.
+  example on another computer. The access token is not exported. An import
+  replaces the current settings after a confirmation, which tells when the
+  file changes the address of Home Assistant.
 - Translated into French.
 
 <p>
@@ -286,7 +292,9 @@ or make `~/.config/ha-companion/config.json` a symbolic link to it.
 
 The file holds no secret: the access token stays in the keyring of each
 computer, and the registration of the computer in Home Assistant (with its
-webhook) and its device name stay in the settings of each computer.
+webhook) and its device name stay in the settings of each computer. The
+option that accepts invalid certificates is not in the file either: it is
+set on each computer.
 
 A file that is not valid JSON is never overwritten: a notification tells
 what is wrong, and the extension keeps its settings until the file is
@@ -399,6 +407,7 @@ interface in English (`LANG=en_US.UTF-8`).
 | `lib/conditions.js` | Conditions of the rules |
 | `lib/rules.js` | Rules of the entities, and conversion of older settings |
 | `lib/card.js` | Card of an entity: its blocks |
+| `lib/image.js` | Decodes camera images at the size they are shown |
 | `lib/assist.js` | Assist conversations through the Assist pipeline |
 | `lib/configFile.js` | Settings as JSON: export, import, configuration file |
 | `lib/configSync.js` | Keeps the configuration file and the settings in sync |
